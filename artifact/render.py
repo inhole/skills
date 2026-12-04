@@ -3,6 +3,7 @@
 
   python3 render.py report  <data.json> [-o <out.html>]
   python3 render.py compare <data.json> [-o <out.html>] [--from-compare <결과>] [--canvas-out <폴더>] [--canvas-url U] [--doc-url U]
+  python3 render.py canvas  <data.json> --canvas-out <폴더> [--doc-url U] [--batch 5]
   python3 render.py compare --screens <screens.json>     (screens.json 검증만)
   python3 render.py --check <out.html>                   (이미 만든 파일 검사)
   python3 render.py --selftest
@@ -14,8 +15,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from core.check import check, contract  # noqa: E402
 from core.validate import validate  # noqa: E402
+from core.check import LINK_OK  # noqa: E402
+from core.canvas import c, check_canvas, dc_page, placeholder, prepare, write_canvas  # noqa: E402
 
-KINDS = ("report", "compare")
+KINDS = ("report", "compare", "canvas")
 e = lambda s: html.escape(str(s if s is not None else ""), quote=True)
 
 
@@ -121,6 +124,187 @@ def render_report(data, base):
     return out
 
 
+# ---------- canvas ----------
+
+TONE_FILL = {"high": "red", "mid": "orange", "low": "blue", "info": "gray"}
+TONE_SWATCH = {"high": ("#f4c7c3", "높음"), "mid": ("#fbd9b0", "중간"), "low": ("#c8dcf8", "낮음"), "info": ("#e3e3e3", "안내")}
+NOTE_W, NOTE_GAP, COL_GAP, ROW_GAP, FRAME_GAP = 380, 40, 200, 120, 80
+MAIN_W, MAIN_H = 880, 560
+
+
+def note_h(text, w=NOTE_W):
+    """메모 높이 추정(최소 3/4 w: 손 캔버스의 메모 간격, 최대 4/3 w: Design 메모 상한).
+    shortcut: 글자 폭 어림(한글 15px·그 밖 8px)이라 실제와 다를 수 있음, 실제 게시에서 겹치면 최소값을 키운다."""
+    lines = sum(max(1, -(-sum(15 if ord(ch) > 127 else 8 for ch in ln) // (w - 32))) for ln in text.split("\n"))
+    return min(round(w * 4 / 3), max(round(w * 3 / 4), 40 + lines * 22))
+
+
+def canvas_errors(data):
+    """스키마로 못 거르는 규칙: 판마다 images 1개 이상 또는 mockup+html, before는 앞의 판, 링크는 claude.ai만."""
+    errs, seen = [], set()
+    for i, b in enumerate(data["boards"]):
+        p = f"boards[{i}]"
+        if b.get("kind") == "mockup":
+            if not b.get("html"):
+                errs.append(f"{p}.html: mockup 판은 필수")
+        elif not b.get("images"):
+            errs.append(f"{p}.images: 1개 이상 필요(목업이면 kind:\"mockup\"+html)")
+        if b.get("before") and b["before"] not in seen:
+            errs.append(f"{p}.before: 앞에 있는 판 id여야 함 ({b['before']!r})")
+        seen.add(b["id"])
+    if data.get("doc_url") and not LINK_OK.match(data["doc_url"]):
+        errs.append("doc_url: https://claude.ai/ 만")
+    return errs
+
+
+def canvas_board(b, imgs):
+    """판 하나 → (w, h, body). 이미지 판은 PC·휴대폰 캡처를 가로로, 목업 판은 html 조각 그대로."""
+    head = f'<h1 style="margin: 0; font-size: 28px">{c(b["title"])}</h1>'
+    if b.get("kind") == "mockup":
+        w, h = b.get("w", 800), b.get("h", 600)
+        return w, h, f'<div style="padding: 32px 48px; display: flex; flex-direction: column; gap: 20px">{head}<div>{b["html"]}</div></div>'
+    figs, ws, hs = [], [], []
+    for im in b["images"]:
+        name, _, iw, ih = imgs.get(im["src"])
+        dw = im.get("width", iw)
+        full = round(ih * dw / iw)
+        dh = min(full, im.get("crop_h", full))
+        alt = c(im.get("alt") or im.get("label") or b["title"])
+        img = f'<img src="{placeholder(name)}" alt="{alt}" style="width: {dw}px; height: {full}px; display: block">'
+        figs.append('<figure style="margin: 0; display: flex; flex-direction: column; gap: 8px">'
+                    f'<figcaption style="font-size: 14px; color: #444444">{c(im.get("label"))}</figcaption>'
+                    f'<div style="width: {dw}px; height: {dh}px; overflow: hidden; border: 1px solid #d0d0d6">{img}</div></figure>')
+        ws.append(dw)
+        hs.append(dh)
+    w = b.get("w", 96 + sum(ws) + 40 * (len(ws) - 1))
+    h = b.get("h", 150 + max(hs))
+    body = (f'<div style="padding: 32px 48px 48px; display: flex; flex-direction: column; gap: 20px">{head}'
+            f'<div style="display: flex; gap: 40px; align-items: flex-start">{"".join(figs)}</div></div>')
+    return w, h, body
+
+
+def canvas_main(data, h):
+    s = data.get("summary", {})
+    lines = "".join(f'<p style="margin: 0">{c(x)}</p>' for x in s.get("lines", []))
+    legend = "".join(f'<span style="display: flex; gap: 6px; align-items: center"><span style="width: 14px; height: 14px; background: {col}; display: inline-block"></span>{k}</span>'
+                     for col, k in TONE_SWATCH.values())
+    link = f'<a href="{e(data["doc_url"])}">자세한 문서</a>' if data.get("doc_url") else ""
+    body = ('<div style="padding: 48px; display: flex; flex-direction: column; gap: 20px; background: #ffffff; height: 100%; box-sizing: border-box">'
+            f'<h1 style="margin: 0; font-size: 40px; line-height: 1.2">{c(data["title"])}</h1>'
+            + (f'<p style="margin: 0; font-size: 18px; color: #444444">{c(s["lead"])}</p>' if s.get("lead") else "")
+            + (f'<div style="display: flex; flex-direction: column; gap: 10px; font-size: 16px">{lines}</div>' if lines else "")
+            + f'<div style="display: flex; gap: 16px; align-items: center; font-size: 14px; color: #444444">{legend}{link}</div></div>')
+    return dc_page(data["title"], MAIN_W, h, body)
+
+
+def overlaps(rects):
+    """겹치는 (이름, 이름) 목록. rect = (이름, x, y, w, h)."""
+    out = []
+    for i, a in enumerate(rects):
+        for b in rects[i + 1:]:
+            if a[1] < b[1] + b[3] and b[1] < a[1] + a[3] and a[2] < b[2] + b[4] and b[2] < a[2] + a[4]:
+                out.append((a[0], b[0]))
+    return out
+
+
+def render_canvas(data, base, folder):
+    """캔버스 폴더를 만든다 → (canvas, files, sizes, rects). 배치: 2열 격자, 판 오른쪽에 메모 세로로, before 목업은 그 판 오른쪽."""
+    imgs = prepare(folder, base)
+    s = data.get("summary", {})
+    main_h = MAIN_H + 30 * max(0, len(s.get("lines", [])) - 6)
+    files, boards, notes, sizes = {}, {}, {}, {}
+    rects = [("Main.dc.html", 0, 0, MAIN_W, main_h)]
+    files["Main.dc.html"] = canvas_main(data, main_h)
+    boards["Main.dc.html"] = {"x": 0, "y": 0, "w": MAIN_W, "h": main_h, "title": "요약"}
+    sizes["Main.dc.html"] = (MAIN_W, main_h)
+    top = main_h
+    for i, n in enumerate(s.get("notes", [])):  # 요약 메모: Main 오른쪽에 3개씩 가로로
+        row = i // 3
+        y = sum(max(note_h(x["text"]) for x in s["notes"][r * 3:r * 3 + 3]) + NOTE_GAP for r in range(row))
+        x = MAIN_W + 60 + (i % 3) * (NOTE_W + NOTE_GAP)
+        notes[f"s{i + 1}"] = {"x": x, "y": y, "w": NOTE_W, "fill": TONE_FILL[n["tone"]], "text": n["text"]}
+        rects.append((f"s{i + 1}", x, y, NOTE_W, note_h(n["text"])))
+        top = max(top, y + note_h(n["text"]))
+    # 판 묶음(unit): before가 있는 목업은 그 판 묶음 오른쪽에 붙는다
+    units, unit_of = [], {}
+    for n, b in enumerate(data["boards"], 1):
+        path = f"B{n}-{re.sub(r'[^A-Za-z0-9-]+', '-', b['id']).strip('-') or n}.dc.html"
+        w, h, body = canvas_board(b, imgs)
+        files[path], sizes[path] = dc_page(b["title"], w, h, body), (w, h)
+        boards[path] = {"x": 0, "y": 0, "w": w, "h": h, "title": b["title"]}
+        if h > 4000:
+            print(f"경고: {path} 높이 {h}px(4000 넘음). crop_h나 h로 줄이세요")
+        item = (path, b)
+        if b.get("before"):
+            unit_of[b["id"]] = unit_of[b["before"]]
+            units[unit_of[b["id"]]].append(item)
+        else:
+            unit_of[b["id"]] = len(units)
+            units.append([item])
+    note_col = lambda b: NOTE_GAP + NOTE_W if b.get("notes") else 0
+    unit_w = lambda u: sum(sizes[p][0] + note_col(b) for p, b in u) + FRAME_GAP * (len(u) - 1)
+    col_x = max(unit_w(u) for u in units) + COL_GAP
+    y = top + ROW_GAP
+    for r in range(0, len(units), 2):
+        row_h = 0
+        for k, u in enumerate(units[r:r + 2]):
+            x = k * col_x
+            for path, b in u:
+                w, h = sizes[path]
+                boards[path].update(x=x, y=y)
+                rects.append((path, x, y, w, h))
+                ny = y
+                for j, n in enumerate(b.get("notes", []), 1):
+                    nid, nh = f"{path.split('-')[0].lower()}n{j}", note_h(n["text"])
+                    notes[nid] = {"x": x + w + NOTE_GAP, "y": ny, "w": NOTE_W, "fill": TONE_FILL[n["tone"]], "text": n["text"]}
+                    rects.append((nid, x + w + NOTE_GAP, ny, NOTE_W, nh))
+                    ny += nh + 20
+                row_h = max(row_h, h, ny - 20 - y)
+                x += w + note_col(b) + FRAME_GAP
+        y += row_h + ROW_GAP
+    canvas = write_canvas(folder, data["title"], boards, files, imgs, notes)
+    return canvas, files, sizes, rects
+
+
+def canvas_cli(data, path, rest):
+    ap = argparse.ArgumentParser(prog="render.py canvas")
+    ap.add_argument("--canvas-out", required=True, help="캔버스 폴더")
+    ap.add_argument("--doc-url", help="Main 판 「자세한 문서」 링크(https://claude.ai/…), data.json의 doc_url보다 우선")
+    ap.add_argument("--batch", type=int, default=5, help="판 게시 묶음 크기(기본 5)")
+    a = ap.parse_args(rest)
+    if a.doc_url:
+        data["doc_url"] = a.doc_url
+    errs = canvas_errors(data)
+    if errs:
+        for x in errs:
+            print("데이터 오류:", x)
+        print(f"렌더하지 않음: {path} 오류 {len(errs)}개")
+        return 2
+    folder = os.path.abspath(a.canvas_out)
+    canvas, files, sizes, rects = render_canvas(data, os.path.dirname(os.path.abspath(path)), folder)
+    rc = 0
+    for p, text in files.items():
+        for x in check_canvas(text, sizes[p]):
+            print(f"오류({p}):", x)
+            rc = 1
+    for pair in overlaps(rects):
+        print("오류: 겹침", *pair)
+        rc = 1
+    with open(os.path.join(folder, "manifest.json"), encoding="utf-8") as f:
+        manifest = json.load(f)
+    up_path = os.path.join(folder, "uploads.json")
+    done = json.load(open(up_path, encoding="utf-8")) if os.path.isfile(up_path) else {}
+    new = [v for k, v in manifest.items() if k not in done]
+    print(f"{folder} 판 {len(files)}개 · 메모 {len(canvas['notes'])}개 · 이미지 {len(manifest)}개(새로 올릴 것 {len(new)}개) {'실패' if rc else '통과'}")
+    for i in range(0, len(new), 25):
+        print(f"업로드 {i // 25 + 1}: {len(new[i:i + 25])}장 (manifest.json 값, 25장씩)")
+    rest_files = [p for p in files if p != "Main.dc.html"]
+    print("게시 1: project/canvas.json project/Main.dc.html")
+    for i in range(0, len(rest_files), a.batch):
+        print(f"게시 {i // a.batch + 2}: " + " ".join(f"project/{p}" for p in rest_files[i:i + a.batch]))
+    return rc
+
+
 # ---------- 공통 ----------
 
 def default_out(kind, data):
@@ -166,7 +350,7 @@ def main(argv):
         return 2 if errs else 0
     if not (a.kind and a.data):
         ap.error("kind와 data.json이 필요해요")
-    if rest and a.kind != "compare":
+    if rest and a.kind not in ("compare", "canvas"):
         ap.error(f"모르는 옵션: {rest}")
     data, errs = validate_file(a.data, load_schema(a.kind))
     if errs:
@@ -174,6 +358,8 @@ def main(argv):
             print("데이터 오류:", x)
         print(f"렌더하지 않음: {a.data} 오류 {len(errs)}개")
         return 2
+    if a.kind == "canvas":
+        return canvas_cli(data, a.data, rest + (["-o", a.out] if a.out else []))
     canvas_only = a.kind == "compare" and "--canvas-out" in rest
     out = a.out or (None if canvas_only else default_out(a.kind, data))
     if a.kind == "compare":  # 기존 build.py CLI 그대로
@@ -232,6 +418,31 @@ def selftest():
         assert contract("<title>x</title><style>:root{--a:#000}@media (prefers-color-scheme: dark){:root{--a:#fff}}</style>")
         r = run("compare", j("old.json", {"title": "t", "old_key": "X-1", "items": []}), "-o", os.path.join(tmp, "old.html"))
         assert r.returncode == 2 and "old_key: 모르는 칸" in r.stdout, r.stdout  # 옛·틀린 칸 이름을 조용히 무시하지 않는다
+        # canvas: 예시(목업 2판, before 배치) 렌더 → 판 검사·겹침 없음, before 판은 같은 줄 오른쪽
+        cv = os.path.join(tmp, "cv")
+        r = run("canvas", os.path.join(HERE, "kinds", "canvas", "example.json"), "--canvas-out", cv)
+        assert r.returncode == 0 and "판 3개 · 메모 3개" in r.stdout and "게시 2: project/B1-list.dc.html project/B2-list-after.dc.html" in r.stdout, r.stdout
+        cj = json.load(open(os.path.join(cv, "project", "canvas.json"), encoding="utf-8"))
+        b1, b2 = cj["boards"]["B1-list.dc.html"], cj["boards"]["B2-list-after.dc.html"]
+        assert b1["y"] == b2["y"] and b2["x"] == b1["x"] + 520 + 40 + 380 + 80, (b1, b2)
+        assert cj["notes"]["b1n1"]["fill"] == "orange" and "kind" not in cj["notes"]["b1n1"] and cj["v"] == 3
+        # canvas 데이터 오류 4가지: 종료 2, 칸 경로, 폴더를 만들지 않음
+        img = {"src": "p.png"}
+        bad = [({"title": "t", "boards": [{"id": "a", "title": "x", "images": [img]}, {"id": "a", "title": "y", "images": [img]}]}, "boards[1].id: 중복"),
+               ({"title": "t", "boards": [{"id": "a", "title": "x"}]}, "boards[0].images: 1개 이상"),
+               ({"title": "t", "boards": [{"id": "a", "title": "x", "images": [img], "color": "red"}]}, "boards[0].color: 모르는 칸"),
+               ({"title": "t", "boards": [{"id": "a", "title": "x", "images": [img], "notes": [{"tone": "hihg", "text": "n"}]}]}, "boards[0].notes[0].tone:"),
+               ({"title": "t", "boards": [{"id": "a", "title": "x", "kind": "mockup", "html": "<b>n</b>", "before": "z"}]}, "boards[0].before:")]
+        for n, (data, msg) in enumerate(bad):
+            o = os.path.join(tmp, f"cbad{n}")
+            r = run("canvas", j(f"cbad{n}.json", data), "--canvas-out", o)
+            assert r.returncode == 2 and msg in r.stdout and not os.path.exists(o), (n, r.returncode, r.stdout)
+        # canvas 목업에 외부 URL·data URI·스크립트: 종료 1, 판 이름과 오류
+        for n, h in enumerate(['<img src="https://x.test/a.png">', '<img src="data:image/png;base64,AA">', "<script>alert(1)</script>"]):
+            r = run("canvas", j(f"cx{n}.json", {"title": "t", "boards": [{"id": "m", "title": "m", "kind": "mockup", "html": h}]}), "--canvas-out", os.path.join(tmp, f"cx{n}"))
+            assert r.returncode == 1 and "오류(B1-m.dc.html)" in r.stdout, (n, r.stdout)
+        r = run("canvas", j("cl.json", {"title": "t", "doc_url": "https://x.test/", "boards": [{"id": "m", "title": "m", "kind": "mockup", "html": "<b>n</b>"}]}), "--canvas-out", os.path.join(tmp, "cl"))
+        assert r.returncode == 2 and "doc_url:" in r.stdout, r.stdout
         r = run("compare", "--screens", j("s.json", {"screens": [{"id": "a"}, {"id": "a"}]}))
         assert r.returncode == 2 and "screens[1].id: 중복" in r.stdout, r.stdout
     print("selftest 통과")

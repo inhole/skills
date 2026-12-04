@@ -1,0 +1,25 @@
+{
+  "type": "object",
+  "required": ["title", "boards"],
+  "additionalProperties": false,
+  "properties": {
+    "title": {"type": "string", "minLength": 1},
+    "doc_url": {"type": "string"},
+    "summary": {"type": "object", "additionalProperties": false,
+      "properties": {"lead": {"type": "string"}, "lines": {"type": "array", "items": {"type": "string"}},
+        "notes": {"type": "array", "items": {"$ref": "note"}}}},
+    "boards": {"type": "array", "minItems": 1, "x-unique": "id", "items": {"type": "object", "required": ["id", "title"], "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "minLength": 1}, "title": {"type": "string", "minLength": 1},
+        "kind": {"enum": ["mockup"]}, "before": {"type": "string"}, "html": {"type": "string", "minLength": 1},
+        "w": {"type": "integer"}, "h": {"type": "integer"},
+        "images": {"type": "array", "items": {"type": "object", "required": ["src"], "additionalProperties": false,
+          "properties": {"src": {"type": "string", "minLength": 1}, "label": {"type": "string"}, "alt": {"type": "string"},
+            "width": {"type": "integer"}, "crop_h": {"type": "integer"}}}},
+        "notes": {"type": "array", "items": {"$ref": "note"}}}}}
+  },
+  "definitions": {
+    "note": {"type": "object", "required": ["tone", "text"], "additionalProperties": false,
+      "properties": {"tone": {"enum": ["high", "mid", "low", "info"]}, "text": {"type": "string", "minLength": 1}}}
+  }
+}

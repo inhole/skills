@@ -1,6 +1,6 @@
 ---
 name: artifact
-description: JSON 데이터 한 장으로 늘 같은 모양의 한 파일 HTML 문서를 만든다. 보고서(report: 조사·결과 보고·설명, 요약·결정·표·목록·안내 상자·이미지·단계 흐름)와 비교 시안(compare: 코드 수정 전 화면 지금→바뀐 뒤 자동 캡처·비교, 요청 시 Design 캔버스). HTML을 손으로 쓰지 않고 data.json만 써서 스크립트로 렌더할 때 쓴다.
+description: JSON 데이터 한 장으로 늘 같은 모양의 한 파일 HTML 문서를 만든다. 보고서(report: 조사·결과 보고·설명, 요약·결정·표·목록·안내 상자·이미지·단계 흐름)와 비교 시안(compare: 코드 수정 전 화면 지금→바뀐 뒤 자동 캡처·비교), Design 캔버스(canvas: 간단한 화면 수정 확인). HTML을 손으로 쓰지 않고 data.json만 써서 스크립트로 렌더할 때 쓴다.
 ---
 
 # artifact
@@ -13,6 +13,12 @@ data.json → 검증 → 렌더 → 검사. 에이전트는 data.json만 쓰고 
 |---|---|---|
 | `report` | 조사 결과, 작업 결과 보고, 설명 페이지 | `kinds/report/reference.md` |
 | `compare` | 코드 고치기 전 화면 「지금 → 바뀐 뒤」 확인받기 | `kinds/compare/reference.md` |
+| `canvas` | 기존 화면 수정·간단한 변경, 화면 리뷰 지적을 Design 캔버스로 보여 주고 댓글로 확인받기 | `kinds/canvas/reference.md` |
+
+- 간단 → `canvas`: 웹만 바뀌는 문구·배치·색·컴포넌트 교체, 화면 리뷰 지적 확인. 댓글 OK = 간이 스펙 승인, 구현 착수는 따로 지시를 받는다.
+- 큼 → 볼트 스펙 + `report`/`compare`: API·DB·권한·돈 계산이 바뀜, 수용 기준 5개 초과, 새 화면. 하나라도 걸리면 큼.
+- 애매하면 큼으로 보고, 스펙 안의 화면 확인만 `canvas`로 덧붙일 수 있다.
+- canvas 게시는 claude.ai 전용(Codex는 렌더까지).
 
 - 고른 kind의 `reference.md` 하나만 읽는다. 다른 kind 문서는 읽지 않는다.
 - 맞는 kind가 없으면(대시보드·슬라이드·인터랙티브 앱) 이 스킬을 쓰지 않는다.
@@ -22,6 +28,7 @@ data.json → 검증 → 렌더 → 검사. 에이전트는 data.json만 쓰고 
 ```sh
 python3 render.py report  <data.json> [-o <out.html>]
 python3 render.py compare <data.json> [-o <out.html>] [--from-compare <결과 폴더>] [--canvas-out <폴더>]
+python3 render.py canvas  <data.json> --canvas-out <폴더> [--doc-url <url>] [--batch 5]
 python3 render.py --check <out.html>
 ```
 
@@ -66,8 +73,9 @@ python3 render.py --check <out.html>
 
 ## 7. 스킬을 고칠 때
 
-- `python3 render.py --selftest`, `python3 kinds/compare/build.py --selftest`, `python3 kinds/compare/bind_assets.py --selftest`
+- `python3 render.py --selftest`, `python3 kinds/compare/build.py --selftest`, `python3 core/bind_assets.py --selftest`
 - `sh selftest/run.sh`: compare 끝까지 시험(capture → compare → build)
+- `sh selftest/canvas.sh`: canvas 끝까지 시험(합성 캡처 26장 → render → bind → 다시 렌더)
 - `sh selftest/budget.sh`: 설명 글자 수·SKILL.md 줄 수·토큰 추정·공개 파일 단어 검사
 
 ## 8. 스킬 피드백

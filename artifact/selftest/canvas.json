@@ -1,0 +1,387 @@
+{
+ "title": "화면 리뷰 시험",
+ "summary": {
+  "lead": "13개 화면 · 지적 33개(합성 시험 데이터)",
+  "lines": [
+   "A · 공통 대비 (추천)",
+   "B · 화면별 다듬기",
+   "C · 휴대폰 배치",
+   "D · 문구"
+  ],
+  "notes": [
+   {
+    "tone": "high",
+    "text": "공통 C1 · 여러 화면에 걸친 지적\n예시 토큰 --text-3 대비 미달"
+   },
+   {
+    "tone": "mid",
+    "text": "공통 C2 · 여러 화면에 걸친 지적\n예시 토큰 --text-4 대비 미달"
+   },
+   {
+    "tone": "low",
+    "text": "공통 C3 · 여러 화면에 걸친 지적\n예시 토큰 --text-5 대비 미달"
+   },
+   {
+    "tone": "info",
+    "text": "공통 C4 · 여러 화면에 걸친 지적\n예시 토큰 --text-6 대비 미달"
+   },
+   {
+    "tone": "high",
+    "text": "공통 C5 · 여러 화면에 걸친 지적\n예시 토큰 --text-7 대비 미달"
+   }
+  ]
+ },
+ "boards": [
+  {
+   "id": "S01",
+   "title": "홈",
+   "images": [
+    {
+     "src": "shots/home-pc.png",
+     "label": "PC 1440 (60%)",
+     "width": 855
+    },
+    {
+     "src": "shots/home-m.png",
+     "label": "휴대폰 390 (위쪽 일부)",
+     "width": 375,
+     "crop_h": 1500
+    }
+   ],
+   "notes": [
+    {
+     "tone": "high",
+     "text": "F1 high · 홈 화면 지적 1\n근거 줄: 예시 파일 app.css:11\n고칠 방향 한 줄"
+    },
+    {
+     "tone": "mid",
+     "text": "F2 mid · 홈 화면 지적 2\n근거 줄: 예시 파일 app.css:12\n고칠 방향 한 줄"
+    }
+   ]
+  },
+  {
+   "id": "S02",
+   "title": "목록",
+   "images": [
+    {
+     "src": "shots/list-pc.png",
+     "label": "PC 1440 (60%)",
+     "width": 855
+    },
+    {
+     "src": "shots/list-m.png",
+     "label": "휴대폰 390",
+     "width": 375
+    }
+   ],
+   "notes": [
+    {
+     "tone": "low",
+     "text": "F3 low · 목록 화면 지적 1\n근거 줄: 예시 파일 app.css:13\n고칠 방향 한 줄"
+    }
+   ]
+  },
+  {
+   "id": "S03",
+   "title": "상세 · 구매 카드",
+   "images": [
+    {
+     "src": "shots/detail-pc.png",
+     "label": "PC 1440 (60%)",
+     "width": 855
+    },
+    {
+     "src": "shots/detail-m.png",
+     "label": "휴대폰 390",
+     "width": 375
+    }
+   ],
+   "notes": [
+    {
+     "tone": "info",
+     "text": "F4 info · 상세 · 구매 카드 화면 지적 1\n근거 줄: 예시 파일 app.css:14\n고칠 방향 한 줄"
+    }
+   ]
+  },
+  {
+   "id": "S04",
+   "title": "결제 완료",
+   "images": [
+    {
+     "src": "shots/pay-done-pc.png",
+     "label": "PC 1440 (60%)",
+     "width": 855
+    },
+    {
+     "src": "shots/pay-done-m.png",
+     "label": "휴대폰 390 (위쪽 일부)",
+     "width": 375,
+     "crop_h": 1500
+    }
+   ],
+   "notes": [
+    {
+     "tone": "high",
+     "text": "F5 high · 결제 완료 화면 지적 1\n근거 줄: 예시 파일 app.css:15\n고칠 방향 한 줄"
+    },
+    {
+     "tone": "mid",
+     "text": "F6 mid · 결제 완료 화면 지적 2\n근거 줄: 예시 파일 app.css:16\n고칠 방향 한 줄"
+    }
+   ]
+  },
+  {
+   "id": "S05",
+   "title": "결제 완료 · 안내",
+   "images": [
+    {
+     "src": "shots/pay-guide-pc.png",
+     "label": "PC 1440 (60%)",
+     "width": 855
+    },
+    {
+     "src": "shots/pay-guide-m.png",
+     "label": "휴대폰 390",
+     "width": 375
+    }
+   ],
+   "notes": [
+    {
+     "tone": "low",
+     "text": "F7 low · 결제 완료 · 안내 화면 지적 1\n근거 줄: 예시 파일 app.css:17\n고칠 방향 한 줄"
+    }
+   ]
+  },
+  {
+   "id": "S06",
+   "title": "구독 완료",
+   "images": [
+    {
+     "src": "shots/sub-done-pc.png",
+     "label": "PC 1440 (60%)",
+     "width": 855
+    },
+    {
+     "src": "shots/sub-done-m.png",
+     "label": "휴대폰 390",
+     "width": 375
+    }
+   ],
+   "notes": [
+    {
+     "tone": "info",
+     "text": "F8 info · 구독 완료 화면 지적 1\n근거 줄: 예시 파일 app.css:18\n고칠 방향 한 줄"
+    },
+    {
+     "tone": "high",
+     "text": "F9 high · 구독 완료 화면 지적 2\n근거 줄: 예시 파일 app.css:19\n고칠 방향 한 줄"
+    }
+   ]
+  },
+  {
+   "id": "S07",
+   "title": "구독 완료 · 안내",
+   "images": [
+    {
+     "src": "shots/sub-guide-pc.png",
+     "label": "PC 1440 (60%)",
+     "width": 855
+    },
+    {
+     "src": "shots/sub-guide-m.png",
+     "label": "휴대폰 390 (위쪽 일부)",
+     "width": 375,
+     "crop_h": 1500
+    }
+   ],
+   "notes": [
+    {
+     "tone": "mid",
+     "text": "F10 mid · 구독 완료 · 안내 화면 지적 1\n근거 줄: 예시 파일 app.css:20\n고칠 방향 한 줄"
+    }
+   ]
+  },
+  {
+   "id": "S08",
+   "title": "내 페이지",
+   "images": [
+    {
+     "src": "shots/mypage-pc.png",
+     "label": "PC 1440 (60%)",
+     "width": 855
+    },
+    {
+     "src": "shots/mypage-m.png",
+     "label": "휴대폰 390",
+     "width": 375
+    }
+   ],
+   "notes": [
+    {
+     "tone": "low",
+     "text": "F11 low · 내 페이지 화면 지적 1\n근거 줄: 예시 파일 app.css:21\n고칠 방향 한 줄"
+    },
+    {
+     "tone": "info",
+     "text": "F12 info · 내 페이지 화면 지적 2\n근거 줄: 예시 파일 app.css:22\n고칠 방향 한 줄"
+    },
+    {
+     "tone": "high",
+     "text": "F13 high · 내 페이지 화면 지적 3\n근거 줄: 예시 파일 app.css:23\n고칠 방향 한 줄"
+    },
+    {
+     "tone": "mid",
+     "text": "F14 mid · 내 페이지 화면 지적 4\n근거 줄: 예시 파일 app.css:24\n고칠 방향 한 줄"
+    },
+    {
+     "tone": "low",
+     "text": "F15 low · 내 페이지 화면 지적 5\n근거 줄: 예시 파일 app.css:25\n고칠 방향 한 줄"
+    },
+    {
+     "tone": "info",
+     "text": "F16 info · 내 페이지 화면 지적 6\n근거 줄: 예시 파일 app.css:26\n고칠 방향 한 줄"
+    }
+   ]
+  },
+  {
+   "id": "S09",
+   "title": "주문 상세",
+   "images": [
+    {
+     "src": "shots/order-pc.png",
+     "label": "PC 1440 (60%)",
+     "width": 855
+    },
+    {
+     "src": "shots/order-m.png",
+     "label": "휴대폰 390",
+     "width": 375
+    }
+   ],
+   "notes": [
+    {
+     "tone": "high",
+     "text": "F17 high · 주문 상세 화면 지적 1\n근거 줄: 예시 파일 app.css:27\n고칠 방향 한 줄"
+    },
+    {
+     "tone": "mid",
+     "text": "F18 mid · 주문 상세 화면 지적 2\n근거 줄: 예시 파일 app.css:28\n고칠 방향 한 줄"
+    }
+   ]
+  },
+  {
+   "id": "S10",
+   "title": "신청",
+   "images": [
+    {
+     "src": "shots/apply-pc.png",
+     "label": "PC 1440 (60%)",
+     "width": 855
+    },
+    {
+     "src": "shots/apply-m.png",
+     "label": "휴대폰 390 (위쪽 일부)",
+     "width": 375,
+     "crop_h": 1500
+    }
+   ],
+   "notes": [
+    {
+     "tone": "low",
+     "text": "F19 low · 신청 화면 지적 1\n근거 줄: 예시 파일 app.css:29\n고칠 방향 한 줄"
+    },
+    {
+     "tone": "info",
+     "text": "F20 info · 신청 화면 지적 2\n근거 줄: 예시 파일 app.css:30\n고칠 방향 한 줄"
+    }
+   ]
+  },
+  {
+   "id": "S11",
+   "title": "가이드",
+   "images": [
+    {
+     "src": "shots/guide-pc.png",
+     "label": "PC 1440 (60%)",
+     "width": 855
+    },
+    {
+     "src": "shots/guide-m.png",
+     "label": "휴대폰 390",
+     "width": 375
+    }
+   ],
+   "notes": [
+    {
+     "tone": "high",
+     "text": "F21 high · 가이드 화면 지적 1\n근거 줄: 예시 파일 app.css:31\n고칠 방향 한 줄"
+    },
+    {
+     "tone": "mid",
+     "text": "F22 mid · 가이드 화면 지적 2\n근거 줄: 예시 파일 app.css:32\n고칠 방향 한 줄"
+    }
+   ]
+  },
+  {
+   "id": "S12",
+   "title": "알림",
+   "images": [
+    {
+     "src": "shots/alerts-pc.png",
+     "label": "PC 1440 (60%)",
+     "width": 855
+    },
+    {
+     "src": "shots/alerts-m.png",
+     "label": "휴대폰 390",
+     "width": 375
+    }
+   ],
+   "notes": [
+    {
+     "tone": "low",
+     "text": "F23 low · 알림 화면 지적 1\n근거 줄: 예시 파일 app.css:33\n고칠 방향 한 줄"
+    },
+    {
+     "tone": "info",
+     "text": "F24 info · 알림 화면 지적 2\n근거 줄: 예시 파일 app.css:34\n고칠 방향 한 줄"
+    },
+    {
+     "tone": "high",
+     "text": "F25 high · 알림 화면 지적 3\n근거 줄: 예시 파일 app.css:35\n고칠 방향 한 줄"
+    }
+   ]
+  },
+  {
+   "id": "S13",
+   "title": "도움말",
+   "images": [
+    {
+     "src": "shots/help-pc.png",
+     "label": "PC 1440 (60%)",
+     "width": 855
+    },
+    {
+     "src": "shots/help-m.png",
+     "label": "휴대폰 390 (위쪽 일부)",
+     "width": 375,
+     "crop_h": 1500
+    }
+   ],
+   "notes": [
+    {
+     "tone": "mid",
+     "text": "F26 mid · 도움말 화면 지적 1\n근거 줄: 예시 파일 app.css:36\n고칠 방향 한 줄"
+    },
+    {
+     "tone": "low",
+     "text": "F27 low · 도움말 화면 지적 2\n근거 줄: 예시 파일 app.css:37\n고칠 방향 한 줄"
+    },
+    {
+     "tone": "info",
+     "text": "F28 info · 도움말 화면 지적 3\n근거 줄: 예시 파일 app.css:38\n고칠 방향 한 줄"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,13 @@
+{
+  "title": "목록 카드 문구 확인",
+  "summary": {"lead": "목록 카드 가격 줄 · 지적 2개", "lines": ["A · 총액 줄을 뺀다 (추천)", "B · 총액을 작은 회색 글로 둔다"],
+    "notes": [{"tone": "info", "text": "판마다 오른쪽 메모에 댓글로 OK 또는 수정 요청을 남겨 주세요"}]},
+  "boards": [
+    {"id": "list", "title": "목록 카드 · 지금", "kind": "mockup", "w": 520, "h": 320,
+     "html": "<div class=\"mk\"><div>입문 강의</div><div class=\"mk-big\">월 30,000원</div><div class=\"mk-sub mk-del\">· 총 360,000원</div></div>",
+     "notes": [{"tone": "mid", "text": "중간 · 월 가격 옆 총액이 할부 금액처럼 읽힌다"}]},
+    {"id": "list-after", "title": "목록 카드 · 바뀐 뒤", "kind": "mockup", "before": "list", "w": 520, "h": 320,
+     "html": "<div class=\"mk\"><div>입문 강의</div><div class=\"mk-big\">월 30,000원</div><div class=\"mk-sub mk-new\">12개월 과정</div></div>",
+     "notes": [{"tone": "low", "text": "낮음 · 「12개월 과정」 문구는 미정"}]}
+  ]
+}

@@ -15,6 +15,7 @@
 |---|---|---|
 | `report` | 보고서 한 장: 머리·요약·결정 필요·절(글·표·목록·안내 상자·이미지·단계 흐름) | [kinds/report/reference.md](kinds/report/reference.md) |
 | `compare` | 비교 시안: 화면 「지금 → 바뀐 뒤」를 자동 캡처·비교(Playwright·reg-cli)해 문서 한 장, 요청 시 Design 캔버스 | [kinds/compare/reference.md](kinds/compare/reference.md) |
+| `canvas` | claude.ai Design 캔버스: 화면 캡처·목업 판과 색 메모를 자동 배치한 폴더(간단한 화면 수정을 댓글로 확인) | [kinds/canvas/reference.md](kinds/canvas/reference.md) |
 
 일부러 넣지 않은 것: 대시보드, 슬라이드, 다이어그램 편집기, 인터랙티브 앱.
 
@@ -32,6 +33,7 @@ npm ci --prefix ~/.claude/skills/artifact   # compare를 쓸 때만(playwright·
 ```sh
 python3 render.py report  data.json -o out.html
 python3 render.py compare data.json --from-compare <캡처 결과> -o out.html
+python3 render.py canvas  data.json --canvas-out <폴더>
 python3 render.py --check out.html
 ```
 
@@ -55,10 +57,11 @@ python3 render.py --check out.html
 ## 시험
 
 ```sh
-python3 render.py --selftest            # 검증기, report 렌더, 데이터 오류 3종(종료 2), 틀 계약
+python3 render.py --selftest            # 검증기, report·canvas 렌더, 데이터 오류(종료 2), 틀 계약
 python3 kinds/compare/build.py --selftest
-python3 kinds/compare/bind_assets.py --selftest
+python3 core/bind_assets.py --selftest
 sh selftest/run.sh                      # compare 끝까지(정적 HTML 두 벌 → capture → compare → build)
+sh selftest/canvas.sh                   # canvas 끝까지(합성 캡처 26장 → render → bind)
 sh selftest/budget.sh                   # 설명 ≤300자, SKILL.md ≤120줄·≤2.5k 토큰, reference ≤2.5k, 공개 파일 단어 검사
 ```
 

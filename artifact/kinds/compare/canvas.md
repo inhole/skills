@@ -10,7 +10,4 @@
 - 캔버스는 라이트 고정이다(다크 대응은 문서 페이지만).
 
 ## 게시
-1. Design 타입으로 캔버스 생성: `{type_url:<Design 타입 url>, title:"<시안 제목>", auto_open:"after_first_write"}` → 캔버스 `url`. 타입 url은 `local/local.md`에 적어 두거나 Artifact `list scope:"types"`로 찾는다.
-2. 이미지 업로드: `{action:"publish", url:<캔버스>, asset:true, file_paths:[manifest의 경로들]}` → 파일이름별 url로 `uploads.json`(`{"<파일이름>.jpg":"/_blob/<id>"}`) 작성 → `python3 kinds/compare/bind_assets.py <폴더>/manifest.json uploads.json <폴더>`(빠진 업로드가 있으면 멈춘다).
-3. `root=<폴더>`로 `project/canvas.json`+`project/Main.dc.html`을 먼저 한 번에 게시, 그다음 `Item1.dc.html`부터 하나씩(한 번에 한 보드).
-4. 문서를 `--canvas-url <캔버스 url>`로 다시 렌더해 게시. 캔버스를 `--doc-url <문서 url>`로 다시 빌드하고(자리표시가 되살아나므로 같은 `uploads.json`으로 `bind_assets.py` 다시 실행) `Main.dc.html`만 다시 게시. 문서 url을 먼저 알면 3에서 바로 `--doc-url`로 빌드한다.
+업로드·bind·게시·댓글 순서는 `kinds/canvas/reference.md`의 「게시·댓글 흐름」과 같다(bind는 `core/bind_assets.py`). 다른 점: 판은 `Item<N>.dc.html`이고, 문서를 `--canvas-url <캔버스 url>`로 다시 렌더해 게시한 뒤 캔버스를 `--doc-url <문서 url>`로 다시 빌드·bind해 `Main.dc.html`만 다시 게시한다(문서 url을 먼저 알면 처음부터 `--doc-url`).
