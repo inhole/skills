@@ -19,6 +19,10 @@ const REMOTES = existsSync(REMOTES_FILE) ? JSON.parse(readFileSync(REMOTES_FILE,
 const remoteOf = url => { try { return REMOTES[new URL(url).origin] ? new URL(url).origin : null; } catch { return null; } };
 const storagePath = origin => join(LOCAL, '.auth', `${REMOTES[origin].auth}.json`);
 
+// networkidle은 본문을 끝까지 안 읽는 응답(예: 401)이나 폴링이 있으면 오지 않는다. 상한만큼만 기다리고 경고 한 줄 뒤 그대로 찍는다.
+const IDLE_MS = 5000;
+const idle = (page, label) => page.waitForLoadState('networkidle', { timeout: IDLE_MS }).catch(() => console.warn(`경고: ${label} networkidle ${IDLE_MS}ms 넘음, 그대로 진행`));
+
 async function launch(headless = true) {
   const channel = process.env.CAPTURE_CHANNEL ?? 'chrome';
   // CAPTURE_HOST_RULES: selftest가 다른 호스트명을 127.0.0.1로 돌릴 때만 쓴다.
@@ -36,7 +40,7 @@ if (opt('--save-auth')) {
   await page.goto(origin + REMOTES[origin].login_start);
   console.log('열린 창에서 로그인하세요. 앱 화면으로 돌아오면 저장합니다(10분 기다림).');
   await page.waitForURL(u => u.origin === origin && !/\/(login|oauth2)/.test(u.pathname), { timeout: 600000 });
-  await page.waitForLoadState('networkidle');
+  await idle(page, 'save-auth');
   mkdirSync(join(LOCAL, '.auth'), { recursive: true });
   await context.storageState({ path: storagePath(origin) });
   chmodSync(storagePath(origin), 0o600);
@@ -73,13 +77,13 @@ async function login(page, base, name) {
     await page.goto(origin + REMOTES[origin].login_start);
     try { await page.waitForURL(u => u.origin === origin && !/\/(login|oauth2)/.test(u.pathname), { timeout: 20000 }); }
     catch { throw new Error(`dev 세션 끝남(${page.url().split('?')[0]}): owner가 node capture.mjs --save-auth ${origin} 로 다시 로그인`); }
-    await page.waitForLoadState('networkidle');
+    await idle(page, `login ${name}`);
     return;
   }
   await page.goto(base + how.start);
   await page.locator(`a[href*="fixture_account=${encodeURIComponent(how.account)}"]`).first().click();
   await page.waitForURL(url => url.href.startsWith(base), { timeout: 30000 });
-  await page.waitForLoadState('networkidle');
+  await idle(page, `login ${name}`);
 }
 
 // actions 한 걸음: {"fill": [선택자, 값]} | {"click": 선택자} | {"text": [선택자, 예시 값]} | {"wait": ms}
@@ -138,13 +142,14 @@ try {
         contexts.set(key, page);
       }
       const page = contexts.get(key);
-      const res = await page.goto(base + (screen[`url_${side}`] ?? screen.url), { waitUntil: 'networkidle' });
+      const res = await page.goto(base + (screen[`url_${side}`] ?? screen.url), { waitUntil: 'load' });
       if (res && res.status() >= 400) { console.log(`${side} ${screen.id} 건너뜀: ${res.status()} (없는 화면이면 비교에서 새로·없어짐)`); continue; }
       await page.addStyleTag({ content: FREEZE_CSS });
       if (screen.css) await page.addStyleTag({ content: screen.css });
       for (const selector of screen.click ?? []) await page.locator(selector).first().click(); // 창·탭을 연 상태를 찍을 때
       for (const step of screen.actions ?? []) await act(page, step); // 적은 순서대로 입력·클릭·기다림
       if (typeof screen.wait === 'number') await page.waitForTimeout(screen.wait);
+      else if (screen.wait === 'networkidle') await idle(page, `${side} ${screen.id}`);
       else if (screen.wait) await page.waitForSelector(screen.wait, { timeout: 30000 });
       await page.evaluate(() => document.fonts.ready);
       const file = resolve(out, side, `${screen.id}.png`);

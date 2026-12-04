@@ -26,7 +26,7 @@
 ```
 - after는 로컬(`localhost`·`127.0.0.1`)만. before는 로컬 또는 `local/remotes.json`의 출처(파일이 없으면 원격 모두 거부). 원격에는 GET·HEAD만 보낸다.
 - `url`(두 쪽 같음) 또는 `url_before`·`url_after`. 한 앱이면 `base_url_*`, 여럿이면 `apps`와 화면별 `app`.
-- `width` 1440(높이 900)·390(844). `wait` 선택자 또는 ms. `click` 찍기 전 누를 선택자. `clip` 그 요소만.
+- `width` 1440(높이 900)·390(844). `wait` 선택자·ms·`"networkidle"`(최대 5초, 넘으면 경고 후 찍음). 기본은 `load`까지만 기다린다. `click` 찍기 전 누를 선택자. `clip` 그 요소만.
 - `css` 찍기 전 넣을 스타일. `fullPage: true` 창을 내용 높이까지 키움(안쪽 스크롤 상자 포함). `height` 높이 직접.
 - `actions` 순서대로: `{"fill":[선택자,값]}`·`{"click":선택자}`·`{"text":[선택자,예시 값]}`·`{"wait":ms}`.
 - `mask` 비교에서 뺄 영역. 두 쪽 상자를 합쳐 자홍색으로 칠한다.

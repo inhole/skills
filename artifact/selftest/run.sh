@@ -28,6 +28,27 @@ R=$CAPTURE_REMOTES; CAPTURE_REMOTES="$OUT/none.json"; must_fail "$OUT/neg3.json"
 printf '{"base_url_before":"http://selftest-dev.example:%s","screens":[{"id":"post","url":"/mask.html","wait":"#r:has-text(\\"blocked\\")"}]}' "$PB" > "$OUT/post.json"
 node "$HERE/kinds/compare/capture.mjs" "$OUT/post.json" --out "$OUT/neg" --only before
 
+# 본문을 끝까지 안 보내는 401(세션 조회 흉내)이 있어도 캡처가 끝나야 한다: 기본(load)은 그냥, "networkidle"은 상한 뒤 경고하고 찍는다.
+PH=$(free)
+python3 - "$PH" >/dev/null 2>&1 <<'PY2' & SH=$!
+import sys, time, http.server
+class H(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.path == "/session":
+            self.send_response(401); self.send_header("Content-Length", "1000"); self.end_headers()
+            self.wfile.write(b"{"); self.wfile.flush(); time.sleep(3600); return
+        body = b'<p id="s">...</p><script>fetch("/session").then(r => { s.textContent = r.status; })</script>'
+        self.send_response(200); self.send_header("Content-Type", "text/html"); self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
+http.server.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()
+PY2
+trap 'kill $SB $SA $SH 2>/dev/null' EXIT
+sleep 1
+printf '{"base_url_after":"http://127.0.0.1:%s","screens":[{"id":"hang","url":"/","wait":"text=401"},{"id":"idle","url":"/","wait":"networkidle"}]}' "$PH" > "$OUT/hang.json"
+node "$HERE/kinds/compare/capture.mjs" "$OUT/hang.json" --out "$OUT/hang" --only after >"$OUT/hang.log" 2>&1 || { cat "$OUT/hang.log"; exit 1; }
+grep -q "after idle networkidle" "$OUT/hang.log" || { cat "$OUT/hang.log"; exit 1; }
+test -s "$OUT/hang/after/hang.png" && test -s "$OUT/hang/after/idle.png"
+kill $SH 2>/dev/null
+
 node "$HERE/kinds/compare/capture.mjs" "$OUT/screens.json" --out "$OUT"
 node "$HERE/kinds/compare/compare.mjs" "$OUT"
 python3 "$HERE/kinds/compare/build.py" "$T/data.json" --from-compare "$OUT" -o "$OUT/doc.html"
