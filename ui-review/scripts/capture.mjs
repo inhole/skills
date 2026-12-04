@@ -2,6 +2,7 @@
 // Screen review: capture a running page at several widths and measure what code review cannot see.
 // Usage: node capture.mjs <url> --out <dir> [--viewports 1440x900,390x844] [--setup setup.mjs]
 //          [--storage-state state.json] [--marks findings.json] [--css "<extra css>"] [--wait 800]
+//          [--before-goto hook.mjs] [--hide-fixed]
 // Writes <dir>/w<width>.png (full page, deviceScaleFactor 1 so 1 image px = 1 CSS px) and <dir>/metrics.json.
 // Exit 3 = Playwright or a browser is missing: the caller skips the screen step and says so.
 import { createRequire } from 'node:module';
@@ -15,7 +16,7 @@ const opt = (name, dflt) => { const i = args.indexOf(name); return i < 0 ? dflt 
 const url = args[0];
 const out = opt('--out');
 if (!url || url.startsWith('--') || !out) {
-  console.error('usage: node capture.mjs <url> --out <dir> [--viewports 1440x900,390x844] [--setup f.mjs] [--storage-state f.json] [--marks findings.json] [--css "..."] [--wait ms]');
+  console.error('usage: node capture.mjs <url> --out <dir> [--viewports 1440x900,390x844] [--setup f.mjs] [--storage-state f.json] [--marks findings.json] [--css "..."] [--wait ms] [--before-goto f.mjs] [--hide-fixed]');
   process.exit(2);
 }
 
@@ -32,16 +33,21 @@ function resolvePkg(name) {
 const skip = reason => { console.log(JSON.stringify({ skipped: true, reason })); process.exit(3); };
 const pwPath = process.env.UI_REVIEW_PLAYWRIGHT ?? resolvePkg('playwright') ?? resolvePkg('playwright-core');
 if (!pwPath) skip('playwright not found (project or global). Install: npm i -D playwright && npx playwright install chromium');
-const { chromium } = await import(pathToFileURL(pwPath).href);
+const pw = await import(pathToFileURL(pwPath).href);
+const chromium = pw.chromium ?? pw.default?.chromium; // CJS index.js puts exports under default
 
 async function launch() {
   const tries = [{}, { channel: 'chrome' }, { channel: 'msedge' }];
-  for (const t of tries) { try { return await chromium.launch({ headless: true, ...t }); } catch {} }
-  skip('no browser: run `npx playwright install chromium` or install Google Chrome');
+  let last;
+  for (const t of tries) { try { return await chromium.launch({ headless: true, ...t }); } catch (e) { last = e; } }
+  skip(`no browser: run \`npx playwright install chromium\` or install Google Chrome. Last error: ${String(last?.message ?? last).split('\n')[0]}`);
 }
 
 const viewports = opt('--viewports', '1440x900,390x844').split(',').map(v => { const [w, h] = v.split('x').map(Number); return { width: w, height: h }; });
-const setup = opt('--setup') ? (await import(pathToFileURL(resolve(opt('--setup'))).href)).default : null;
+const hook = name => opt(name) ? import(pathToFileURL(resolve(opt(name))).href).then(m => m.default) : null;
+const setup = await hook('--setup');
+const beforeGoto = await hook('--before-goto'); // runs before the first load, e.g. page.route() to stub responses
+const hideFixed = args.includes('--hide-fixed');
 const storageState = opt('--storage-state');
 const marksSrc = opt('--marks') ? JSON.parse(readFileSync(opt('--marks'), 'utf8')) : null;
 const marks = marksSrc ? (marksSrc.findings ?? marksSrc).filter(m => m.selector) : [];
@@ -67,6 +73,7 @@ for (const vp of viewports) {
   page.on('requestfailed', r => network.push({ url: r.url(), failure: r.failure()?.errorText }));
   page.on('response', r => { if (r.status() >= 400) network.push({ url: r.url(), status: r.status() }); });
 
+  if (beforeGoto) await beforeGoto(page, { url, viewport: vp });
   await page.goto(url, { waitUntil: 'load' });
   await settle(page);
   if (setup) { await setup(page, { url, viewport: vp }); await settle(page); }
@@ -84,6 +91,8 @@ for (const vp of viewports) {
   } else m.axe = 'skipped: axe-core not installed (optional: npm i -D axe-core)';
 
   const shot = `w${vp.width}.png`;
+  // Fixed/sticky bars repeat or land mid-page in a full-page shot; hide them only for the picture (measured above).
+  if (hideFixed) await page.evaluate(() => { for (const el of document.querySelectorAll('body *')) if (/fixed|sticky/.test(getComputedStyle(el).position)) el.style.setProperty('visibility', 'hidden', 'important'); });
   await page.screenshot({ path: join(out, shot), fullPage: true });
   result.viewports.push({ ...vp, shot, finalUrl: page.url(), console: consoleLog, network, ...m });
   await context.close();
@@ -220,8 +229,8 @@ function measure(markList) {
   const brokenImages = [...document.images].filter(i => i.complete && i.naturalWidth === 0 && visible(i)).map(i => ({ src: i.currentSrc || i.src, selector: sel(i), box: box(i) }));
 
   const marks = markList.map(({ id, selector }) => {
-    let el = null; try { el = [...document.querySelectorAll(selector)].find(visible); } catch {}
-    return { id, selector, box: el ? box(el) : null };
+    let els = []; try { els = [...document.querySelectorAll(selector)].filter(visible).slice(0, 20); } catch {}
+    return { id, selector, box: els[0] ? box(els[0]) : null, boxes: els.map(box) };
   });
 
   return {

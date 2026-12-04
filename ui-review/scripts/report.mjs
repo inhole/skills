@@ -26,7 +26,7 @@ if (metrics) for (const v of metrics.viewports) {
   shots.push({ file: relative(dirname(outPath), abs), label: `${v.width}px`, ...pngSize(abs), key: v.shot });
   for (const m of v.marks ?? []) {
     const f = data.findings.find(x => x.id === m.id);
-    if (f && m.box) (f.marks ??= []).push({ shot: v.shot, ...m.box });
+    if (f) for (const b of m.boxes ?? (m.box ? [m.box] : [])) (f.marks ??= []).push({ shot: v.shot, ...b });
   }
 }
 for (const f of data.findings) for (const m of f.marks ?? []) if (!shots.some(s => s.key === m.shot)) shots.push({ file: m.shot, label: m.shot, key: m.shot, ...pngSize(resolve(dirname(outPath), m.shot)) });

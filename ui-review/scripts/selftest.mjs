@@ -34,9 +34,12 @@ writeFileSync(join(tmp, 'page.html'), `<!doctype html><html lang="en"><meta name
 <div id="cut" style="width:80px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">A very long title that is cut</div>
 <span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Screen reader only text</span>
 <button aria-disabled="true" style="background:#ccc">Soon</button>
+<p class="m">one</p><p class="m">two</p><header style="position:fixed;top:0;right:0">bar</header>
+<script>fetch('https://stub.example/x').then(r => r.text()).then(t => console.error('stub ' + t))</script>
 </body></html>`);
-writeFileSync(join(tmp, 'findings.json'), JSON.stringify({ title: 'selftest', findings: [{ id: 'F1', severity: 'high', verdict: 'confirmed', location: 'page.html:3', problem: 'low contrast', selector: '#low' }, { id: 'X1', severity: 'low', verdict: 'false-positive', location: '-', problem: 'nothing' }] }));
-const cap = spawnSync('node', [join(HERE, 'capture.mjs'), pathToFileURL(join(tmp, 'page.html')).href, '--out', tmp, '--viewports', '390x844', '--marks', join(tmp, 'findings.json'), '--wait', '0'], { encoding: 'utf8' });
+writeFileSync(join(tmp, 'hook.mjs'), "export default page => page.route('https://stub.example/**', r => r.fulfill({ body: 'ok', headers: { 'access-control-allow-origin': '*' } }));");
+writeFileSync(join(tmp, 'findings.json'), JSON.stringify({ title: 'selftest', findings: [{ id: 'F1', severity: 'high', verdict: 'confirmed', location: 'page.html:3', problem: 'low contrast', selector: '#low' }, { id: 'F2', severity: 'low', verdict: 'confirmed', location: '-', problem: 'all matches', selector: '.m' }, { id: 'X1', severity: 'low', verdict: 'false-positive', location: '-', problem: 'nothing' }] }));
+const cap = spawnSync('node', [join(HERE, 'capture.mjs'), pathToFileURL(join(tmp, 'page.html')).href, '--out', tmp, '--viewports', '390x844', '--marks', join(tmp, 'findings.json'), '--wait', '0', '--before-goto', join(tmp, 'hook.mjs'), '--hide-fixed'], { encoding: 'utf8' });
 if (cap.status === 3) console.log('capture: skipped (no Playwright/browser)');
 else {
   assert.equal(cap.status, 0, cap.stderr);
@@ -49,8 +52,11 @@ else {
   assert.ok(!v.clipped.some(c => c.selector.includes('.sr')), 'sr-only ignored');
   assert.equal(v.ariaDisabled.length, 1, 'aria-disabled listed');
   assert.ok(v.marks[0].box, 'mark resolved');
+  assert.equal(v.marks[1].boxes.length, 2, 'every match marked');
+  assert.ok(v.console.some(c => c.text === 'stub ok'), '--before-goto ran before the first load');
   execFileSync('node', [join(HERE, 'report.mjs'), join(tmp, 'findings.json'), '--metrics', join(tmp, 'metrics.json')]);
   const html = readFileSync(join(tmp, 'report.html'), 'utf8');
+  assert.equal(html.split('href="#f-F2"').length - 1, 2, 'two marks for F2');
   assert.ok(html.includes('href="#f-F1"') && html.includes('False positives (checked and dropped)'), 'report');
   console.log('capture + report: ok');
 }

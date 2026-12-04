@@ -6,6 +6,8 @@
 node <skill>/scripts/capture.mjs <url> --out <dir> \
   [--viewports 1440x900,390x844] \
   [--setup setup.mjs]            # log in, pick a tab, open a dialog: export default async (page, { url, viewport }) => {}
+  [--before-goto hook.mjs]       # same shape, runs before the first load (page.route() stubs, init scripts)
+  [--hide-fixed]                 # hide fixed/sticky elements in the screenshot only (they repeat or land mid-page)
   [--storage-state state.json]   # Playwright storage state for an already-logged-in session
   [--css "nextjs-portal{display:none}"]  # hide dev overlays, cookie banners
   [--marks findings.json]        # second pass: resolve each finding's `selector` to a box for the report
@@ -30,10 +32,10 @@ Only point it at local or staging URLs the user gave. The script only reads; `--
 | `brokenImages` | `<img>` that failed to load | |
 | `console`, `network` | Errors/warnings, page errors, failed requests, HTTP ≥400 | Separate app errors from dev-server noise (HMR, extensions) |
 | `axe` | axe-core WCAG A/AA violations if `axe-core` resolves, else a skip note | Treat as candidates like everything else |
-| `marks` | Boxes for `--marks` selectors | Feed to `report.mjs --metrics` |
+| `marks` | `box` (first visible match) and `boxes` (all, up to 20) for `--marks` selectors | Feed to `report.mjs --metrics` |
 
 ## Look at every screenshot
 
 Open each `w<width>.png` and read it top to bottom. Measurements miss visual breakage: merged CSS rules that distort icons, overlapping text, misaligned rows, wrong-looking states, content that is technically visible but makes no sense. Note each oddity with the region, then find the cause in code.
 
-Full-page screenshots are long; if the image is too tall to read in one view, capture again with a smaller `--viewports` height and scroll in `--setup`, or crop with any image tool.
+Full-page screenshots are long; if the image is too tall to read in one view, capture again with a smaller `--viewports` height and scroll in `--setup`, or crop with any image tool. Content inside iframes is neither measured nor reliably drawn past the first screen: open the iframe URL as its own target.
