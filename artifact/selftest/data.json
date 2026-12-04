@@ -1,0 +1,10 @@
+{
+  "title": "자체 시험: 자동 캡처 비교",
+  "ticket": "TEST-1",
+  "date": "2026-12-04",
+  "summary": {"scope": "정적 HTML 두 벌", "prs": "-", "schedule": "-", "notes": []},
+  "items": [
+    {"id": "price", "severity": "변경", "title": "가격 카드", "why": "총액을 뺀다.", "acceptance": ["AC1. 총액 없음"]},
+    {"id": "manual", "severity": "변경", "title": "수동 항목", "why": "캡처 없이 남는다.", "asis": {}, "tobe": {"html": "<div class=\"mk\">수동</div>"}}
+  ]
+}

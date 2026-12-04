@@ -1,0 +1,1 @@
+<!doctype html><meta charset="utf-8"><style>body{font:16px sans-serif;margin:40px}</style><h1>데이터가 다른 화면</h1><p>회원 <b id="who">dev 회원 김철수</b></p><p>주문 <span class="no">ORD-DEV-0001</span></p><p id="r"></p><script>fetch('/write',{method:'POST'}).then(()=>'sent',()=>'blocked').then(t=>document.getElementById('r').textContent=t)</script>

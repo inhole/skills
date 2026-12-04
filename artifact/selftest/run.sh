@@ -1,0 +1,56 @@
+#!/bin/sh
+# 끝까지 시험: 정적 HTML 두 벌을 두 포트로 띄워 capture → compare → build. 결과는 selftest/out (매번 새로).
+# before는 허용된 원격(dev) 흉내: 다른 호스트명 selftest-dev.example을 127.0.0.1로 돌려 remotes 목록으로만 받는다. after는 로컬.
+set -eu
+HERE=$(cd "$(dirname "$0")/.." && pwd)
+T="$HERE/selftest"; OUT="$T/out"
+rm -rf "$OUT"; mkdir -p "$OUT"
+free() { python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1])'; }
+PB=$(free); PA=$(free)
+python3 -m http.server "$PB" --bind 127.0.0.1 -d "$T/before" >/dev/null 2>&1 & SB=$!
+python3 -m http.server "$PA" --bind 127.0.0.1 -d "$T/after" >/dev/null 2>&1 & SA=$!
+trap 'kill $SB $SA 2>/dev/null' EXIT
+sleep 1
+export CAPTURE_HOST_RULES="MAP selftest-dev.example 127.0.0.1" CAPTURE_REMOTES="$OUT/remotes.json"
+printf '{"remotes":{"http://selftest-dev.example:%s":{"auth":"selftest","login_start":"/"}}}' "$PB" > "$CAPTURE_REMOTES"
+sed "s/__BEFORE__/$PB/; s/__AFTER__/$PA/" "$T/screens.json" > "$OUT/screens.json"
+
+# 막혀야 하는 주소: 목록에 없는 원격 before, 원격 after
+must_fail() { if node "$HERE/kinds/compare/capture.mjs" "$1" --out "$OUT/neg" --only "$2" >"$OUT/neg.log" 2>&1; then echo "막혀야 함: $1"; exit 1; fi; grep -q "$3" "$OUT/neg.log" || { cat "$OUT/neg.log"; exit 1; }; }
+printf '{"base_url_before":"http://other.example:%s","screens":[{"id":"x","url":"/same.html"}]}' "$PB" > "$OUT/neg1.json"
+printf '{"base_url_after":"http://selftest-dev.example:%s","screens":[{"id":"x","url":"/same.html"}]}' "$PB" > "$OUT/neg2.json"
+must_fail "$OUT/neg1.json" before "remotes.json 주소만"
+must_fail "$OUT/neg2.json" after "after는 로컬 주소만"
+# local/remotes.json이 없으면 원격 before는 모두 거부(로컬은 아래 본 시험이 확인)
+printf '{"base_url_before":"http://selftest-dev.example:%s","screens":[{"id":"x","url":"/same.html"}]}' "$PB" > "$OUT/neg3.json"
+R=$CAPTURE_REMOTES; CAPTURE_REMOTES="$OUT/none.json"; must_fail "$OUT/neg3.json" before "remotes.json 주소만"; CAPTURE_REMOTES=$R
+# 원격 쪽은 GET 외 요청을 막는다(mask.html이 POST를 보내 결과를 #r에 적는다)
+printf '{"base_url_before":"http://selftest-dev.example:%s","screens":[{"id":"post","url":"/mask.html","wait":"#r:has-text(\\"blocked\\")"}]}' "$PB" > "$OUT/post.json"
+node "$HERE/kinds/compare/capture.mjs" "$OUT/post.json" --out "$OUT/neg" --only before
+
+node "$HERE/kinds/compare/capture.mjs" "$OUT/screens.json" --out "$OUT"
+node "$HERE/kinds/compare/compare.mjs" "$OUT"
+python3 "$HERE/kinds/compare/build.py" "$T/data.json" --from-compare "$OUT" -o "$OUT/doc.html"
+test ! -e "$OUT/canvas"  # 기본은 문서만
+python3 "$HERE/kinds/compare/build.py" "$T/data.json" --from-compare "$OUT" -o "$OUT/doc-canvas.html" --canvas-out "$OUT/canvas"
+python3 - "$OUT" <<'PY'
+import json, sys, os
+out = sys.argv[1]
+c = json.load(open(os.path.join(out, "compare.json")))
+assert sorted(x["id"] for x in c["changed"]) == ["price", "price-m"], c
+assert c["new"] == ["added"] and c["deleted"] == ["gone"] and sorted(c["passed"]) == ["mask", "same", "scroll"], c  # mask: 가린 영역·예시 값만 다름
+import struct
+for side in ("before", "after"):  # fullPage: 안쪽 스크롤 상자 내용(2400px 넘음)까지 찍었는지
+    with open(os.path.join(out, side, "scroll.png"), "rb") as f:
+        h = struct.unpack(">I", f.read(24)[20:24])[0]
+    assert h > 2400, (side, h)
+assert all(x["bbox"] for x in c["changed"]), c
+doc = open(os.path.join(out, "doc.html"), encoding="utf-8").read()
+for s in ("가격 카드", "AC1. 총액 없음", "수동 항목", "겹쳐 보기 리포트", "바뀜 2", "added", "gone"):
+    assert s in doc, s
+assert "안 바뀌는 화면" not in doc and "캔버스로 보기" not in doc
+assert os.path.isfile(os.path.join(out, "report", "index.html"))
+boards = json.load(open(os.path.join(out, "canvas", "project", "canvas.json")))["order"]
+assert len(boards) == 1 + 5, boards  # Main + price, manual, price-m, added, gone
+print("e2e 통과:", json.dumps({k: (len(v)) for k, v in c.items()}))
+PY

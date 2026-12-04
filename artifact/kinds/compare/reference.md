@@ -1,0 +1,50 @@
+# compare: 비교 시안 (지금 → 바뀐 뒤)
+
+`local/local.md`가 있으면 먼저 읽는다(회사 스택·원격 세션 절차). 캔버스를 청받았을 때만 `kinds/compare/canvas.md`.
+의존성: 처음 한 번 `npm ci --prefix <스킬 폴더>`(playwright·reg-cli). 브라우저는 설치된 Chrome headless(번들을 쓰려면 `CAPTURE_CHANNEL=chromium`, `PLAYWRIGHT_BROWSERS_PATH=./.browsers npx playwright install chromium-headless-shell`).
+
+## 순서
+1. 「바뀐 뒤」 앱을 로컬에 띄운다. 「지금」은 로컬 기준 커밋이나 `local/remotes.json`에 적힌 원격 출처.
+2. `screens.json` 작성 → `python3 render.py compare --screens <screens.json>`로 검증(종료 2면 칸 고침).
+3. 캡처: `node kinds/compare/capture.mjs <screens.json> --out <결과> [--only before|after]` → `<결과>/before|after/<id>.png`. 4xx 화면은 건너뛰어 「새로」·「없어짐」이 된다.
+4. 비교: `node kinds/compare/compare.mjs <결과>` → `diff/`, `report/index.html`(reg-cli, 열지 않음), `compare.json`(changed·new·deleted·passed, 바뀐 곳 상자).
+5. data.json에는 글만: 항목 `id`를 screens `id`와 맞추고 제목·이유·수용 기준·심각도. asis/tobe는 비운다(적으면 그 값이 이김). 안 바뀐 화면 항목은 빠지고, 캡처와 무관한 항목(목업 `tobe.html`)은 남는다.
+6. 렌더: `python3 render.py compare <data.json> --from-compare <결과> -o <문서.html>`(= `kinds/compare/build.py` 같은 옵션). 맨 아래 「겹쳐 보기 리포트」 부록.
+7. 문서 경로·크기를 보고. 게시는 `{file_path:<문서>, root:<결과>, files:{"report/index.html","before/*.png","after/*.png","diff/*.png"}}` 배치를 지킨다(리포트가 `../after` 상대 경로를 씀, 리포트의 Google Fonts만 외부 허용).
+
+자동이 막히면(세션 끝남·앱이 안 뜸·선택자 안 맞음) 손으로 찍은 캡처로 대신하지 않고 멈춰서 막힌 곳을 보고한다.
+
+## screens.json
+```json
+{ "base_url_before": "http://localhost:3000", "base_url_after": "http://localhost:3001",
+  "apps": { "admin": { "before": "https://staging.example.com", "after": "http://localhost:3101" } },
+  "logins": { "admin": { "start": "/login", "account": "admin" } },
+  "freeze_time": "2026-01-15T10:00:00+09:00",
+  "screens": [ { "id": "order-refund", "app": "admin", "url_before": "/orders/1", "url_after": "/orders/2", "width": 1440,
+      "login": "admin", "click": ["button:has-text('환불')"], "wait": "text=환불 금액", "clip": ".refund-panel",
+      "mask": [".member-name"], "actions": [{"text": [".order-no", "ORD-0000"]}] } ] }
+```
+- after는 로컬(`localhost`·`127.0.0.1`)만. before는 로컬 또는 `local/remotes.json`의 출처(파일이 없으면 원격 모두 거부). 원격에는 GET·HEAD만 보낸다.
+- `url`(두 쪽 같음) 또는 `url_before`·`url_after`. 한 앱이면 `base_url_*`, 여럿이면 `apps`와 화면별 `app`.
+- `width` 1440(높이 900)·390(844). `wait` 선택자 또는 ms. `click` 찍기 전 누를 선택자. `clip` 그 요소만.
+- `css` 찍기 전 넣을 스타일. `fullPage: true` 창을 내용 높이까지 키움(안쪽 스크롤 상자 포함). `height` 높이 직접.
+- `actions` 순서대로: `{"fill":[선택자,값]}`·`{"click":선택자}`·`{"text":[선택자,예시 값]}`·`{"wait":ms}`.
+- `mask` 비교에서 뺄 영역. 두 쪽 상자를 합쳐 자홍색으로 칠한다.
+- 본문이 안쪽 스크롤 상자인 화면: `"css": "main{overflow:visible!important}", "fullPage": true`.
+- `login`: 로컬은 `start`로 가서 `?fixture_account=<account>` 링크를 누르는 시험 로그인. 원격은 `local/.auth/<이름>.json` 세션으로 `login_start`에 가서 돌아오는지 본다(`--save-auth <주소>`로 저장, 권한 600, 복사·게시 금지).
+- `freeze_time`: 브라우저 시각 고정. 애니메이션·커서는 늘 끈다.
+
+## data.json
+```json
+{ "title": "화면 제목", "ticket": "PROJ-1", "date": "YYYY-MM-DD", "spec": "스펙 이름", "spec_href": "obsidian://… (http 금지)",
+  "summary": { "scope": "범위", "prs": "PR", "schedule": "일정", "notes": ["주의"] },
+  "decisions": [ { "id": "D1", "question": "물을 것", "options": ["안 A", "안 B"], "recommend": "안 A" } ],
+  "items": [ { "id": "1", "severity": "높음 | 중간 | 낮음 | 변경 | 새 기능", "title": "항목", "why": "이유",
+      "acceptance": ["AC1. Given … Then …"],
+      "asis": { "image": "경로.png", "caption": "어디·폭", "highlight": {"x": 10, "y": 20, "w": 15, "h": 5} },
+      "tobe": { "html": "<div class=\"mk\">…</div>", "caption": "목업 설명" } } ] }
+```
+- 필수: `title`, `items`, 항목마다 `id`·`title`. `id` 중복·모르는 `severity`·최상위의 모르는 칸은 오류(종료 2).
+- asis·tobe는 `image` 또는 `html`, 둘 다 없으면 「캡처 없음」. `highlight`는 이미지 대비 퍼센트, 객체 또는 배열.
+- 목업 조각 클래스: `mk` 카드, `mk-big` 큰 금액, `mk-sub` 회색 작은 글, `mk-btn` 버튼, `mk-new` 새로 생김(파랑 점선), `mk-tbd` 문구 미정(노랑 점선), `mk-del` 빠짐(빨강 취소선). 색은 클래스로만, 인라인 style은 크기·여백만. 요소를 모두 닫고 `{{`를 쓰지 않는다.
+- 캡처는 가로 1200 JPEG q70으로 자동 축소(macOS `sips`). 가능하면 1440 이하 창으로 찍는다.

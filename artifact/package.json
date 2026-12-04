@@ -1,0 +1,10 @@
+{
+  "name": "artifact",
+  "private": true,
+  "type": "module",
+  "description": "compare kind 캡처·비교 의존성(이 폴더 안에만 설치)",
+  "dependencies": {
+    "playwright": "1.65.2",
+    "reg-cli": "0.19.0-rc3"
+  }
+}

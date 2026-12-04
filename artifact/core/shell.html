@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="{{LANG}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<style>
+/* 색은 여기 토큰에서만 쓴다. */
+:root{
+  --bg:#f4f5f7; --card:#fff; --line:#e3e5e8; --text:#1f2329; --sub:#6b7280; --muted:#8a9097;
+  --blue:#2563eb; --blue-bg:#eff4ff; --red:#d93c41; --red-bg:#fff1f1; --yellow:#a87f00; --yellow-bg:#fff8e1;
+  --green:#15803d; --green-bg:#ecfdf3; --chip:#f1f3f5;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#15171a; --card:#1d2024; --line:#30343a; --text:#e8eaed; --sub:#a0a6ad; --muted:#868c94;
+    --blue:#6d9eff; --blue-bg:#1b2540; --red:#ff6b6f; --red-bg:#3a1d1f; --yellow:#e9c046; --yellow-bg:#3a3218;
+    --green:#4ade80; --green-bg:#16301f; --chip:#272a2f;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#15171a; --card:#1d2024; --line:#30343a; --text:#e8eaed; --sub:#a0a6ad; --muted:#868c94;
+  --blue:#6d9eff; --blue-bg:#1b2540; --red:#ff6b6f; --red-bg:#3a1d1f; --yellow:#e9c046; --yellow-bg:#3a3218;
+  --green:#4ade80; --green-bg:#16301f; --chip:#272a2f;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.65 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Malgun Gothic",sans-serif;overflow-wrap:anywhere}
+.toolbar{position:sticky;top:0;z-index:5;display:flex;justify-content:flex-end;gap:4px;padding:8px 16px;background:var(--bg);border-bottom:1px solid var(--line)}
+.toolbar button{border:1px solid var(--line);background:var(--card);color:var(--sub);padding:4px 12px;border-radius:6px;font:inherit;font-size:13px;cursor:pointer}
+.toolbar button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:var(--card)}
+.page{max-width:960px;margin:0 auto;padding:24px 16px 48px;container-type:inline-size}
+body.phone .page{max-width:390px;border-left:1px solid var(--line);border-right:1px solid var(--line)}
+section{margin-bottom:24px}
+h1{font-size:24px;line-height:1.35;margin:0 0 8px}
+h2{font-size:18px;margin:0 0 10px}
+h3{font-size:15px;margin:14px 0 6px}
+p{margin:0 0 10px}
+a{color:var(--blue)}
+code{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--chip);padding:1px 5px;border-radius:4px}
+.meta{display:flex;flex-wrap:wrap;gap:6px 14px;color:var(--sub);font-size:13px}
+.meta b{color:var(--text);font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+.card>:last-child{margin-bottom:0}
+.summary{margin:0;padding-left:20px}
+.decision{border-left:3px solid var(--yellow);background:var(--yellow-bg);border-radius:6px;padding:10px 14px;margin-bottom:8px}
+.decision ul{margin:4px 0 0;padding-left:18px}
+.rec{color:var(--blue);font-weight:600}
+.block{margin-bottom:14px}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--chip);font-weight:600;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+.list{margin:0;padding-left:20px}
+.callout{border-left:3px solid var(--blue);background:var(--blue-bg);border-radius:6px;padding:10px 14px}
+.callout.warn{border-color:var(--yellow);background:var(--yellow-bg)}
+.callout.danger{border-color:var(--red);background:var(--red-bg)}
+.callout.ok{border-color:var(--green);background:var(--green-bg)}
+.callout b{display:block}
+figure{margin:0}
+figure img{display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:6px}
+figcaption{font-size:13px;color:var(--sub);margin-top:6px}
+.steps{display:flex;flex-wrap:wrap;gap:16px;margin:0;padding:0;list-style:none;counter-reset:s}
+.steps li{flex:1 1 140px;position:relative;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;counter-increment:s}
+.steps li::before{content:counter(s);display:inline-block;min-width:20px;margin-right:6px;font-weight:700;color:var(--blue)}
+.steps li:not(:last-child)::after{content:"→";position:absolute;left:100%;top:50%;width:16px;text-align:center;transform:translateY(-50%);color:var(--muted);font-weight:700}
+.steps .t{font-weight:600}
+.steps .d{display:block;color:var(--sub);font-size:13px}
+@container (max-width:520px){.steps li{flex-basis:100%}.steps li:not(:last-child)::after{content:"↓";left:50%;top:100%;width:auto;line-height:16px;transform:translateX(-50%)}}
+footer{color:var(--muted);font-size:12px;text-align:center}
+@media print{.toolbar{display:none}body{background:#fff}.page{max-width:none}.card{break-inside:avoid}}
+</style>
+</head>
+<body>
+<div class="toolbar" role="group" aria-label="미리보기 폭">
+  <button type="button" data-w="pc" aria-pressed="true">PC</button>
+  <button type="button" data-w="phone" aria-pressed="false">휴대폰</button>
+</div>
+<main class="page">
+{{BODY}}
+<footer>{{FOOTER}}</footer>
+</main>
+<script>
+document.querySelectorAll('.toolbar button').forEach(function(b){b.onclick=function(){
+  document.body.classList.toggle('phone',b.dataset.w==='phone');
+  document.querySelectorAll('.toolbar button').forEach(function(x){x.setAttribute('aria-pressed',x===b)});
+}});
+</script>
+</body>
+</html>

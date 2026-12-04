@@ -1,0 +1,18 @@
+{
+  "title": "캐시 도입 검토",
+  "meta": [{"label": "날짜", "value": "2026-01-15"}, {"label": "작성", "value": "홍길동"}, {"label": "상태", "value": "검토"}],
+  "summary": ["목록 API 응답이 느려 **읽기 캐시**를 검토했다.", "추천: 응답 단위 캐시 60초, 쓰기 때 비움."],
+  "decisions": [{"id": "D1", "question": "캐시 위치", "options": ["앱 메모리", "공용 캐시 서버"], "recommend": "앱 메모리"}],
+  "sections": [
+    {"id": "now", "title": "지금", "blocks": [
+      {"type": "text", "text": "목록 API의 p95는 `820ms`이다.\n\n대부분 같은 조건의 반복 요청이다."},
+      {"type": "table", "columns": ["구간", "p50", "p95"], "rows": [["DB", "120ms", "610ms"], ["직렬화", "40ms", "90ms"]], "caption": "1주 평균"}
+    ]},
+    {"id": "plan", "title": "바꾸는 흐름", "blocks": [
+      {"type": "steps", "items": [{"title": "요청", "text": "조건으로 키 생성"}, {"title": "캐시 조회", "text": "있으면 바로 응답"}, {"title": "DB 조회", "text": "없을 때만"}, "저장(60초)"]},
+      {"type": "list", "ordered": true, "items": ["쓰기 API에서 해당 키를 비운다.", "캐시 적중률을 지표로 남긴다."]},
+      {"type": "callout", "tone": "warn", "title": "주의", "text": "사용자별 화면은 캐시하지 않는다."}
+    ]}
+  ],
+  "footer": "예시 보고서"
+}

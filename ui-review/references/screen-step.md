@@ -1,0 +1,39 @@
+# Screen step: capture and measure
+
+## Run
+
+```bash
+node <skill>/scripts/capture.mjs <url> --out <dir> \
+  [--viewports 1440x900,390x844] \
+  [--setup setup.mjs]            # log in, pick a tab, open a dialog: export default async (page, { url, viewport }) => {}
+  [--storage-state state.json]   # Playwright storage state for an already-logged-in session
+  [--css "nextjs-portal{display:none}"]  # hide dev overlays, cookie banners
+  [--marks findings.json]        # second pass: resolve each finding's `selector` to a box for the report
+  [--wait 800]
+```
+
+Run it from the project root so Playwright resolves from the project's `node_modules` (global install also works; `UI_REVIEW_PLAYWRIGHT=/path/to/playwright` overrides). Exit code 3 prints `{"skipped":true,"reason":…}`: tell the user the screen step was skipped and why, then continue with code-only review. Do not install packages into the user's project without asking.
+
+Only point it at local or staging URLs the user gave. The script only reads; `--setup` runs whatever you write, so keep it to navigation and clicks that change no data.
+
+## What metrics.json holds (per viewport)
+
+| Key | Meaning | How to read it |
+|---|---|---|
+| `contrast` | Text groups below 4.5:1 (3:1 for large), grouped by fg/bg/size/weight, with samples and boxes | Background comes from DOM ancestors. Text over images, gradients or absolutely positioned layers may be wrong: confirm on the screenshot |
+| `contrastUnknown` | Text over a background image/gradient | Check by eye on the screenshot |
+| `targets` | Interactive elements under 24×24 | Spacing exception is not computed: check neighbours before reporting |
+| `targetsAdvisory` | Count of 24–44px targets on ≤480px viewports | Advice only |
+| `overflow.page` / `offenders` | Page scrolls sideways; outermost elements past the right edge | Usually a fixed width, long unbroken string or negative margin |
+| `clipped` | `ellipsis`, `line-clamp`, `scroll-x`, `clipped-x/y`, `text-overflows-box` | For `scroll-x`, `scrollbarHidden` and `cutChildren` (items cut at an edge at first paint) show a missing scroll cue |
+| `ariaDisabled` | Buttons/links with `aria-disabled="true"` (skipped by the contrast check) | They stay clickable: check they do not look disabled while still acting, or look enabled while doing nothing |
+| `brokenImages` | `<img>` that failed to load | |
+| `console`, `network` | Errors/warnings, page errors, failed requests, HTTP ≥400 | Separate app errors from dev-server noise (HMR, extensions) |
+| `axe` | axe-core WCAG A/AA violations if `axe-core` resolves, else a skip note | Treat as candidates like everything else |
+| `marks` | Boxes for `--marks` selectors | Feed to `report.mjs --metrics` |
+
+## Look at every screenshot
+
+Open each `w<width>.png` and read it top to bottom. Measurements miss visual breakage: merged CSS rules that distort icons, overlapping text, misaligned rows, wrong-looking states, content that is technically visible but makes no sense. Note each oddity with the region, then find the cause in code.
+
+Full-page screenshots are long; if the image is too tall to read in one view, capture again with a smaller `--viewports` height and scroll in `--setup`, or crop with any image tool.

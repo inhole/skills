@@ -1,0 +1,84 @@
+{
+  "base_url_before": "http://selftest-dev.example:__BEFORE__",
+  "base_url_after": "http://127.0.0.1:__AFTER__",
+  "freeze_time": "2026-12-04T10:00:00+09:00",
+  "screens": [
+    {
+      "id": "price",
+      "url": "/price.html",
+      "width": 1440,
+      "wait": ".price"
+    },
+    {
+      "id": "price-m",
+      "url": "/price.html",
+      "width": 390,
+      "wait": 100,
+      "clip": ".card"
+    },
+    {
+      "id": "gone",
+      "url": "/gone.html",
+      "width": 1440
+    },
+    {
+      "id": "added",
+      "url": "/added.html",
+      "width": 1440
+    },
+    {
+      "id": "same",
+      "url": "/same.html",
+      "width": 1440,
+      "wait": "#now",
+      "click": [
+        "h1"
+      ]
+    },
+    {
+      "id": "scroll",
+      "url": "/scroll.html",
+      "width": 1440,
+      "css": ".hide{display:none}",
+      "fullPage": true,
+      "actions": [
+        {
+          "fill": [
+            "#q",
+            "입력값"
+          ]
+        },
+        {
+          "click": "#go"
+        },
+        {
+          "wait": 50
+        }
+      ],
+      "wait": "#out:has-text('입력값')"
+    },
+    {
+      "id": "mask",
+      "url": "/mask.html",
+      "width": 1440,
+      "mask": [
+        "#who"
+      ],
+      "actions": [
+        {
+          "text": [
+            ".no",
+            "ORD-0000"
+          ]
+        },
+        {
+          "text": [
+            "#r",
+            ""
+          ]
+        }
+      ],
+      "url_before": "/mask.html?order=dev-1"
+    }
+  ]
+}

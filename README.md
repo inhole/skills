@@ -1,0 +1,38 @@
+# skills
+
+에이전트(Claude Code·Codex)에서 쓰는 스킬 모음입니다. 각 폴더가 스킬 하나이고, `SKILL.md`(이름·설명 머리말 + 본문) 형식이라 두 도구에서 같이 쓸 수 있습니다.
+
+| 스킬 | 하는 일 | 필요한 것 |
+|---|---|---|
+| [spec-driven-dev](spec-driven-dev/) | 코드·설정·문서를 고치기 전에 스펙(작은 변경은 간이 스펙)을 내고, 승인과 명시적 착수 지시 뒤 구현·검증·리뷰·완료 보고까지 같은 흐름으로 진행 | 없음 |
+| [ui-review](ui-review/) | 웹 UI를 코드 규칙(file:line)과 실제 화면 캡처(대비·터치 영역·넘침·콘솔 오류)로 검토하고, 지적마다 다시 확인해 심각도별로 보고 | Node.js, 화면 검토 시 Playwright |
+| [artifact](artifact/) | JSON 데이터 한 장으로 늘 같은 모양의 HTML 한 파일 문서를 만듦: 보고서, 화면 변경 비교 시안(자동 캡처·픽셀 비교) | Python 3, 비교 시안은 Node.js·Playwright·reg-cli |
+
+## 설치
+
+스킬 폴더를 통째로 복사합니다.
+
+- Claude Code: `~/.claude/skills/<스킬>/` (저장소 단위는 `<저장소>/.claude/skills/<스킬>/`)
+- Codex: `~/.codex/skills/<스킬>/` (저장소 단위는 `<저장소>/.agents/skills/<스킬>/`)
+
+```sh
+git clone https://github.com/inhole/skills.git
+cp -R skills/spec-driven-dev ~/.claude/skills/     # Claude Code
+cp -R skills/spec-driven-dev ~/.codex/skills/      # Codex
+```
+
+`artifact`는 처음 한 번 그 폴더에서 `npm install`을 실행합니다(비교 시안을 쓸 때만).
+
+## 도구별 차이
+
+- 세 스킬 모두 스크립트(Python·Node)와 Markdown만 써서 두 도구에서 같은 방식으로 동작합니다.
+- `artifact`의 비교 시안에 있는 「Design 캔버스로 보기」 선택 기능은 claude.ai 아티팩트를 전제로 합니다. 기본 결과물(HTML 한 파일)은 도구와 상관없습니다.
+
+## 폴더 규칙
+
+- 스킬마다 `SKILL.md`와 `README.md`를 둡니다. 프로젝트 전용 규칙은 스킬 안에 넣지 않고, 각 스킬이 읽는 확장 파일(예: `spec-driven-dev.local.md`)이나 `local/`(커밋 안 함)로 둡니다.
+- 다른 곳의 글이나 코드를 가져오면 스킬 폴더의 `NOTICE.md`에 원본 링크·고정 커밋·라이선스를 적고 라이선스 원문을 함께 둡니다.
+
+## 라이선스
+
+[MIT](LICENSE). 서드파티 부분은 각 스킬의 `NOTICE.md`를 보세요.

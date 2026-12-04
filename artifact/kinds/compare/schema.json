@@ -1,0 +1,164 @@
+{
+  "type": "object",
+  "required": [
+    "title",
+    "items"
+  ],
+  "properties": {
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ticket": {
+      "type": "string"
+    },
+    "date": {
+      "type": "string"
+    },
+    "spec": {
+      "type": "string"
+    },
+    "spec_href": {
+      "type": "string"
+    },
+    "summary": {
+      "type": "object",
+      "properties": {
+        "scope": {
+          "type": "string"
+        },
+        "prs": {
+          "type": "string"
+        },
+        "schedule": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "decisions": {
+      "type": "array",
+      "x-unique": "id",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "question",
+          "options"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "question": {
+            "type": "string"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "recommend": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "items": {
+      "type": "array",
+      "x-unique": "id",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "title"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "severity": {
+            "enum": [
+              "높음",
+              "중간",
+              "낮음",
+              "변경",
+              "새 기능"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          },
+          "acceptance": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "asis": {
+            "$ref": "shot"
+          },
+          "tobe": {
+            "$ref": "shot"
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "box": {
+      "type": "object",
+      "required": [
+        "x",
+        "y",
+        "w",
+        "h"
+      ],
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "w": {
+          "type": "number"
+        },
+        "h": {
+          "type": "number"
+        }
+      }
+    },
+    "shot": {
+      "type": "object",
+      "properties": {
+        "image": {
+          "type": "string"
+        },
+        "html": {
+          "type": "string"
+        },
+        "caption": {
+          "type": "string"
+        },
+        "highlight": {
+          "type": [
+            "object",
+            "array"
+          ]
+        }
+      }
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<style>
+:root{
+  --bg:#f4f5f7; --card:#fff; --line:#e3e5e8; --text:#1f2329; --sub:#6b7280; --muted:#9aa0a6;
+  --blue:#2563eb; --blue-bg:#eff4ff; --red:#e5484d; --red-bg:#fff1f1; --yellow:#d4a106; --yellow-bg:#fff8e1;
+  --green:#16a34a; --gray-box:#eceef1; --chip:#f1f3f5;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#15171a; --card:#1d2024; --line:#30343a; --text:#e8eaed; --sub:#a0a6ad; --muted:#7a8088;
+    --blue:#6d9eff; --blue-bg:#1b2540; --red:#ff6b6f; --red-bg:#3a1d1f; --yellow:#e9c046; --yellow-bg:#3a3218;
+    --green:#4ade80; --gray-box:#272a2f; --chip:#272a2f;
+  }
+}
+:root[data-theme="dark"]{
+    --bg:#15171a; --card:#1d2024; --line:#30343a; --text:#e8eaed; --sub:#a0a6ad; --muted:#7a8088;
+    --blue:#6d9eff; --blue-bg:#1b2540; --red:#ff6b6f; --red-bg:#3a1d1f; --yellow:#e9c046; --yellow-bg:#3a3218;
+    --green:#4ade80; --gray-box:#272a2f; --chip:#272a2f;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Malgun Gothic",sans-serif}
+.toolbar{position:sticky;top:0;z-index:5;display:flex;justify-content:flex-end;gap:4px;padding:8px 16px;background:var(--bg);border-bottom:1px solid var(--line)}
+.toolbar button{border:1px solid var(--line);background:var(--card);color:var(--sub);padding:4px 12px;border-radius:6px;font:inherit;cursor:pointer}
+.toolbar button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.page{max-width:1200px;margin:0 auto;padding:24px 16px 48px;container-type:inline-size;transition:max-width .2s}
+body.phone .page{max-width:390px;border-left:1px solid var(--line);border-right:1px solid var(--line);background:var(--bg)}
+section{margin-bottom:20px}
+h1{font-size:22px;margin:0 0 8px;line-height:1.35}
+h2{font-size:15px;margin:0 0 10px;color:var(--sub);font-weight:600}
+h3{font-size:17px;margin:0}
+.meta{display:flex;flex-wrap:wrap;gap:6px 14px;color:var(--sub);font-size:13px}
+.meta b{color:var(--text);font-weight:600}
+.meta a{color:var(--blue)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+.summary{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.summary .k{font-size:12px;color:var(--muted);margin-bottom:2px}
+.summary .wide{grid-column:1/-1}
+.notes{margin:0;padding-left:18px}
+.notes li{margin:2px 0}
+.decision{border-left:3px solid var(--yellow);background:var(--yellow-bg);border-radius:6px;padding:10px 14px;margin-bottom:8px}
+.decision ul{margin:4px 0 0;padding-left:18px}
+.decision .rec{color:var(--blue);font-weight:600}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.tabs button{border:1px solid var(--line);background:var(--card);color:var(--text);padding:6px 12px;border-radius:999px;font:inherit;cursor:pointer}
+.tabs button[aria-selected=true]{border-color:var(--blue);background:var(--blue-bg);color:var(--blue);font-weight:600}
+.panel[hidden]{display:none}
+.item-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px}
+.badge{font-size:12px;padding:1px 8px;border-radius:4px;background:var(--chip);color:var(--sub);font-weight:600}
+.badge.high{background:var(--red-bg);color:var(--red)}
+.badge.mid{background:var(--yellow-bg);color:var(--yellow)}
+.badge.change{background:var(--blue-bg);color:var(--blue)}
+.why{color:var(--sub);margin:0 0 14px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.cols>*{min-width:0}
+@container (max-width:640px){.cols,.summary{grid-template-columns:1fr}}
+.col-label{font-size:12px;font-weight:700;color:var(--muted);margin-bottom:6px;letter-spacing:.02em}
+.shot{position:relative;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--gray-box)}
+.shot img{display:block;width:100%;height:auto}
+.hl{position:absolute;border:3px solid var(--red);border-radius:4px;box-shadow:0 0 0 2px rgba(255,255,255,.6)}
+.none{display:flex;align-items:center;justify-content:center;min-height:160px;background:var(--gray-box);color:var(--muted);border-radius:6px;border:1px dashed var(--line)}
+.cap{font-size:12px;color:var(--sub);margin-top:6px}
+.acc{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+.acc ol,.acc ul{margin:0;padding-left:18px}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px;color:var(--sub)}
+.sw{display:inline-block;width:22px;height:12px;vertical-align:-1px;margin-right:6px;border-radius:2px}
+/* 목업 조각용 클래스 */
+.mk{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;color:var(--text)}
+.mk-new{outline:2px dashed var(--blue);outline-offset:2px;border-radius:4px}
+.mk-tbd{outline:2px dashed var(--yellow);outline-offset:2px;border-radius:4px}
+.mk-del{text-decoration:line-through;color:var(--red)}
+.mk-sub{color:var(--sub);font-size:12px}
+.mk-big{font-size:24px;font-weight:800}
+.mk-btn{display:block;text-align:center;background:var(--text);color:var(--card);border-radius:6px;padding:10px;font-weight:600;margin-top:10px}
+.card a{color:var(--blue)}
+.toplink{display:inline-block;margin-bottom:12px;color:var(--blue);font-weight:600}
+footer{color:var(--muted);font-size:12px;text-align:center}
+</style>
+</head>
+<body>
+<div class="toolbar" role="group" aria-label="미리보기 폭">
+  <button type="button" data-w="pc" aria-pressed="true">PC</button>
+  <button type="button" data-w="phone" aria-pressed="false">휴대폰</button>
+</div>
+<main class="page">
+{{TOPLINK}}
+<section>
+  <h1>{{TITLE}}</h1>
+  <div class="meta">{{META}}</div>
+</section>
+<section>
+  <h2>요약</h2>
+  <div class="card summary">{{SUMMARY}}</div>
+</section>
+{{DECISIONS}}
+<section>
+  <h2>바뀌는 곳</h2>
+  <div class="tabs" role="tablist">{{TABS}}</div>
+  {{PANELS}}
+</section>
+<section>
+  <h2>범례</h2>
+  <div class="card legend">
+    <span><i class="sw" style="border:3px solid var(--red)"></i>지금 화면에서 바뀌는 곳</span>
+    <span><i class="sw" style="outline:2px dashed var(--blue);outline-offset:-2px"></i>새로 생김</span>
+    <span><i class="sw" style="outline:2px dashed var(--yellow);outline-offset:-2px"></i>문구 미정</span>
+    <span><span class="mk-del">취소선</span> 빠짐</span>
+  </div>
+</section>
+{{APPENDIX}}
+<footer>시안 양식 A · change-mockup</footer>
+</main>
+<script>
+document.querySelectorAll('.toolbar button').forEach(function(b){b.onclick=function(){
+  document.body.classList.toggle('phone',b.dataset.w==='phone');
+  document.querySelectorAll('.toolbar button').forEach(function(x){x.setAttribute('aria-pressed',x===b)});
+}});
+document.querySelectorAll('.tabs button').forEach(function(t){t.onclick=function(){
+  document.querySelectorAll('.tabs button').forEach(function(x){x.setAttribute('aria-selected',x===t)});
+  document.querySelectorAll('.panel').forEach(function(p){p.hidden=p.id!==t.getAttribute('aria-controls')});
+}});
+</script>
+</body>
+</html>
