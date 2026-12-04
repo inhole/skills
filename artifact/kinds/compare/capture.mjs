@@ -22,6 +22,8 @@ const storagePath = origin => join(LOCAL, '.auth', `${REMOTES[origin].auth}.json
 // networkidle은 본문을 끝까지 안 읽는 응답(예: 401)이나 폴링이 있으면 오지 않는다. 상한만큼만 기다리고 경고 한 줄 뒤 그대로 찍는다.
 const IDLE_MS = 5000;
 const idle = (page, label) => page.waitForLoadState('networkidle', { timeout: IDLE_MS }).catch(() => console.warn(`경고: ${label} networkidle ${IDLE_MS}ms 넘음, 그대로 진행`));
+// load 뒤 글꼴과 레이아웃이 자리 잡을 때까지: fonts.ready + 그림 두 장(rAF 2회).
+const steady = page => page.evaluate(() => document.fonts.ready.then(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))));
 
 async function launch(headless = true) {
   const channel = process.env.CAPTURE_CHANNEL ?? 'chrome';
@@ -144,6 +146,7 @@ try {
       const page = contexts.get(key);
       const res = await page.goto(base + (screen[`url_${side}`] ?? screen.url), { waitUntil: 'load' });
       if (res && res.status() >= 400) { console.log(`${side} ${screen.id} 건너뜀: ${res.status()} (없는 화면이면 비교에서 새로·없어짐)`); continue; }
+      await steady(page);
       await page.addStyleTag({ content: FREEZE_CSS });
       if (screen.css) await page.addStyleTag({ content: screen.css });
       for (const selector of screen.click ?? []) await page.locator(selector).first().click(); // 창·탭을 연 상태를 찍을 때
@@ -151,7 +154,7 @@ try {
       if (typeof screen.wait === 'number') await page.waitForTimeout(screen.wait);
       else if (screen.wait === 'networkidle') await idle(page, `${side} ${screen.id}`);
       else if (screen.wait) await page.waitForSelector(screen.wait, { timeout: 30000 });
-      await page.evaluate(() => document.fonts.ready);
+      await steady(page);
       const file = resolve(out, side, `${screen.id}.png`);
       const viewport = page.viewportSize();
       if (screen.height) await page.setViewportSize({ width, height: screen.height });
