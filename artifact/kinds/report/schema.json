@@ -27,7 +27,9 @@
         "items": {"type": "array", "minItems": 1, "items": {"type": ["string", "object"], "required": ["title"], "additionalProperties": false,
           "properties": {"title": {"type": "string"}, "text": {"type": "string"}}}},
         "ordered": {"type": "boolean"},
-        "src": {"type": "string"}, "alt": {"type": "string"}, "caption": {"type": "string"}
+        "src": {"type": "string"}, "alt": {"type": "string"}, "caption": {"type": "string"},
+        "marks": {"type": "array", "items": {"type": "object", "required": ["x", "y", "w", "h", "label"], "additionalProperties": false,
+          "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "w": {"type": "number"}, "h": {"type": "number"}, "label": {"type": "string"}, "tone": {"enum": ["info", "warn", "danger", "ok"]}}}}
       },
       "x-variants": {"key": "type", "schemas": {
         "text": {"required": ["text"]},

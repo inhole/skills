@@ -52,6 +52,14 @@ def image_uri(src, base):
         return f"data:{mime};base64," + base64.b64encode(f.read()).decode()
 
 
+def png_size(src, base):
+    with open(src if os.path.isabs(src) else os.path.join(base, src), "rb") as f:
+        head = f.read(24)
+    if head[12:16] != b"IHDR":
+        raise SystemExit(f"marks는 PNG 이미지만: {src}")
+    return int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
+
+
 def block(b, base):
     t = b["type"]
     if t == "text":
@@ -70,7 +78,14 @@ def block(b, base):
         return f'<div class="callout {e(b.get("tone", "info"))}">{title}{inline(b["text"])}</div>'
     if t == "image":
         cap = f'<figcaption>{inline(b["caption"])}</figcaption>' if b.get("caption") else ""
-        return f'<figure><img src="{image_uri(b["src"], base)}" alt="{e(b["alt"])}">{cap}</figure>'
+        img = f'<img src="{image_uri(b["src"], base)}" alt="{e(b["alt"])}">'
+        if b.get("marks"):  # 지적 위치 상자(이미지 픽셀 좌표) → 크기에 따라 같이 줄도록 %로 둔다
+            w, h = png_size(b["src"], base)
+            pct = lambda v, d: f"{v / d * 100:.3f}%"
+            img = '<div class="pins">' + img + "".join(
+                f'<span class="pin {e(m.get("tone", "danger"))}" style="left:{pct(m["x"], w)};top:{pct(m["y"], h)};width:{pct(m["w"], w)};height:{pct(m["h"], h)}">'
+                f'<b>{e(m["label"])}</b></span>' for m in b["marks"]) + "</div>"
+        return f'<figure>{img}{cap}</figure>'
     if t == "steps":
         items = "".join(
             f'<li><span class="t">{inline(i if isinstance(i, str) else i["title"])}</span>'
@@ -189,12 +204,14 @@ def selftest():
         with open(os.path.join(tmp, "p.png"), "wb") as f:
             f.write(PNG_1PX)
         ex["sections"][-1]["blocks"].append({"type": "image", "src": "p.png", "alt": "점 하나", "caption": "이미지 블록"})
+        ex["sections"][-1]["blocks"].append({"type": "image", "src": "p.png", "alt": "번호 표시", "marks": [{"x": 0, "y": 0, "w": 1, "h": 1, "label": "F1"}]})
         ex["title"] = "시험 <b>&"
         out = os.path.join(tmp, "r.html")
         r = run("report", j("ex.json", ex), "-o", out)
         assert r.returncode == 0, r.stdout + r.stderr
         doc = open(out, encoding="utf-8").read()
         assert "<title>시험 &lt;b&gt;&amp;</title>" in doc and "{{" not in doc
+        assert 'class="pin danger" style="left:0.000%;top:0.000%;width:100.000%;height:100.000%"><b>F1</b>' in doc
         for cls in ('class="tbl"', 'class="list"', 'class="callout', 'class="steps"', "data:image/png;base64,", "<code>"):
             assert cls in doc, cls
         assert not contract(doc) and not check(doc, len(doc))[0]
