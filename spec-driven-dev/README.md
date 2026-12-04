@@ -51,6 +51,10 @@ cp -r spec-driven-dev ~/.claude/skills/
 
 저장소 루트나 `.claude/`에 `spec-driven-dev.local.md`를 두면 스킬이 읽고 더해 따른다. 스펙 보관 위치, 브랜치 규칙, 티켓 시스템, 언어처럼 저장소마다 다른 규칙을 여기에 적는다. 양식은 `spec-driven-dev.local.example.md`를 참고한다.
 
+## 스킬 피드백
+
+스킬 안내가 틀리거나 스크립트가 실패·오탐하면 에이전트가 `~/.skill-feedback/inbox.md`(`SKILL_FEEDBACK_FILE`로 바꿈)에 한 줄을 남깁니다. 흐름은 저장소 루트 README의 「스킬 피드백」을 보세요.
+
 ## 라이선스
 
 이 스킬을 담은 저장소의 라이선스를 따른다. 서드파티 코드나 문서를 포함하지 않는다.

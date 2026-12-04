@@ -69,3 +69,9 @@ python3 render.py --check <out.html>
 - `python3 render.py --selftest`, `python3 kinds/compare/build.py --selftest`, `python3 kinds/compare/bind_assets.py --selftest`
 - `sh selftest/run.sh`: compare 끝까지 시험(capture → compare → build)
 - `sh selftest/budget.sh`: 설명 글자 수·SKILL.md 줄 수·토큰 추정·공개 파일 단어 검사
+
+## 8. 스킬 피드백
+
+이 스킬의 안내가 틀렸거나 스크립트가 실패·오탐하면 작업은 그대로 계속하고, `$SKILL_FEEDBACK_FILE`(없으면 `~/.skill-feedback/inbox.md`, 폴더가 없으면 만듦)에 한 줄을 덧붙인다.
+`- YYYY-MM-DD | artifact | <파일> | 증상 | 재현 | 고칠 방향`
+회사·개인 정보(사람·회사·저장소·화면 이름, 주소, 토큰)는 쓰지 않고 일반화해 적는다.

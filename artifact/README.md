@@ -62,6 +62,10 @@ sh selftest/run.sh                      # compare 끝까지(정적 HTML 두 벌 
 sh selftest/budget.sh                   # 설명 ≤300자, SKILL.md ≤120줄·≤2.5k 토큰, reference ≤2.5k, 공개 파일 단어 검사
 ```
 
+## 스킬 피드백
+
+스킬 안내가 틀리거나 스크립트가 실패·오탐하면 에이전트가 `~/.skill-feedback/inbox.md`(`SKILL_FEEDBACK_FILE`로 바꿈)에 한 줄을 남깁니다. 흐름은 저장소 루트 README의 「스킬 피드백」을 보세요.
+
 ## 라이선스
 
 MIT. 서드파티는 [NOTICE.md](NOTICE.md).

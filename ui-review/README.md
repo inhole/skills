@@ -79,6 +79,10 @@ Put `ui-review.local.md` in the project root (or `.claude/` or `docs/`). Free-fo
 | `LICENSE` | MIT License for this skill |
 | `NOTICE.md`, `licenses/` | Third-party attribution and license texts |
 
+## Skill feedback
+
+When the skill's guidance is wrong or a script fails, the agent appends one line to `~/.skill-feedback/inbox.md` (override with `SKILL_FEEDBACK_FILE`); see the repository README.
+
 ## Credits and licenses
 
 This skill is released under the MIT License ([LICENSE](LICENSE)). See [NOTICE.md](NOTICE.md) for third-party parts. `references/web-interface-guidelines.md` is copied from vercel-labs/web-interface-guidelines (MIT). Ideas, not text, were taken from other public skills listed there.

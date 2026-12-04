@@ -64,3 +64,9 @@ description: 코드·설정·문서를 만들거나 고치거나 버그를 잡�
 | `references/review-loop.md` | 구현을 마치고 리뷰할 때 |
 | `references/report-template.md` | 완료 보고를 쓸 때 |
 | `references/pr-hygiene.md` | 커밋·PR을 만들고 정리할 때 |
+
+## 스킬 피드백
+
+이 스킬의 안내가 틀렸거나 스크립트가 실패·오탐하면 작업은 그대로 계속하고, `$SKILL_FEEDBACK_FILE`(없으면 `~/.skill-feedback/inbox.md`, 폴더가 없으면 만듦)에 한 줄을 덧붙인다.
+`- YYYY-MM-DD | spec-driven-dev | <파일> | 증상 | 재현 | 고칠 방향`
+회사·개인 정보(사람·회사·저장소·화면 이름, 주소, 토큰)는 쓰지 않고 일반화해 적는다.

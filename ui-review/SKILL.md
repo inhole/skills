@@ -41,3 +41,9 @@ Per [references/triage.md](references/triage.md): re-check each candidate agains
 Reply in the user's language. Scope line, then one table per severity (`# | Severity | Location | Problem | Rule | Fix | Verdict · evidence`), then false positives, then what was not checked. If the user wants a shareable report, build the HTML with numbered screenshot marks as described at the end of triage.md (`scripts/report.mjs`). `report.mjs` covers one screen; for several screens in one report, use the `artifact` skill's report kind if installed (an image block takes `marks` copied from `metrics.json` `marks[].boxes`, label = finding id), otherwise one `report.mjs` per screen.
 
 Do not recommend a new palette, font or style; review against the project's own design system.
+
+## Skill feedback
+
+If this skill's guidance is wrong or a script fails or reports a false positive, keep working and append one line to `$SKILL_FEEDBACK_FILE` (default `~/.skill-feedback/inbox.md`; create the folder if missing):
+`- YYYY-MM-DD | ui-review | <file> | symptom | repro | suggested fix`
+Generalise: no company or personal details (names, repos, screens, URLs, tokens).
