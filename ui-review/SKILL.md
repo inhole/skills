@@ -15,7 +15,7 @@ Four steps: code, screen, verify, report. Paths below are relative to this skill
 
 ## 1. Code review (static)
 
-1. Read [references/web-interface-guidelines.md](references/web-interface-guidelines.md) in full and apply every rule to the target files. Ignore its "Review these files" header and output section; output follows step 4.
+1. Read [references/web-interface-guidelines.md](references/web-interface-guidelines.md) in full and apply every rule to the target files, except the English-only rules listed in checklist §7 when the page language is not English. Ignore its "Review these files" header and output section; output follows step 4.
 2. Apply [references/checklist.md](references/checklist.md): contrast from token hex (`node scripts/contrast.mjs <fg> <bg>`), targets, typography, narrow layout, state in URL, feedback states, locale.
 3. Run `node scripts/css-dupes.mjs <stylesheets of the screen>` and inspect "+adds" lines: two blocks for one selector merge in the browser.
 4. Collect candidates with `file:line`. They are not findings yet.
@@ -34,7 +34,7 @@ If the script exits 3 (no Playwright/browser) or there is no URL, skip this step
 
 ## 3. Verify every candidate
 
-Per [references/triage.md](references/triage.md): re-check each candidate against the other source (code ↔ screen), mark it confirmed / partial / false-positive with one line of evidence, and rate High / Medium / Low by user impact. Typical false positives: English typography rules on other languages, design decisions listed in the project file, exempt elements (disabled, inline links), effects modern browsers no longer have.
+Per [references/triage.md](references/triage.md): re-check each candidate against the other source (code ↔ screen), mark it confirmed / partial / false-positive with one line of evidence, and rate High / Medium / Low by user impact. Typical false positives: design decisions listed in the project file, exempt elements (disabled, inline links), effects modern browsers no longer have.
 
 ## 4. Report
 

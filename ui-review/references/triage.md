@@ -14,7 +14,7 @@ Verdicts:
 
 - **confirmed**: both sources agree.
 - **partial**: real but narrower than the rule says (e.g. button name is vague only out of context; a target is small but spaced).
-- **false-positive**: the rule does not apply (locale convention, design decision written in `ui-review.local.md`, exempt element, no effect in modern browsers). Keep these in a separate list so the user sees what was checked and why it was dropped.
+- **false-positive**: the rule does not apply (locale convention, design decision written in `ui-review.local.md`, exempt element, no effect in modern browsers). Keep these in a separate list so the user sees what was checked and why it was dropped. English-only rules on a non-English page are not candidates at all (checklist §7).
 
 Write one line of evidence per finding ("computed 2.68:1 on #fff at 16px/700", "Tabs.tsx:84 useState only; reload resets the tab").
 

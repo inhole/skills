@@ -45,9 +45,14 @@ Rules that `web-interface-guidelines.md` does not cover or covers without number
 - The same selector defined in two blocks merges both: e.g. a text glyph `›` plus a border-and-rotate chevron renders a broken icon. Run `node scripts/css-dupes.mjs <stylesheets>` and look at the "+adds" lines for the screen's stylesheets.
 - `!important` chains, z-index stacking that hides menus, `overflow: hidden` on a parent that clips focus rings or dropdowns.
 
-## 7. Locale
+## 7. Locale: English-only rules
 
-- Several rules in `web-interface-guidelines.md` are English typography: `...` → `…`, curly quotes, Title Case, "Loading…" endings. Apply them only when the page language uses those conventions; otherwise follow the project's own style guide (see `ui-review.local.md`). Report a mismatch as a false positive, not a finding.
+Find the page language first: `ui-review.local.md`, else `<html lang>` (also `lang` in `metrics.json`). If it is not English (`ko`, `ja`, `zh`, …), **skip these rules entirely**: do not raise them as candidates or list them as false positives. Follow the project's own style guide instead.
+
+English-only rules in `web-interface-guidelines.md` (the file stays unedited upstream text):
+- Forms: "Placeholders end with `…`" (the example-pattern half still applies)
+- Typography: `…` not `...`; curly quotes; "Loading…" endings
+- Content & Copy: Title Case; numerals vs words; second person; `&` over "and"; active-voice examples
 
 ## 8. Do not
 
