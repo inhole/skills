@@ -18,6 +18,6 @@
 | 패키지 | 라이선스 | 쓰임 |
 |---|---|---|
 | playwright | Apache-2.0 | 화면 캡처, 마스크 칠하기 |
-| reg-cli | MIT | before/after 이미지 비교, 겹쳐 보기 리포트 |
+| reg-cli | MIT | before/after 이미지 비교, 겹쳐 보기 리포트(`--report`) |
 
 `npm ci`로 이 폴더의 `node_modules/`에 설치한다. 렌더러(`render.py`, `core/`)는 Python 표준 라이브러리만 쓴다. compare의 이미지 축소는 macOS `sips`를 쓴다.

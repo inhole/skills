@@ -50,7 +50,14 @@ test -s "$OUT/hang/after/hang.png" && test -s "$OUT/hang/after/idle.png"
 kill $SH 2>/dev/null
 
 node "$HERE/kinds/compare/capture.mjs" "$OUT/screens.json" --out "$OUT"
+# 기본은 reg-cli HTML 리포트를 만들지 않고 부록도 없다
 node "$HERE/kinds/compare/compare.mjs" "$OUT"
+test ! -e "$OUT/report" && test -s "$OUT/compare.json"
+python3 "$HERE/kinds/compare/build.py" "$T/data.json" --from-compare "$OUT" -o "$OUT/doc-noreport.html"
+if grep -q -e "겹쳐 보기 리포트" -e 'href="report/index.html"' "$OUT/doc-noreport.html"; then echo "리포트 없이도 부록이 붙음"; exit 1; fi
+echo "기본: report/ 없음·부록 없음 통과"
+node "$HERE/kinds/compare/compare.mjs" "$OUT" --report
+test -s "$OUT/report/index.html"
 python3 "$HERE/kinds/compare/build.py" "$T/data.json" --from-compare "$OUT" -o "$OUT/doc.html"
 test ! -e "$OUT/canvas"  # 기본은 문서만
 python3 "$HERE/kinds/compare/build.py" "$T/data.json" --from-compare "$OUT" -o "$OUT/doc-canvas.html" --canvas-out "$OUT/canvas"
@@ -75,10 +82,8 @@ boards = json.load(open(os.path.join(out, "canvas", "project", "canvas.json")))[
 assert len(boards) == 1 + 5, boards  # Main + price, manual, price-m, added, gone
 print("e2e 통과:", json.dumps({k: (len(v)) for k, v in c.items()}))
 PY
-# report/가 없으면 부록에 reg-cli 리포트 링크를 넣지 않는다(빼고 게시할 때 깨진 링크 방지)
 grep -q 'href="report/index.html"' "$OUT/doc.html"
-mv "$OUT/report" "$OUT/report.off"
-python3 "$HERE/kinds/compare/build.py" "$T/data.json" --from-compare "$OUT" -o "$OUT/doc-noreport.html"
-mv "$OUT/report.off" "$OUT/report"
-grep -q "겹쳐 보기 리포트" "$OUT/doc-noreport.html" && ! grep -q 'href="report/index.html"' "$OUT/doc-noreport.html"
-echo "report/ 없음: 링크 빠짐 통과"
+echo "--report: 리포트·부록 링크 통과"
+node "$HERE/kinds/compare/compare.mjs" "$OUT" >/dev/null 2>&1 || true  # reg-cli 출력만 숨김, 결과는 아래로 본다
+test ! -e "$OUT/report" && test -s "$OUT/compare.json"
+echo "--report 없이 다시 돌리면 지난 report/ 지움 통과"

@@ -1,20 +1,23 @@
 #!/usr/bin/env node
-// reg-cli로 before/after 비교 → <out>/diff/, <out>/report/index.html(겹쳐 보기), <out>/compare.json
-// 사용: node compare.mjs <out> [--threshold 0.1]
+// reg-cli로 before/after 비교 → <out>/diff/, <out>/compare.json (--report일 때만 <out>/report/index.html 겹쳐 보기)
+// 사용: node compare.mjs <out> [--threshold 0.1] [--report]
 // compare.json: {changed:[{id, diffRate, bbox:{x,y,w,h}(퍼센트)}], new:[id], deleted:[id], passed:[id]}
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
 const out = process.argv[2];
-if (!out) { console.error('사용: node compare.mjs <out> [--threshold 0.1]'); process.exit(2); }
+if (!out) { console.error('사용: node compare.mjs <out> [--threshold 0.1] [--report]'); process.exit(2); }
 const ti = process.argv.indexOf('--threshold');
 const threshold = ti > 0 ? process.argv[ti + 1] : '0.1';
 const here = dirname(fileURLToPath(import.meta.url));
 const reg = join(here, '..', '..', 'node_modules', '.bin', 'reg-cli'); // 의존성은 스킬 폴더에 한 벌
-const jsonPath = join(out, 'report', 'reg.json');
+const jsonPath = join(out, 'reg.json');
+const withReport = process.argv.includes('--report');
+// 지난 실행의 리포트가 남아 있으면 build.py가 옛 리포트를 부록으로 붙이므로 지운다.
+if (!withReport) rmSync(join(out, 'report'), { recursive: true, force: true });
 
 const browser = await chromium.launch(process.env.CAPTURE_CHANNEL === 'chromium' ? {} : { channel: process.env.CAPTURE_CHANNEL ?? 'chrome' });
 const page = await browser.newPage();
@@ -44,7 +47,7 @@ for (const mid of maskIds) {
 // reg-cli는 바뀐 화면이 있으면 종료 코드 1이라 status로 따로 본다.
 try {
   execFileSync(reg, [join(out, 'after'), join(out, 'before'), join(out, 'diff'),
-    '-R', join(out, 'report', 'index.html'), '-J', jsonPath, '-M', threshold, '-A'], { stdio: 'inherit' });
+    ...(withReport ? ['-R', join(out, 'report', 'index.html')] : []), '-J', jsonPath, '-M', threshold, '-A'], { stdio: 'inherit' });
 } catch (e) {
   if (!existsSync(jsonPath)) throw e;
 }
