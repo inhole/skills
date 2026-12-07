@@ -75,3 +75,10 @@ boards = json.load(open(os.path.join(out, "canvas", "project", "canvas.json")))[
 assert len(boards) == 1 + 5, boards  # Main + price, manual, price-m, added, gone
 print("e2e 통과:", json.dumps({k: (len(v)) for k, v in c.items()}))
 PY
+# report/가 없으면 부록에 reg-cli 리포트 링크를 넣지 않는다(빼고 게시할 때 깨진 링크 방지)
+grep -q 'href="report/index.html"' "$OUT/doc.html"
+mv "$OUT/report" "$OUT/report.off"
+python3 "$HERE/kinds/compare/build.py" "$T/data.json" --from-compare "$OUT" -o "$OUT/doc-noreport.html"
+mv "$OUT/report.off" "$OUT/report"
+grep -q "겹쳐 보기 리포트" "$OUT/doc-noreport.html" && ! grep -q 'href="report/index.html"' "$OUT/doc-noreport.html"
+echo "report/ 없음: 링크 빠짐 통과"

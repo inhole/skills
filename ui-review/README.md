@@ -71,7 +71,8 @@ Put `ui-review.local.md` in the project root (or `.claude/` or `docs/`). Free-fo
 | `references/checklist.md` | Supplementary checklist (contrast, targets, typography, layout, state, cascade, locale) |
 | `references/screen-step.md` | How to run the capture and read `metrics.json` |
 | `references/triage.md` | Verification, severity, output format, HTML report |
-| `scripts/capture.mjs` | Playwright capture and in-page measurements |
+| `scripts/capture.mjs` | Playwright capture; runs `measure.js` in the page |
+| `scripts/measure.js` | In-page measurements, also usable from other browser tools via `evaluate` |
 | `scripts/css-dupes.mjs` | Selectors defined in more than one block |
 | `scripts/contrast.mjs` | WCAG contrast ratio |
 | `scripts/report.mjs` | HTML report with numbered screenshot marks |

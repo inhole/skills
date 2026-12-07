@@ -20,6 +20,6 @@
   },
   "definitions": {
     "note": {"type": "object", "required": ["tone", "text"], "additionalProperties": false,
-      "properties": {"tone": {"enum": ["high", "mid", "low", "info"]}, "text": {"type": "string", "minLength": 1}}}
+      "properties": {"tone": {"enum": ["high", "mid", "low", "info", "done"]}, "text": {"type": "string", "minLength": 1}}}
   }
 }

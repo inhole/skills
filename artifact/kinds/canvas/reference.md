@@ -19,7 +19,7 @@
 - 필수: `title`, `boards`(1개 이상), 판마다 `id`(겹치면 오류)·`title`, 그리고 `images` 1개 이상 또는 `kind:"mockup"`+`html`. 모르는 칸은 오류(종료 2, 칸 경로 출력, 폴더를 만들지 않음).
 - 이미지 경로는 data.json 기준. 가로 1200 이하 JPEG로 줄여 `assets/`에 복사한다(macOS `sips`). `width`는 판에 보일 폭(기본 원본 폭), `crop_h`는 위쪽만 보일 높이.
 - 판 크기: 이미지 폭 합 + 여백, 높이는 가장 높은 이미지 + 머리. `w`·`h`로 덮어쓴다. 4000px 넘으면 경고.
-- 메모 `tone`: `high` 빨강, `mid` 주황, `low` 파랑, `info` 회색. 한 메모는 3~4줄(무엇·근거·고칠 방향).
+- 메모 `tone`: `high` 빨강, `mid` 주황, `low` 파랑, `info` 회색, `done` 초록(수정 결과 캔버스에서 고친 항목). 한 메모는 3~4줄(무엇·근거·고칠 방향).
 - `mockup` 판: compare 목업 조각 클래스(`mk`·`mk-big`·`mk-sub`·`mk-btn`·`mk-new`·`mk-tbd`·`mk-del`). `before`는 앞에 있는 판 id, 그 판 바로 오른쪽에 놓인다. 스크립트·외부 URL·data URI는 검사에서 막힌다(종료 1).
 
 ## 명령
@@ -52,6 +52,7 @@ python3 core/bind_assets.py <폴더>/manifest.json <폴더>/uploads.json <폴더
 | 화면 하나(캡처 1440·390) | 판 하나, `images` 두 개(PC `width` 855, 휴대폰 375, 긴 캡처는 `crop_h`) |
 | finding | 그 화면 판의 메모 한 개(`F<n> 심각도 · 문제\n근거\n고칠 방향`) |
 | severity 높음·중간·낮음 | `tone` high·mid·low |
+| 고친 finding(수정 결과 확인) | `tone` done |
 | 여러 화면 공통 finding | `summary.notes`, 각 판에는 `info` 메모 「공통: F1·F2」 |
 | marks(번호 상자) | 메모 첫 줄 번호로 대신(판 위 상자는 아직 없음) |
 | 고칠 묶음·추천 | `summary.lines` |

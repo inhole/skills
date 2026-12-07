@@ -126,7 +126,7 @@ def render_report(data, base):
 
 # ---------- canvas ----------
 
-TONE_FILL = {"high": "red", "mid": "orange", "low": "blue", "info": "gray"}
+TONE_FILL = {"high": "red", "mid": "orange", "low": "blue", "info": "gray", "done": "green"}
 TONE_SWATCH = {"high": ("#f4c7c3", "높음"), "mid": ("#fbd9b0", "중간"), "low": ("#c8dcf8", "낮음"), "info": ("#e3e3e3", "안내")}
 NOTE_W, NOTE_GAP, COL_GAP, ROW_GAP, FRAME_GAP = 380, 40, 200, 120, 80
 MAIN_W, MAIN_H = 880, 560
@@ -426,6 +426,10 @@ def selftest():
         b1, b2 = cj["boards"]["B1-list.dc.html"], cj["boards"]["B2-list-after.dc.html"]
         assert b1["y"] == b2["y"] and b2["x"] == b1["x"] + 520 + 40 + 380 + 80, (b1, b2)
         assert cj["notes"]["b1n1"]["fill"] == "orange" and "kind" not in cj["notes"]["b1n1"] and cj["v"] == 3
+        # 메모 tone done(고친 항목)은 초록 메모
+        r = run("canvas", j("cdone.json", {"title": "t", "boards": [{"id": "a", "title": "x", "kind": "mockup", "w": 400, "h": 300, "html": "<b class=\"mk\">n</b>", "notes": [{"tone": "done", "text": "F1 고침"}]}]}), "--canvas-out", os.path.join(tmp, "cdone"))
+        assert r.returncode == 0, r.stdout + r.stderr
+        assert json.load(open(os.path.join(tmp, "cdone", "project", "canvas.json"), encoding="utf-8"))["notes"]["b1n1"]["fill"] == "green"
         # canvas 데이터 오류 4가지: 종료 2, 칸 경로, 폴더를 만들지 않음
         img = {"src": "p.png"}
         bad = [({"title": "t", "boards": [{"id": "a", "title": "x", "images": [img]}, {"id": "a", "title": "y", "images": [img]}]}, "boards[1].id: 중복"),

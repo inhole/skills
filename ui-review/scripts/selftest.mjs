@@ -17,6 +17,9 @@ assert.equal(ratio('#000', '#fff').toFixed(2), '21.00');
 assert.equal(ratio('#9e9e9e', '#ffffff').toFixed(2), '2.68');
 assert.equal(ratio('#868686', '#fff').toFixed(2), '3.64');
 
+// measure.js: one function expression other browser tools can evaluate as `(${source})()`
+assert.equal(typeof new Function(`return (${readFileSync(join(HERE, 'measure.js'), 'utf8')})`)(), 'function', 'measure.js evaluates to a function');
+
 // css-dupes: merged duplicate, override inside @media, comments and strings ignored, keyframes skipped
 writeFileSync(join(tmp, 'a.css'), '.chev{color:gray}\n/* .chev{} */\n.x,.chev{border:1px solid;content:"}"}\n@media (max-width:600px){.a{color:blue}.a{color:green}}\n@keyframes k{from{opacity:0}from{opacity:1}}\n');
 const dupes = JSON.parse(execFileSync('node', [join(HERE, 'css-dupes.mjs'), tmp, '--json'], { encoding: 'utf8' }));

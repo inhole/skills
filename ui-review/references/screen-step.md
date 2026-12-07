@@ -16,6 +16,8 @@ node <skill>/scripts/capture.mjs <url> --out <dir> \
 
 Run it from the project root so Playwright resolves from the project's `node_modules` (global install also works; `UI_REVIEW_PLAYWRIGHT=/path/to/playwright` overrides). Exit code 3 prints `{"skipped":true,"reason":…}`: tell the user the screen step was skipped and why, then continue with code-only review. Do not install packages into the user's project without asking.
 
+**Another browser tool** (for example a session that is already logged in): the measurements live in `scripts/measure.js`, one function with no imports. Read the file and evaluate `(${source})()` in the page (pass `[{ id, selector }]` for marks); it returns the fields below except `console`, `network` and `axe`. Take screenshots with that tool at device scale 1.
+
 Only point it at local or staging URLs the user gave. The script only reads; `--setup` runs whatever you write, so keep it to navigation and clicks that change no data.
 
 ## What metrics.json holds (per viewport)

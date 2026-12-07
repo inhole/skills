@@ -28,7 +28,7 @@ Follow [references/screen-step.md](references/screen-step.md):
 node scripts/capture.mjs <url> --out <dir> [--setup login-and-navigate.mjs] [--css "<hide dev overlays>"]
 ```
 
-Default widths: 1440×900 and 390×844. Then **open every screenshot and look at it**: rendering breakage (distorted icons, overlaps, cut text) is only found this way. Read `metrics.json` and add each measured problem as a candidate.
+Default widths: 1440×900 and 390×844. Then **open every screenshot and look at it**: rendering breakage (distorted icons, overlaps, cut text) is only found this way. Read `metrics.json` and add each measured problem as a candidate. When the page only opens in another browser tool (an existing logged-in session), evaluate `scripts/measure.js` there instead; see screen-step.md.
 
 If the script exits 3 (no Playwright/browser) or there is no URL, skip this step and say so in the report. Do not install dependencies into the user's project without asking.
 

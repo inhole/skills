@@ -60,11 +60,12 @@ def merge_compare(data, out):
     diffs = [(c_["id"], os.path.join(out, "diff", f"{c_['id']}.png")) for c_ in cmp["changed"]]
     return {**data, "items": items,
             "_compare": {"counts": {k: len(cmp[k]) for k in ("changed", "new", "deleted", "passed")},
-                         "diffs": [d for d in diffs if os.path.isfile(d[1])]}}
+                         "diffs": [d for d in diffs if os.path.isfile(d[1])],
+                         "report": os.path.isfile(os.path.join(out, "report", "index.html"))}}
 
 
 def appendix(data, imgs):
-    """「겹쳐 보기 리포트」 부록: 개수, reg-cli 리포트 링크(문서와 같이 게시할 때만 열림), 바뀐 화면의 diff 이미지."""
+    """「겹쳐 보기 리포트」 부록: 개수, reg-cli 리포트 링크(결과 폴더에 report/index.html이 있을 때만), 바뀐 화면의 diff 이미지."""
     cmp = data.get("_compare")
     if not cmp:
         return ""
@@ -72,9 +73,10 @@ def appendix(data, imgs):
     diffs = "".join(
         f'<div><div class="col-label">{e(i)}</div><div class="shot"><img src="{imgs.data_uri(p)}" alt="{e(i)} diff"></div></div>'
         for i, p in cmp["diffs"])
+    link = ('<a href="report/index.html">reg-cli 리포트 열기</a> (문서와 함께 게시한 경우, 빨간 부분이 달라진 픽셀)'
+            if cmp.get("report") else "")
     return ('<section><h2>겹쳐 보기 리포트</h2><div class="card">'
-            f'<p style="margin:0 0 10px">바뀜 {n["changed"]} · 새로 {n["new"]} · 없어짐 {n["deleted"]} · 같음 {n["passed"]}. '
-            '<a href="report/index.html">reg-cli 리포트 열기</a> (문서와 함께 게시한 경우, 빨간 부분이 달라진 픽셀)</p>'
+            f'<p style="margin:0 0 10px">바뀜 {n["changed"]} · 새로 {n["new"]} · 없어짐 {n["deleted"]} · 같음 {n["passed"]}. {link}</p>'
             f'<div class="cols">{diffs}</div></div></section>')
 
 

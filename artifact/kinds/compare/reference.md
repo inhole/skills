@@ -9,7 +9,7 @@
 3. 캡처: `node kinds/compare/capture.mjs <screens.json> --out <결과> [--only before|after]` → `<결과>/before|after/<id>.png`. 4xx 화면은 건너뛰어 「새로」·「없어짐」이 된다.
 4. 비교: `node kinds/compare/compare.mjs <결과>` → `diff/`, `report/index.html`(reg-cli, 열지 않음), `compare.json`(changed·new·deleted·passed, 바뀐 곳 상자).
 5. data.json에는 글만: 항목 `id`를 screens `id`와 맞추고 제목·이유·수용 기준·심각도. asis/tobe는 비운다(적으면 그 값이 이김). 안 바뀐 화면 항목은 빠지고, 캡처와 무관한 항목(목업 `tobe.html`)은 남는다.
-6. 렌더: `python3 render.py compare <data.json> --from-compare <결과> -o <문서.html>`(= `kinds/compare/build.py` 같은 옵션). 맨 아래 「겹쳐 보기 리포트」 부록.
+6. 렌더: `python3 render.py compare <data.json> --from-compare <결과> -o <문서.html>`(= `kinds/compare/build.py` 같은 옵션). 맨 아래 「겹쳐 보기 리포트」 부록(reg-cli 리포트 링크는 결과 폴더에 `report/index.html`이 있을 때만 들어간다. 리포트를 빼고 게시하려면 렌더 전에 `report/`를 지운다).
 7. 문서 경로·크기를 보고. 게시는 `{file_path:<문서>, root:<결과>, files:{"report/index.html","before/*.png","after/*.png","diff/*.png"}}` 배치를 지킨다(리포트가 `../after` 상대 경로를 씀, 리포트의 Google Fonts만 외부 허용).
 
 자동이 막히면(세션 끝남·앱이 안 뜸·선택자 안 맞음) 손으로 찍은 캡처로 대신하지 않고 멈춰서 막힌 곳을 보고한다.
