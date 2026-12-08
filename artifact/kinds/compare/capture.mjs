@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 같은 화면을 지금(before: 허용된 dev 주소 또는 로컬)과 바뀐 뒤(after: 로컬만)로 찍는다 → <out>/before/<id>.png, <out>/after/<id>.png
-// 사용: node capture.mjs <screens.json> --out <폴더> [--only before|after]. 화면별 선택 옵션: css·fullPage·height·actions·mask·url_before/url_after(SKILL.md)
+// 사용: node capture.mjs <screens.json> --out <폴더> [--only before|after]. 화면별 선택 옵션: css·fullPage·height·actions·mask·routes·url_before/url_after(reference.md)
 //       node capture.mjs --save-auth <dev 주소>   (owner가 창에서 한 번 로그인 → local/.auth/<이름>.json 저장)
 // before에 쓸 수 있는 원격 주소는 local/remotes.json(스킬 폴더 기준, CAPTURE_REMOTES로 바꿈)에 적힌 출처만이다. 파일이 없으면 원격은 모두 거부. 원격 쪽은 GET 외 요청을 막아 dev 데이터를 바꾸지 않는다.
 // 브라우저: 기본은 설치된 Chrome(channel "chrome")을 headless로. CAPTURE_CHANNEL=chromium 이면 Playwright 번들
@@ -144,8 +144,14 @@ try {
         contexts.set(key, page);
       }
       const page = contexts.get(key);
+      // routes: {"/api/경로": "응답.json"}(screens.json 기준 경로). 로컬 앱 출처의 그 경로 요청에만 파일 내용으로 답하고, 화면을 찍은 뒤 푼다.
+      const routes = screen.routes && !remoteOf(base) ? screen.routes : null;
+      const stub = route => route.fulfill({ status: 200, contentType: 'application/json', path: resolve(dirname(configPath), routes[new URL(route.request().url()).pathname]) });
+      const stubbed = u => u.origin === new URL(base).origin && Object.hasOwn(routes, u.pathname);
+      if (routes) await page.route(stubbed, stub);
+      else if (screen.routes) console.warn(`경고: ${side} ${screen.id} 원격 주소라 routes 무시`);
       const res = await page.goto(base + (screen[`url_${side}`] ?? screen.url), { waitUntil: 'load' });
-      if (res && res.status() >= 400) { console.log(`${side} ${screen.id} 건너뜀: ${res.status()} (없는 화면이면 비교에서 새로·없어짐)`); continue; }
+      if (res && res.status() >= 400) { if (routes) await page.unroute(stubbed, stub); console.log(`${side} ${screen.id} 건너뜀: ${res.status()} (없는 화면이면 비교에서 새로·없어짐)`); continue; }
       await steady(page);
       await page.addStyleTag({ content: FREEZE_CSS });
       if (screen.css) await page.addStyleTag({ content: screen.css });
@@ -173,6 +179,7 @@ try {
         writeFileSync(join(out, 'mask', `${side}-${screen.id}.json`), JSON.stringify(boxes));
       }
       if (screen.height || screen.fullPage) await page.setViewportSize(viewport); // 같은 창을 다음 화면이 다시 쓴다
+      if (routes) await page.unroute(stubbed, stub);
       console.log(`${side} ${screen.id} ← ${base}${screen[`url_${side}`] ?? screen.url}`);
     }
   }

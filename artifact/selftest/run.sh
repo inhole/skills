@@ -28,6 +28,13 @@ R=$CAPTURE_REMOTES; CAPTURE_REMOTES="$OUT/none.json"; must_fail "$OUT/neg3.json"
 printf '{"base_url_before":"http://selftest-dev.example:%s","screens":[{"id":"post","url":"/mask.html","wait":"#r:has-text(\\"blocked\\")"}]}' "$PB" > "$OUT/post.json"
 node "$HERE/kinds/compare/capture.mjs" "$OUT/post.json" --out "$OUT/neg" --only before
 
+# routes: 로컬 출처 /api/data 요청만 파일로 답하고(쿼리 무시), 다음 화면(같은 창)에서는 풀려 404가 된다
+printf '{"msg":"stub ok"}' > "$OUT/route.json"
+printf '{"base_url_after":"http://127.0.0.1:%s","screens":[{"id":"route","url":"/route.html","routes":{"/api/data":"route.json"},"wait":"#s:has-text(\\"stub ok\\")"},{"id":"unroute","url":"/route.html","wait":"#s:has-text(\\"404\\")"}]}' "$PA" > "$OUT/route-screens.json"
+python3 "$HERE/render.py" compare --screens "$OUT/route-screens.json" >/dev/null
+node "$HERE/kinds/compare/capture.mjs" "$OUT/route-screens.json" --out "$OUT/route" --only after
+echo "routes 통과"
+
 # 본문을 끝까지 안 보내는 401(세션 조회 흉내)이 있어도 캡처가 끝나야 한다: 기본(load)은 그냥, "networkidle"은 상한 뒤 경고하고 찍는다.
 PH=$(free)
 python3 - "$PH" >/dev/null 2>&1 <<'PY2' & SH=$!

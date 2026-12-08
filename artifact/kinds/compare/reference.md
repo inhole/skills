@@ -30,6 +30,8 @@
 - `css` 찍기 전 넣을 스타일. `fullPage: true` 창을 내용 높이까지 키움(안쪽 스크롤 상자 포함). `height` 높이 직접.
 - `actions` 순서대로: `{"fill":[선택자,값]}`·`{"click":선택자}`·`{"text":[선택자,예시 값]}`·`{"wait":ms}`.
 - `mask` 비교에서 뺄 영역. 두 쪽 상자를 합쳐 자홍색으로 칠한다.
+- `routes` 가짜 API 응답: `{"/api/orders": "fixtures/orders.json"}`(파일 경로는 screens.json 기준). 그 화면에서 로컬 앱 출처의 같은 경로(쿼리 무시) 요청에 파일 내용을 JSON(200)으로 돌려주고, 찍은 뒤 푼다. 개발 프록시를 거치는 같은 출처 `/api` 요청도 잡는다. 원격 before에는 쓰지 않는다(경고 후 무시).
+- 화면 한 장의 순서: `goto`(load) → `css` → `click` → `actions` → `wait` → `height`·`fullPage` → 찍기(`clip`). `wait`는 `click`·`actions` **뒤에** 보므로 동작이 바꾼 **뒤**의 상태(새 패널 글자 등)를 기다리게 쓴다. 동작 전에 기다려야 하면 `actions` 맨 앞에 `{"wait": ms}`를 둔다.
 - 본문이 안쪽 스크롤 상자인 화면: `"css": "main{overflow:visible!important}", "fullPage": true`.
 - `login`: 로컬은 `start`로 가서 `?fixture_account=<account>` 링크를 누르는 시험 로그인. 원격은 `local/.auth/<이름>.json` 세션으로 `login_start`에 가서 돌아오는지 본다(`--save-auth <주소>`로 저장, 권한 600, 복사·게시 금지).
 - `freeze_time`: 브라우저 시각 고정. 애니메이션·커서는 늘 끈다.
@@ -44,6 +46,7 @@
       "asis": { "image": "경로.png", "caption": "어디·폭", "highlight": {"x": 10, "y": 20, "w": 15, "h": 5} },
       "tobe": { "html": "<div class=\"mk\">…</div>", "caption": "목업 설명" } } ] }
 ```
+- `title`은 렌더한 문서의 `<title>`과 머리 제목이 된다. 게시할 때 넘기는 title 인자는 HTML에 `<title>`이 있으면 쓰이지 않으므로, 원하는 제목은 data.json `title`에 적는다.
 - 필수: `title`, `items`, 항목마다 `id`·`title`. `id` 중복·모르는 `severity`·최상위의 모르는 칸은 오류(종료 2).
 - asis·tobe는 `image` 또는 `html`, 둘 다 없으면 「캡처 없음」. `highlight`는 이미지 대비 퍼센트, 객체 또는 배열.
 - 목업 조각 클래스: `mk` 카드, `mk-big` 큰 금액, `mk-sub` 회색 작은 글, `mk-btn` 버튼, `mk-new` 새로 생김(파랑 점선), `mk-tbd` 문구 미정(노랑 점선), `mk-del` 빠짐(빨강 취소선). 색은 클래스로만, 인라인 style은 크기·여백만. 요소를 모두 닫고 `{{`를 쓰지 않는다.
