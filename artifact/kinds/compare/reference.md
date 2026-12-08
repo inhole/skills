@@ -2,6 +2,7 @@
 
 `local/local.md`가 있으면 먼저 읽는다(회사 스택·원격 세션 절차). 캔버스를 청받았을 때만 `kinds/compare/canvas.md`.
 의존성: 처음 한 번 `npm ci --prefix <스킬 폴더>`(playwright·reg-cli). 브라우저는 설치된 Chrome headless(번들을 쓰려면 `CAPTURE_CHANNEL=chromium`, `PLAYWRIGHT_BROWSERS_PATH=./.browsers npx playwright install chromium-headless-shell`).
+compare의 전·후 자동 캡처는 재현성(가짜 응답·시계 고정·같은 창 크기·가림)을 위해 Playwright를 쓴다. 사람이 보는 확인·로그인이 필요한 실제 화면 확인은 ego-browser(ui-polish)로 한다.
 
 ## 순서
 1. 「바뀐 뒤」 앱을 로컬에 띄운다. 「지금」은 로컬 기준 커밋이나 `local/remotes.json`에 적힌 원격 출처.
