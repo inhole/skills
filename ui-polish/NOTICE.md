@@ -19,5 +19,5 @@ The file is unmodified. To update: fetch the new `command.md` at a commit SHA, r
 
 ## Optional runtime dependencies (not bundled)
 
-- Playwright (Apache-2.0), resolved from the user's project or global install.
+- ego-browser (Ego Lite) drives the browser; it is installed separately and not shipped here.
 - axe-core (MPL-2.0), used only if the user's project already has it.

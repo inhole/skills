@@ -47,7 +47,7 @@ Rules that `web-interface-guidelines.md` does not cover or covers without number
 
 ## 7. Locale: English-only rules
 
-Find the page language first: `ui-review.local.md`, else `<html lang>` (also `lang` in `metrics.json`). If it is not English (`ko`, `ja`, `zh`, …), **skip these rules entirely**: do not raise them as candidates or list them as false positives. Follow the project's own style guide instead.
+Find the page language first: the project file (`ui-polish.local.md`), else `<html lang>` (also `lang` in `metrics.json`). If it is not English (`ko`, `ja`, `zh`, …), **skip these rules entirely**: do not raise them as candidates or list them as false positives. Follow the project's own style guide instead.
 
 English-only rules in `web-interface-guidelines.md` (the file stays unedited upstream text):
 - Forms: "Placeholders end with `…`" (the example-pattern half still applies)

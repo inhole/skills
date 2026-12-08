@@ -14,7 +14,7 @@ Verdicts:
 
 - **confirmed**: both sources agree.
 - **partial**: real but narrower than the rule says (e.g. button name is vague only out of context; a target is small but spaced).
-- **false-positive**: the rule does not apply (locale convention, design decision written in `ui-review.local.md`, exempt element, no effect in modern browsers). Keep these in a separate list so the user sees what was checked and why it was dropped. English-only rules on a non-English page are not candidates at all (checklist §7).
+- **false-positive**: the rule does not apply (locale convention, design decision written in the project file (`ui-polish.local.md`), exempt element, no effect in modern browsers). Keep these in a separate list so the user sees what was checked and why it was dropped. English-only rules on a non-English page are not candidates at all (checklist §7).
 
 Write one line of evidence per finding ("computed 2.68:1 on #fff at 16px/700", "Tabs.tsx:84 useState only; reload resets the tab").
 
@@ -28,7 +28,7 @@ Rate by user impact on this screen, not by the source rule's own label.
 
 ## Output
 
-1. One line on scope: files, URL, widths, what was skipped (e.g. "screen step skipped: no Playwright").
+1. One line on scope: files, URL, widths, what was skipped (e.g. "screen step skipped: ego-browser not reachable").
 2. Tables by severity, most severe first:
 
 | # | Severity | Location | Problem | Rule | Fix | Verdict · evidence |

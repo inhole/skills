@@ -1,0 +1,51 @@
+#!/usr/bin/env node
+// Compare two capture.mjs runs (before/after a UI change): per width, problem counts and problems that are new in "after".
+// Usage: node metrics-diff.mjs <before/metrics.json> <after/metrics.json> [--json]
+// Exit 1 when anything got worse (a count went up or a new problem appeared), so it doubles as a regression check.
+import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+
+const load = f => JSON.parse(readFileSync(f, 'utf8'));
+
+// Each check: how to list a viewport's problems as stable keys (selectors move less than boxes).
+const CHECKS = {
+  contrast: v => v.contrast.map(c => `${c.fg} on ${c.bg} ${c.fontSize}px/${c.fontWeight} (${c.ratio}:1)`),
+  contrastUnknown: v => v.contrastUnknown.map(c => c.selector),
+  targets: v => v.targets.map(t => t.selector),
+  pageOverflow: v => (v.overflow.page ? ['page scrolls sideways'] : []),
+  overflowOffenders: v => v.overflow.offenders.map(o => o.selector),
+  clipped: v => v.clipped.map(c => `${c.kind} ${c.selector}`),
+  ariaDisabled: v => v.ariaDisabled.map(x => x.selector),
+  brokenImages: v => v.brokenImages.map(x => x.src),
+  console: v => (v.console ?? []).map(c => `${c.type}: ${c.text}`),
+  network: v => (v.network ?? []).map(n => `${n.status ?? n.failure} ${n.url}`),
+  axe: v => (Array.isArray(v.axe) ? v.axe.map(x => `${x.id} (${x.nodes})`) : []),
+};
+
+export function diff(before, after) {
+  const rows = [];
+  for (const va of after.viewports) {
+    const vb = before.viewports.find(v => v.width === va.width);
+    for (const [name, list] of Object.entries(CHECKS)) {
+      const now = list(va), was = vb ? list(vb) : [];
+      const added = now.filter(k => !was.includes(k)), fixed = was.filter(k => !now.includes(k));
+      rows.push({ width: va.width, check: name, before: vb ? was.length : null, after: now.length, added, fixed });
+    }
+    if (vb && va.targetsAdvisory > vb.targetsAdvisory) rows.push({ width: va.width, check: 'targetsAdvisory', before: vb.targetsAdvisory, after: va.targetsAdvisory, added: [], fixed: [] });
+  }
+  const worse = rows.some(r => r.added.length || (r.before !== null && r.after > r.before));
+  return { worse, rows };
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const [a, b] = process.argv.slice(2).filter(x => !x.startsWith('--'));
+  if (!a || !b) { console.error('usage: node metrics-diff.mjs <before/metrics.json> <after/metrics.json> [--json]'); process.exit(2); }
+  const r = diff(load(a), load(b));
+  if (process.argv.includes('--json')) console.log(JSON.stringify(r, null, 2));
+  else for (const x of r.rows) {
+    if (!x.added.length && !x.fixed.length && x.before === x.after) continue;
+    console.log(`[${x.width}] ${x.check}: ${x.before ?? '-'} → ${x.after}${x.fixed.length ? ` | fixed: ${x.fixed.slice(0, 5).join('; ')}` : ''}${x.added.length ? ` | NEW: ${x.added.slice(0, 5).join('; ')}` : ''}`);
+  }
+  if (!process.argv.includes('--json')) console.log(r.worse ? 'worse: something new or more than before' : 'no regressions');
+  process.exit(r.worse ? 1 : 0);
+}

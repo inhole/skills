@@ -1,24 +1,29 @@
 # Screen step: capture and measure
 
+The browser is ego-browser (Ego Lite). `capture.mjs` writes an ego script and runs it with `ego-browser nodejs`: it opens a task space, fixes the width with CDP device metrics (device scale 1), measures with `measure.js`, takes full-page screenshots and closes the space. No Playwright.
+
 ## Run
 
 ```bash
 node <skill>/scripts/capture.mjs <url> --out <dir> \
   [--viewports 1440x900,390x844] \
-  [--setup setup.mjs]            # log in, pick a tab, open a dialog: export default async (page, { url, viewport }) => {}
-  [--before-goto hook.mjs]       # same shape, runs before the first load (page.route() stubs, init scripts)
+  [--setup setup.mjs]            # pick a tab, open a dialog, log in: export default async (page, { url, viewport }) => {}
+  [--before-goto hook.mjs]       # same shape, runs before the first load (init scripts that stub data)
   [--hide-fixed]                 # hide fixed/sticky elements in the screenshot only (they repeat or land mid-page)
-  [--storage-state state.json]   # Playwright storage state for an already-logged-in session
   [--css "nextjs-portal{display:none}"]  # hide dev overlays, cookie banners
   [--marks findings.json]        # second pass: resolve each finding's `selector` to a box for the report
   [--wait 800]
 ```
 
-Run it from the project root so Playwright resolves from the project's `node_modules` (global install also works; `UI_REVIEW_PLAYWRIGHT=<playwright package folder or file>` overrides). With no Playwright anywhere, ask before installing; a copy outside the project also works: `npm i --prefix /tmp/pw playwright` then `UI_REVIEW_PLAYWRIGHT=/tmp/pw/node_modules/playwright`. Exit code 3 prints `{"skipped":true,"reason":…}`: tell the user the screen step was skipped and why, then continue with code-only review (or use another browser tool, below). Do not install packages into the user's project without asking.
+Run it from the project root so the optional `axe-core` resolves from the project. `UI_POLISH_EGO` overrides the `ego-browser` command. Exit code 3 prints `{"skipped":true,"reason":…}` (ego-browser missing, not running, or needs an update): tell the user the screen step was skipped and why, then continue with code-only review. Install or upgrade Ego Lite only with the user's approval (see the ego-browser skill).
 
-If `--setup` throws (a locator times out), the script prints one line `{"error":"setup failed","finalUrl","message","shot"}` and exits 1. Open `setup-error-w<width>.png`: a login page or empty shell at `finalUrl` means the session is missing; pass `--storage-state` or log in inside `--setup`.
+Hooks get an **ego-browser Page**, not a Playwright page: `goto`, `click`, `fill`, `press`, `waitForSelector`, `waitForURL`, `evaluate`, `cdp` (run `ego-browser skill` for the list). No `locator()`, `getByRole()` or `route()`. Stub data with an init script: `page.cdp('Page.addScriptToEvaluateOnNewDocument', { source: 'window.fetch = …' })`, or with the app's own fixtures.
 
-**Another browser tool** (for example a session that is already logged in): the measurements live in `scripts/measure.js`, one function with no imports. Read the file and evaluate `(${source})()` in the page (pass `[{ id, selector }]` for marks); it returns the fields below except `console`, `network` and `axe`. Take screenshots with that tool at device scale 1.
+Logged-in pages: ego uses the user's Ego Lite profile, so a session the user already has works as is. If it does not, ask the user to log in in Ego Lite rather than putting credentials in `--setup`.
+
+If `--setup` throws (a selector times out), the script prints one line `{"error":"setup failed","finalUrl","message","shot"}` and exits 1. Open `setup-error-w<width>.png`: a login page or empty shell at `finalUrl` means the session is missing.
+
+**By hand in ego-browser** (a state the script cannot reach, a quick look): the measurements live in `scripts/measure.js`, one function with no imports. Read the file and run `page.evaluate('(' + source + ')()')` (pass `[{ id, selector }]` for marks); it returns the fields below except `console`, `network` and `axe`. Set the width first with `page.cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true })` and screenshot with `page.screenshot({ path, fullPage: true })`.
 
 Only point it at local or staging URLs the user gave. The script only reads; `--setup` runs whatever you write, so keep it to navigation and clicks that change no data.
 

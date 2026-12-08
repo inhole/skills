@@ -1,14 +1,17 @@
 #!/usr/bin/env node
-// Self-check for the scripts. Run from a project that has Playwright to include the capture check; otherwise it is skipped.
-// Usage: node scripts/selftest.mjs
+// Self-check for the scripts. Browser-free parts always run; `--ego` also captures a local test page in ego-browser
+// (opens and closes a task space in the user's Ego Lite, so it is opt-in).
+// Usage: node scripts/selftest.mjs [--ego]
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFile, execFileSync, spawnSync } from 'node:child_process';
+import { createServer } from 'node:http';
+import { promisify } from 'node:util';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ratio } from './contrast.mjs';
+import { diff } from './metrics-diff.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const tmp = mkdtempSync(join(tmpdir(), 'ui-polish-'));
@@ -29,8 +32,38 @@ assert.deepEqual(dupes[0].added, ['border', 'content']);
 assert.equal(dupes[0].at.map(a => a.split(':').pop()).join(','), '1,3');
 assert.deepEqual(dupes[1].overridden, ['color: blue → green']);
 
-// capture + report on a page with known defects
-writeFileSync(join(tmp, 'page.html'), `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width">
+// metrics-diff: fixed and new problems per width; worse when a count goes up or something new appears
+const vp = (o = {}) => ({ width: 390, contrast: [], contrastUnknown: [], targets: [], targetsAdvisory: 0, overflow: { page: false, offenders: [] }, clipped: [], ariaDisabled: [], brokenImages: [], console: [], network: [], axe: 'skipped', ...o });
+const before = { viewports: [vp({ targets: [{ selector: '#a' }, { selector: '#b' }], overflow: { page: true, offenders: [{ selector: '.wide' }] } })] };
+const better = { viewports: [vp({ targets: [{ selector: '#b' }] })] };
+const d1 = diff(before, better);
+assert.equal(d1.worse, false);
+assert.deepEqual(d1.rows.find(r => r.check === 'targets').fixed, ['#a']);
+assert.deepEqual(d1.rows.find(r => r.check === 'pageOverflow').fixed, ['page scrolls sideways']);
+const d2 = diff(before, { viewports: [vp({ targets: [{ selector: '#a' }, { selector: '#b' }], console: [{ type: 'error', text: 'x' }], overflow: { page: true, offenders: [{ selector: '.wide' }] } })] });
+assert.ok(d2.worse && d2.rows.find(r => r.check === 'console').added[0] === 'error: x', 'new console error is worse');
+writeFileSync(join(tmp, 'b.json'), JSON.stringify(before)); writeFileSync(join(tmp, 'a.json'), JSON.stringify(better));
+assert.equal(spawnSync('node', [join(HERE, 'metrics-diff.mjs'), join(tmp, 'b.json'), join(tmp, 'a.json')]).status, 0);
+assert.equal(spawnSync('node', [join(HERE, 'metrics-diff.mjs'), join(tmp, 'a.json'), join(tmp, 'b.json')]).status, 1);
+
+// capture without ego-browser: exit 3 and one JSON line, so the review goes on code-only
+const noEgo = spawnSync('node', [join(HERE, 'capture.mjs'), 'http://127.0.0.1:9/', '--out', join(tmp, 'none')], { encoding: 'utf8', env: { ...process.env, UI_POLISH_EGO: join(tmp, 'no-such-ego') } });
+assert.equal(noEgo.status, 3, noEgo.stdout + noEgo.stderr);
+assert.ok(JSON.parse(noEgo.stdout).skipped);
+
+// report from a metrics file without a browser
+writeFileSync(join(tmp, 'w390.png'), Buffer.from('89504e470d0a1a0a0000000d494844520000000100000001080600000000', 'hex'));
+writeFileSync(join(tmp, 'findings.json'), JSON.stringify({ title: 'selftest', findings: [{ id: 'F1', severity: 'high', verdict: 'confirmed', location: 'page.html:3', problem: 'low contrast', selector: '#low' }, { id: 'F2', severity: 'low', verdict: 'confirmed', location: '-', problem: 'all matches', selector: '.m' }, { id: 'X1', severity: 'low', verdict: 'false-positive', location: '-', problem: 'nothing' }] }));
+const fakeMetrics = { viewports: [vp({ shot: 'w390.png', marks: [{ id: 'F1', selector: '#low', box: { x: 0, y: 0, w: 1, h: 1 }, boxes: [{ x: 0, y: 0, w: 1, h: 1 }] }, { id: 'F2', selector: '.m', box: { x: 0, y: 0, w: 1, h: 1 }, boxes: [{ x: 0, y: 0, w: 1, h: 1 }, { x: 0, y: 0, w: 1, h: 1 }] }] })] };
+writeFileSync(join(tmp, 'metrics.json'), JSON.stringify(fakeMetrics));
+execFileSync('node', [join(HERE, 'report.mjs'), join(tmp, 'findings.json'), '--metrics', join(tmp, 'metrics.json')]);
+const html = readFileSync(join(tmp, 'report.html'), 'utf8');
+assert.equal(html.split('href="#f-F2"').length - 1, 2, 'two marks for F2');
+assert.ok(html.includes('href="#f-F1"') && html.includes('False positives (checked and dropped)'), 'report');
+
+// --ego: capture a local page with known defects in ego-browser
+if (process.argv.includes('--ego')) {
+  const page = `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width">
 <body style="margin:0;font:16px sans-serif">
 <p id="low" style="color:#9e9e9e">Low contrast text</p>
 <button id="tiny" style="width:16px;height:16px;padding:0">x</button>
@@ -39,42 +72,45 @@ writeFileSync(join(tmp, 'page.html'), `<!doctype html><html lang="en"><meta name
 <span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Screen reader only text</span>
 <button aria-disabled="true" style="background:#ccc">Soon</button>
 <p class="m">one</p><p class="m">two</p><header style="position:fixed;top:0;right:0">bar</header>
-<script>fetch('https://stub.example/x').then(r => r.text()).then(t => console.error('stub ' + t))
-const ac = new AbortController(); fetch('https://stub.example/slow', { signal: ac.signal }).catch(() => {}); setTimeout(() => ac.abort(), 100)</script>
-</body></html>`);
-writeFileSync(join(tmp, 'hook.mjs'), "export default async page => { await page.route('https://stub.example/x', r => r.fulfill({ body: 'ok', headers: { 'access-control-allow-origin': '*' } })); await page.route('https://stub.example/slow', () => {}); };");
-writeFileSync(join(tmp, 'setup-fail.mjs'), "export default page => page.locator('#only-after-login').waitFor({ timeout: 500 });");
-writeFileSync(join(tmp, 'findings.json'), JSON.stringify({ title: 'selftest', findings: [{ id: 'F1', severity: 'high', verdict: 'confirmed', location: 'page.html:3', problem: 'low contrast', selector: '#low' }, { id: 'F2', severity: 'low', verdict: 'confirmed', location: '-', problem: 'all matches', selector: '.m' }, { id: 'X1', severity: 'low', verdict: 'false-positive', location: '-', problem: 'nothing' }] }));
-const cap = spawnSync('node', [join(HERE, 'capture.mjs'), pathToFileURL(join(tmp, 'page.html')).href, '--out', tmp, '--viewports', '390x844', '--marks', join(tmp, 'findings.json'), '--wait', '0', '--before-goto', join(tmp, 'hook.mjs'), '--hide-fixed'], { encoding: 'utf8' });
-if (cap.status === 3) console.log('capture: skipped (no Playwright/browser)');
-else {
-  assert.equal(cap.status, 0, cap.stderr);
-  const v = JSON.parse(readFileSync(join(tmp, 'metrics.json'), 'utf8')).viewports[0];
-  assert.ok(v.contrast.some(c => c.ratio === 2.68 && c.samples[0].selector.includes('#low')), 'contrast');
-  assert.ok(v.targets.some(t => t.selector.includes('#tiny')), 'target size');
-  const tabs = v.clipped.find(c => c.kind === 'scroll-x');
-  assert.ok(tabs?.scrollbarHidden && tabs.cutChildren.length === 1, 'hidden scroller with cut item');
-  assert.ok(v.clipped.some(c => c.kind === 'ellipsis' && c.selector.includes('#cut')), 'ellipsis');
-  assert.ok(!v.clipped.some(c => c.selector.includes('.sr')), 'sr-only ignored');
-  assert.equal(v.ariaDisabled.length, 1, 'aria-disabled listed');
-  assert.ok(v.marks[0].box, 'mark resolved');
-  assert.equal(v.marks[1].boxes.length, 2, 'every match marked');
-  assert.ok(v.console.some(c => c.text === 'stub ok'), '--before-goto ran before the first load');
-  assert.ok(v.aborted.some(a => a.url.endsWith('/slow')) && !v.network.some(n => n.url.endsWith('/slow')), 'ERR_ABORTED kept out of network');
-  // --setup that times out: exit 1, one JSON line with the final URL and a screenshot
-  const bad = spawnSync('node', [join(HERE, 'capture.mjs'), pathToFileURL(join(tmp, 'page.html')).href, '--out', join(tmp, 'bad'), '--viewports', '390x844', '--wait', '0', '--setup', join(tmp, 'setup-fail.mjs')], { encoding: 'utf8' });
-  assert.equal(bad.status, 1, bad.stderr);
-  const err = JSON.parse(bad.stdout.trim().split('\n').pop());
-  assert.ok(err.error === 'setup failed' && err.finalUrl.endsWith('page.html') && existsSync(err.shot), bad.stdout);
-  // UI_REVIEW_PLAYWRIGHT may name the package folder
-  let pwDir = null;
-  try { pwDir = dirname(createRequire(join(process.cwd(), 'noop.js')).resolve('playwright/package.json')); } catch {} // global-only installs skip this check
-  if (pwDir) { const viaDir = spawnSync('node', [join(HERE, 'capture.mjs'), pathToFileURL(join(tmp, 'page.html')).href, '--out', join(tmp, 'dir'), '--viewports', '390x844', '--wait', '0'], { encoding: 'utf8', env: { ...process.env, UI_REVIEW_PLAYWRIGHT: pwDir } });
-  assert.equal(viaDir.status, 0, viaDir.stdout + viaDir.stderr); }
-  execFileSync('node', [join(HERE, 'report.mjs'), join(tmp, 'findings.json'), '--metrics', join(tmp, 'metrics.json')]);
-  const html = readFileSync(join(tmp, 'report.html'), 'utf8');
-  assert.equal(html.split('href="#f-F2"').length - 1, 2, 'two marks for F2');
-  assert.ok(html.includes('href="#f-F1"') && html.includes('False positives (checked and dropped)'), 'report');
-  console.log('capture + report: ok');
+<script>console.error('hook ' + window.__hook); fetch('/missing');
+const ac = new AbortController(); fetch('/slow', { signal: ac.signal }).catch(() => {}); setTimeout(() => ac.abort(), 100)</script>
+</body></html>`;
+  // A local server, not file://: the page needs real 404 and aborted requests.
+  const server = createServer((req, res) => {
+    if (req.url === '/slow') return; // never answers; the page aborts it
+    if (req.url === '/') { res.setHeader('content-type', 'text/html'); return res.end(page); }
+    res.statusCode = 404; res.end();
+  });
+  await new Promise(ok => server.listen(0, '127.0.0.1', ok));
+  const url = `http://127.0.0.1:${server.address().port}/`;
+  writeFileSync(join(tmp, 'hook.mjs'), "export default page => page.cdp('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__hook = \"ran\"' });");
+  writeFileSync(join(tmp, 'setup-fail.mjs'), "export default page => page.waitForSelector('#only-after-login', { timeout: 500 });");
+  const run = async a => { try { const r = await promisify(execFile)('node', [join(HERE, 'capture.mjs'), url, ...a]); return { status: 0, ...r }; } catch (e) { return { status: e.code, stdout: e.stdout, stderr: e.stderr }; } };
+  const out = join(tmp, 'ego');
+  const cap = await run(['--out', out, '--viewports', '390x844', '--marks', join(tmp, 'findings.json'), '--wait', '300', '--before-goto', join(tmp, 'hook.mjs'), '--hide-fixed']);
+  if (cap.status === 3) console.log('capture: skipped (ego-browser not reachable)', cap.stdout.trim());
+  else {
+    assert.equal(cap.status, 0, cap.stdout + cap.stderr);
+    const v = JSON.parse(readFileSync(join(out, 'metrics.json'), 'utf8')).viewports[0];
+    assert.ok(v.contrast.some(c => c.ratio === 2.68 && c.samples[0].selector.includes('#low')), 'contrast');
+    assert.ok(v.targets.some(t => t.selector.includes('#tiny')), 'target size');
+    const tabs = v.clipped.find(c => c.kind === 'scroll-x');
+    assert.ok(tabs?.scrollbarHidden && tabs.cutChildren.length === 1, 'hidden scroller with cut item');
+    assert.ok(v.clipped.some(c => c.kind === 'ellipsis' && c.selector.includes('#cut')), 'ellipsis');
+    assert.ok(!v.clipped.some(c => c.selector.includes('.sr')), 'sr-only ignored');
+    assert.equal(v.ariaDisabled.length, 1, 'aria-disabled listed');
+    assert.ok(v.marks[0].box && v.marks[1].boxes.length === 2, 'marks resolved');
+    assert.ok(v.console.some(c => c.text === 'hook ran'), '--before-goto ran before the first load: ' + JSON.stringify(v.console));
+    assert.ok(v.network.some(n => n.status === 404 && n.url.endsWith('/missing')), '404 listed: ' + JSON.stringify(v.network));
+    assert.ok(v.aborted.some(a => a.url.endsWith('/slow')) && !v.network.some(n => n.url.endsWith('/slow')), 'aborted kept out of network: ' + JSON.stringify(v));
+    const png = readFileSync(join(out, 'w390.png'));
+    assert.equal(png.readUInt32BE(16), 390, 'screenshot is 390 CSS px wide');
+    const bad = await run(['--out', join(tmp, 'bad'), '--viewports', '390x844', '--wait', '0', '--setup', join(tmp, 'setup-fail.mjs')]);
+    assert.equal(bad.status, 1, bad.stdout + bad.stderr);
+    const err = JSON.parse(bad.stdout.trim().split('\n').pop());
+    assert.ok(err.error === 'setup failed' && err.finalUrl === url && existsSync(err.shot), bad.stdout);
+    console.log('ego capture: ok');
+  }
+  server.close();
 }
 console.log('selftest ok');
