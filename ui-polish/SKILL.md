@@ -1,5 +1,5 @@
 ---
-name: ui-review
+name: ui-polish
 description: Review a web UI for accessibility, usability and visual defects by reading the code (rules with file:line) and, when a running URL is available, capturing it at desktop and phone widths with Playwright to measure contrast, target size, overflow, clipping and console errors. Every finding is re-checked against code and screenshot before it is reported, by severity, optionally as an HTML report with numbered marks on the screenshots. Use when asked to review, audit or QA a page, screen, component or UI change, check accessibility or contrast, look for layout or mobile problems, or "check my site against best practices", even if the user only says "look over this screen".
 ---
 
@@ -45,5 +45,5 @@ Do not recommend a new palette, font or style; review against the project's own 
 ## Skill feedback
 
 If this skill's guidance is wrong or a script fails or reports a false positive, keep working and append one line to `$SKILL_FEEDBACK_FILE` (default `~/.skill-feedback/inbox.md`; create the folder if missing):
-`- YYYY-MM-DD | ui-review | <file> | symptom | repro | suggested fix`
+`- YYYY-MM-DD | ui-polish | <file> | symptom | repro | suggested fix`
 Generalise: no company or personal details (names, repos, screens, URLs, tokens).

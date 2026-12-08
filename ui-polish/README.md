@@ -1,4 +1,4 @@
-# ui-review
+# ui-polish
 
 An agent skill that reviews a web UI in four steps:
 
@@ -14,8 +14,8 @@ Why both: code rules find semantics and state bugs precisely but cannot see rend
 Copy this folder to your skills directory, for example:
 
 ```bash
-cp -R ui-review ~/.claude/skills/            # personal, all projects
-cp -R ui-review <project>/.claude/skills/    # one project
+cp -R ui-polish ~/.claude/skills/            # personal, all projects
+cp -R ui-polish <project>/.claude/skills/    # one project
 ```
 
 Requirements:

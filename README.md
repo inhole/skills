@@ -5,7 +5,7 @@
 | 스킬 | 하는 일 | 필요한 것 |
 |---|---|---|
 | [spec-driven-dev](spec-driven-dev/) | 코드·설정·문서를 고치기 전에 스펙(작은 변경은 간이 스펙)을 내고, 승인과 명시적 착수 지시 뒤 구현·검증·리뷰·완료 보고까지 같은 흐름으로 진행 | 없음 |
-| [ui-review](ui-review/) | 웹 UI를 코드 규칙(file:line)과 실제 화면 캡처(대비·터치 영역·넘침·콘솔 오류)로 검토하고, 지적마다 다시 확인해 심각도별로 보고 | Node.js, 화면 검토 시 Playwright |
+| [ui-polish](ui-polish/) | 웹 UI를 코드 규칙(file:line)과 실제 화면 캡처(대비·터치 영역·넘침·콘솔 오류)로 검토하고, 지적마다 다시 확인해 심각도별로 보고 | Node.js, 화면 검토 시 Playwright |
 | [artifact](artifact/) | JSON 데이터 한 장으로 늘 같은 모양의 HTML 한 파일 문서를 만듦: 보고서, 화면 변경 비교 시안(자동 캡처·픽셀 비교) | Python 3, 비교 시안은 Node.js·Playwright·reg-cli |
 
 ## 설치

@@ -11,7 +11,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ratio } from './contrast.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const tmp = mkdtempSync(join(tmpdir(), 'ui-review-'));
+const tmp = mkdtempSync(join(tmpdir(), 'ui-polish-'));
 
 // contrast: known WCAG values
 assert.equal(ratio('#000', '#fff').toFixed(2), '21.00');
