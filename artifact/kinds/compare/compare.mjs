@@ -51,6 +51,11 @@ try {
 } catch (e) {
   if (!existsSync(jsonPath)) throw e;
 }
+// reg-cli 리포트 번들에 U+FFFD 글자가 그대로 들어 있어 게시가 거절된다. 스크립트 안은 \uFFFD, 밖은 &#xFFFD;로 같은 뜻을 유지해 바꾼다.
+const reportPath = join(out, 'report', 'index.html');
+if (withReport && existsSync(reportPath)) {
+  writeFileSync(reportPath, readFileSync(reportPath, 'utf8').replace(/(<script[\s\S]*?<\/script>)|\uFFFD/g, (m, script) => script ? script.replaceAll('\uFFFD', '\\uFFFD') : '&#xFFFD;'));
+}
 const regJson = JSON.parse(readFileSync(jsonPath, 'utf8'));
 const id = f => f.replace(/\.png$/, '');
 

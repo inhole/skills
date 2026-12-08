@@ -10,7 +10,7 @@
 4. 비교: `node kinds/compare/compare.mjs <결과>` → `diff/`, `compare.json`(changed·new·deleted·passed, 바뀐 곳 상자). reg-cli HTML 리포트(`report/index.html`, 열지 않음)는 사용자가 겹쳐 보기 리포트를 청할 때만 `--report`로 만든다(없이 돌리면 지난 `report/`를 지운다).
 5. data.json에는 글만: 항목 `id`를 screens `id`와 맞추고 제목·이유·수용 기준·심각도. asis/tobe는 비운다(적으면 그 값이 이김). 안 바뀐 화면 항목은 빠지고, 캡처와 무관한 항목(목업 `tobe.html`)은 남는다.
 6. 렌더: `python3 render.py compare <data.json> --from-compare <결과> -o <문서.html>`(= `kinds/compare/build.py` 같은 옵션). 「겹쳐 보기 리포트」 부록(개수·리포트 링크·diff 이미지)은 결과 폴더에 `report/index.html`이 있을 때(`--report`)만 맨 아래에 붙는다.
-7. 문서 경로·크기를 보고. 문서는 이미지를 품은 한 파일이라 그대로 게시한다. `--report`로 리포트를 함께 게시할 때만 `{file_path:<문서>, root:<결과>, files:{"report/index.html","before/*.png","after/*.png","diff/*.png"}}` 배치를 지킨다(리포트가 `../after` 상대 경로를 씀, 리포트의 Google Fonts만 외부 허용).
+7. 문서 경로·크기를 보고. 문서는 이미지를 품은 한 파일이라 그대로 게시한다. `--report`로 리포트를 함께 게시할 때만 `{file_path:<문서>, root:<결과>, files:{"report/index.html","before/*.png","after/*.png","diff/*.png"}}` 배치를 지킨다(리포트가 `../after` 상대 경로를 씀, 리포트의 Google Fonts만 외부 허용). 리포트 안의 U+FFFD 글자는 compare.mjs가 같은 뜻의 이스케이프로 바꿔 두므로 게시에서 거절되지 않는다.
 
 자동이 막히면(세션 끝남·앱이 안 뜸·선택자 안 맞음) 손으로 찍은 캡처로 대신하지 않고 멈춰서 막힌 곳을 보고한다.
 

@@ -65,6 +65,7 @@ if grep -q -e "겹쳐 보기 리포트" -e 'href="report/index.html"' "$OUT/doc-
 echo "기본: report/ 없음·부록 없음 통과"
 node "$HERE/kinds/compare/compare.mjs" "$OUT" --report
 test -s "$OUT/report/index.html"
+! grep -q "$(printf '\357\277\275')" "$OUT/report/index.html" || { echo "리포트에 U+FFFD 남음"; exit 1; }  # 게시 거절 글자
 python3 "$HERE/kinds/compare/build.py" "$T/data.json" --from-compare "$OUT" -o "$OUT/doc.html"
 test ! -e "$OUT/canvas"  # 기본은 문서만
 python3 "$HERE/kinds/compare/build.py" "$T/data.json" --from-compare "$OUT" -o "$OUT/doc-canvas.html" --canvas-out "$OUT/canvas"
