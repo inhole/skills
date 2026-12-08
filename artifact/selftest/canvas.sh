@@ -18,7 +18,7 @@ for n, b in enumerate(json.load(open(os.path.join(out, "data.json")))["boards"])
     png(os.path.join(out, m["src"]), 390, 1700 + n * 150, (230, 210, 200))
 PY
 python3 "$HERE/render.py" canvas "$OUT/data.json" --canvas-out "$OUT/cv" > "$OUT/render.log"
-grep -q "판 14개 · 메모 33개 · 이미지 26개(새로 올릴 것 26개) 통과" "$OUT/render.log" || { cat "$OUT/render.log"; exit 1; }
+grep -q "Main + 판 13개 · 메모 33개 · 이미지 26개(새로 올릴 것 26개) 통과" "$OUT/render.log" || { cat "$OUT/render.log"; exit 1; }
 grep -q "^업로드 2: 1장" "$OUT/render.log" && grep -q "^게시 4: " "$OUT/render.log" && ! grep -q "^게시 5" "$OUT/render.log" || { cat "$OUT/render.log"; exit 1; }
 python3 - "$HERE" "$OUT/cv" <<'PY'
 import json, os, sys
@@ -51,4 +51,4 @@ u = json.load(open(sys.argv[1])); [u.pop(k) for k in list(u)[:2]]; json.dump(u, 
 PY
 python3 "$HERE/render.py" canvas "$OUT/data.json" --canvas-out "$OUT/cv" --batch 10 > "$OUT/render2.log"
 grep -q "새로 올릴 것 2개" "$OUT/render2.log" && grep -q "^게시 3: " "$OUT/render2.log" && ! grep -q "^게시 4" "$OUT/render2.log" || { cat "$OUT/render2.log"; exit 1; }
-echo "canvas e2e 통과: 판 14 · 메모 33 · 이미지 26"
+echo "canvas e2e 통과: Main + 판 13 · 메모 33 · 이미지 26"

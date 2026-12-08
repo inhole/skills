@@ -295,7 +295,7 @@ def canvas_cli(data, path, rest):
     up_path = os.path.join(folder, "uploads.json")
     done = json.load(open(up_path, encoding="utf-8")) if os.path.isfile(up_path) else {}
     new = [v for k, v in manifest.items() if k not in done]
-    print(f"{folder} 판 {len(files)}개 · 메모 {len(canvas['notes'])}개 · 이미지 {len(manifest)}개(새로 올릴 것 {len(new)}개) {'실패' if rc else '통과'}")
+    print(f"{folder} Main + 판 {len(files) - 1}개 · 메모 {len(canvas['notes'])}개 · 이미지 {len(manifest)}개(새로 올릴 것 {len(new)}개) {'실패' if rc else '통과'}")
     for i in range(0, len(new), 25):
         print(f"업로드 {i // 25 + 1}: {len(new[i:i + 25])}장 (manifest.json 값, 25장씩)")
     rest_files = [p for p in files if p != "Main.dc.html"]
@@ -421,7 +421,7 @@ def selftest():
         # canvas: 예시(목업 2판, before 배치) 렌더 → 판 검사·겹침 없음, before 판은 같은 줄 오른쪽
         cv = os.path.join(tmp, "cv")
         r = run("canvas", os.path.join(HERE, "kinds", "canvas", "example.json"), "--canvas-out", cv)
-        assert r.returncode == 0 and "판 3개 · 메모 3개" in r.stdout and "게시 2: project/B1-list.dc.html project/B2-list-after.dc.html" in r.stdout, r.stdout
+        assert r.returncode == 0 and "Main + 판 2개 · 메모 3개" in r.stdout and "게시 2: project/B1-list.dc.html project/B2-list-after.dc.html" in r.stdout, r.stdout
         cj = json.load(open(os.path.join(cv, "project", "canvas.json"), encoding="utf-8"))
         b1, b2 = cj["boards"]["B1-list.dc.html"], cj["boards"]["B2-list-after.dc.html"]
         assert b1["y"] == b2["y"] and b2["x"] == b1["x"] + 520 + 40 + 380 + 80, (b1, b2)

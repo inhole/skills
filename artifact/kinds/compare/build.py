@@ -310,6 +310,6 @@ if __name__ == "__main__":
             for x in errs:
                 print(f"오류({path}):", x)
             rc |= 1 if errs else 0
-        print(f"{os.path.abspath(a.canvas_out)} 캔버스 보드 {len(files)}개 {'실패' if rc else '통과'}, "
+        print(f"{os.path.abspath(a.canvas_out)} 캔버스 Main + 판 {len(files) - 1}개 {'실패' if rc else '통과'}, "
               f"manifest {os.path.join(os.path.abspath(a.canvas_out), 'manifest.json')}")
     sys.exit(rc)
