@@ -3,7 +3,8 @@
 // Usage: node scripts/selftest.mjs
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -38,9 +39,11 @@ writeFileSync(join(tmp, 'page.html'), `<!doctype html><html lang="en"><meta name
 <span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Screen reader only text</span>
 <button aria-disabled="true" style="background:#ccc">Soon</button>
 <p class="m">one</p><p class="m">two</p><header style="position:fixed;top:0;right:0">bar</header>
-<script>fetch('https://stub.example/x').then(r => r.text()).then(t => console.error('stub ' + t))</script>
+<script>fetch('https://stub.example/x').then(r => r.text()).then(t => console.error('stub ' + t))
+const ac = new AbortController(); fetch('https://stub.example/slow', { signal: ac.signal }).catch(() => {}); setTimeout(() => ac.abort(), 100)</script>
 </body></html>`);
-writeFileSync(join(tmp, 'hook.mjs'), "export default page => page.route('https://stub.example/**', r => r.fulfill({ body: 'ok', headers: { 'access-control-allow-origin': '*' } }));");
+writeFileSync(join(tmp, 'hook.mjs'), "export default async page => { await page.route('https://stub.example/x', r => r.fulfill({ body: 'ok', headers: { 'access-control-allow-origin': '*' } })); await page.route('https://stub.example/slow', () => {}); };");
+writeFileSync(join(tmp, 'setup-fail.mjs'), "export default page => page.locator('#only-after-login').waitFor({ timeout: 500 });");
 writeFileSync(join(tmp, 'findings.json'), JSON.stringify({ title: 'selftest', findings: [{ id: 'F1', severity: 'high', verdict: 'confirmed', location: 'page.html:3', problem: 'low contrast', selector: '#low' }, { id: 'F2', severity: 'low', verdict: 'confirmed', location: '-', problem: 'all matches', selector: '.m' }, { id: 'X1', severity: 'low', verdict: 'false-positive', location: '-', problem: 'nothing' }] }));
 const cap = spawnSync('node', [join(HERE, 'capture.mjs'), pathToFileURL(join(tmp, 'page.html')).href, '--out', tmp, '--viewports', '390x844', '--marks', join(tmp, 'findings.json'), '--wait', '0', '--before-goto', join(tmp, 'hook.mjs'), '--hide-fixed'], { encoding: 'utf8' });
 if (cap.status === 3) console.log('capture: skipped (no Playwright/browser)');
@@ -57,6 +60,17 @@ else {
   assert.ok(v.marks[0].box, 'mark resolved');
   assert.equal(v.marks[1].boxes.length, 2, 'every match marked');
   assert.ok(v.console.some(c => c.text === 'stub ok'), '--before-goto ran before the first load');
+  assert.ok(v.aborted.some(a => a.url.endsWith('/slow')) && !v.network.some(n => n.url.endsWith('/slow')), 'ERR_ABORTED kept out of network');
+  // --setup that times out: exit 1, one JSON line with the final URL and a screenshot
+  const bad = spawnSync('node', [join(HERE, 'capture.mjs'), pathToFileURL(join(tmp, 'page.html')).href, '--out', join(tmp, 'bad'), '--viewports', '390x844', '--wait', '0', '--setup', join(tmp, 'setup-fail.mjs')], { encoding: 'utf8' });
+  assert.equal(bad.status, 1, bad.stderr);
+  const err = JSON.parse(bad.stdout.trim().split('\n').pop());
+  assert.ok(err.error === 'setup failed' && err.finalUrl.endsWith('page.html') && existsSync(err.shot), bad.stdout);
+  // UI_REVIEW_PLAYWRIGHT may name the package folder
+  let pwDir = null;
+  try { pwDir = dirname(createRequire(join(process.cwd(), 'noop.js')).resolve('playwright/package.json')); } catch {} // global-only installs skip this check
+  if (pwDir) { const viaDir = spawnSync('node', [join(HERE, 'capture.mjs'), pathToFileURL(join(tmp, 'page.html')).href, '--out', join(tmp, 'dir'), '--viewports', '390x844', '--wait', '0'], { encoding: 'utf8', env: { ...process.env, UI_REVIEW_PLAYWRIGHT: pwDir } });
+  assert.equal(viaDir.status, 0, viaDir.stdout + viaDir.stderr); }
   execFileSync('node', [join(HERE, 'report.mjs'), join(tmp, 'findings.json'), '--metrics', join(tmp, 'metrics.json')]);
   const html = readFileSync(join(tmp, 'report.html'), 'utf8');
   assert.equal(html.split('href="#f-F2"').length - 1, 2, 'two marks for F2');

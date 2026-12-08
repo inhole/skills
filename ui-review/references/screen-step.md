@@ -14,7 +14,9 @@ node <skill>/scripts/capture.mjs <url> --out <dir> \
   [--wait 800]
 ```
 
-Run it from the project root so Playwright resolves from the project's `node_modules` (global install also works; `UI_REVIEW_PLAYWRIGHT=/path/to/playwright` overrides). Exit code 3 prints `{"skipped":true,"reason":…}`: tell the user the screen step was skipped and why, then continue with code-only review. Do not install packages into the user's project without asking.
+Run it from the project root so Playwright resolves from the project's `node_modules` (global install also works; `UI_REVIEW_PLAYWRIGHT=<playwright package folder or file>` overrides). With no Playwright anywhere, ask before installing; a copy outside the project also works: `npm i --prefix /tmp/pw playwright` then `UI_REVIEW_PLAYWRIGHT=/tmp/pw/node_modules/playwright`. Exit code 3 prints `{"skipped":true,"reason":…}`: tell the user the screen step was skipped and why, then continue with code-only review (or use another browser tool, below). Do not install packages into the user's project without asking.
+
+If `--setup` throws (a locator times out), the script prints one line `{"error":"setup failed","finalUrl","message","shot"}` and exits 1. Open `setup-error-w<width>.png`: a login page or empty shell at `finalUrl` means the session is missing; pass `--storage-state` or log in inside `--setup`.
 
 **Another browser tool** (for example a session that is already logged in): the measurements live in `scripts/measure.js`, one function with no imports. Read the file and evaluate `(${source})()` in the page (pass `[{ id, selector }]` for marks); it returns the fields below except `console`, `network` and `axe`. Take screenshots with that tool at device scale 1.
 
@@ -33,11 +35,14 @@ Only point it at local or staging URLs the user gave. The script only reads; `--
 | `ariaDisabled` | Buttons/links with `aria-disabled="true"` (skipped by the contrast check) | They stay clickable: check they do not look disabled while still acting, or look enabled while doing nothing |
 | `brokenImages` | `<img>` that failed to load | |
 | `console`, `network` | Errors/warnings, page errors, failed requests, HTTP ≥400 | Separate app errors from dev-server noise (HMR, extensions) |
+| `aborted` | Requests the page cancelled (`net::ERR_ABORTED`), kept out of `network` | Usually noise (React StrictMode double fetch in dev, navigation). Report only if a needed resource never loads |
 | `axe` | axe-core WCAG A/AA violations if `axe-core` resolves, else a skip note | Treat as candidates like everything else |
 | `marks` | `box` (first visible match) and `boxes` (all, up to 20) for `--marks` selectors | Feed to `report.mjs --metrics` |
 
 ## Look at every screenshot
 
 Open each `w<width>.png` and read it top to bottom. Measurements miss visual breakage: merged CSS rules that distort icons, overlapping text, misaligned rows, wrong-looking states, content that is technically visible but makes no sense. Note each oddity with the region, then find the cause in code.
+
+**App shells with an inner scroll area** (sidebar + scrolling `main`, `height: 100vh`): the document is one viewport tall, so the full-page shot shows only the first screen. Capture with a tall viewport so the area grows (`--viewports 1440x4000,390x4000`), or let it overflow (`--css "main{overflow:visible!important;height:auto!important}"`), or `scrollIntoView` the part you need in `--setup`. Measurements of a tall viewport are still valid; only `targetsAdvisory` depends on width.
 
 Full-page screenshots are long; if the image is too tall to read in one view, capture again with a smaller `--viewports` height and scroll in `--setup`, or crop with any image tool. Content inside iframes is neither measured nor reliably drawn past the first screen: open the iframe URL as its own target.
