@@ -1,9 +1,17 @@
 # ui-polish
 
-An agent skill that reviews a web UI in four steps:
+Formerly `ui-review`. Project files named `ui-review.local.md` are still read.
+
+An agent skill that makes a web UI better. Three modes:
+
+- **review**: find and report defects (the four steps below).
+- **improve** (default for unclear requests): review, plan the fixes within the project's own tokens and components, edit the code, prove it with before/after captures, `metrics-diff.mjs` and a regression check (`references/improve.md`).
+- **build**: the design bar for a new screen or component (`references/design-quality.md`).
+
+Review runs in four steps:
 
 1. **Code**: rule-based static review with `file:line` (Vercel Web Interface Guidelines plus a checklist for contrast, targets, typography, narrow layouts, state and CSS cascade defects).
-2. **Screen**: captures a running URL at 1440 and 390 px with Playwright and measures computed text contrast, target size, horizontal overflow, clipped/truncated content, hidden scrollers, broken images, console and network errors (and axe-core if installed). The agent then looks at every screenshot.
+2. **Screen**: opens a running URL in ego-browser (Ego Lite) at 1440 and 390 px and measures computed text contrast, target size, horizontal overflow, clipped/truncated content, hidden scrollers, broken images, console and network errors (and axe-core if installed). The agent then looks at every screenshot.
 3. **Verify**: every candidate is re-checked against the other source (code ↔ screen) and marked confirmed / partial / false-positive.
 4. **Report**: tables by severity, optionally an HTML report with numbered boxes on the screenshots.
 
@@ -21,44 +29,42 @@ cp -R ui-polish <project>/.claude/skills/    # one project
 Requirements:
 
 - Node.js 18+ for the scripts (no dependencies of their own).
-- Optional, for the screen step: Playwright in the project or globally, plus a browser.
-  `npm i -D playwright && npx playwright install chromium` (an installed Google Chrome also works).
-  Without it the screen step is skipped and the review says so.
+- For the screen step: ego-browser (Ego Lite and its `ego-browser` CLI, see the ego-browser skill). Without it the screen step is skipped and the review says so. No Playwright.
 - Optional: `axe-core` in the project adds axe WCAG results to the screen metrics.
 
 ## Use
 
-Ask the agent, e.g. "review the checkout page UI" or "ui-review src/pages/Profile.tsx at http://localhost:3000/profile". Scripts can also run alone:
+Ask the agent, e.g. "review the checkout page UI", "polish the profile screen on mobile" or "ui-polish src/pages/Profile.tsx at http://localhost:3000/profile". Scripts can also run alone:
 
 ```bash
-node scripts/capture.mjs http://localhost:3000/profile --out ui-review-out --setup login.mjs
+node scripts/capture.mjs http://localhost:3000/profile --out ui-polish-out/before --setup open-tab.mjs
+node scripts/capture.mjs http://localhost:3000/profile --out ui-polish-out/after --setup open-tab.mjs
+node scripts/metrics-diff.mjs ui-polish-out/before/metrics.json ui-polish-out/after/metrics.json
 node scripts/css-dupes.mjs src/styles
 node scripts/contrast.mjs '#868686' '#ffffff'
-node scripts/report.mjs findings.json --metrics ui-review-out/metrics.json --out ui-review-out/report.html
+node scripts/report.mjs findings.json --metrics ui-polish-out/after/metrics.json --out ui-polish-out/after/report.html
 ```
 
-`--setup` takes a module that logs in or navigates:
+`--setup` takes a module that brings the page to the state to review. `page` is an ego-browser Page (not Playwright; no `process.env` either, ego runs the script in its own process). Log-ins come from the user's Ego Lite profile.
 
 ```js
-// login.mjs
-export default async (page, { url }) => {
-  await page.getByLabel('Email').fill(process.env.TEST_USER);
-  await page.getByLabel('Password').fill(process.env.TEST_PASS);
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.waitForURL(url);
+// open-tab.mjs
+export default async page => {
+  await page.click("loc=role:tab[name='History']");
+  await page.waitForSelector('text=Last 30 days');
 };
 ```
 
 ## Project rules
 
-Put `ui-review.local.md` in the project root (or `.claude/` or `docs/`). Free-form markdown; for example:
+Put `ui-polish.local.md` in the project root (or `.claude/` or `docs/`). Free-form markdown; for example:
 
 ```markdown
-# UI review: project rules
+# UI polish: project rules
 - Design system: tokens in src/styles/tokens.css. Report hard-coded colours outside it.
 - Language: Korean. English typography rules (… quotes, Title Case) do not apply.
 - Accepted: light theme only (no dark mode findings).
-- URL: http://localhost:3000, login with scripts/ui-review-login.mjs, hide `nextjs-portal`.
+- URL: http://localhost:3000, open the tab with scripts/ui-polish-setup.mjs, hide `nextjs-portal`.
 - Skip: src/legacy/**
 ```
 
@@ -66,17 +72,20 @@ Put `ui-review.local.md` in the project root (or `.claude/` or `docs/`). Free-fo
 
 | Path | What |
 |---|---|
-| `SKILL.md` | Agent instructions (the four steps) |
+| `SKILL.md` | Agent instructions (modes, the four review steps) |
+| `references/improve.md` | Improve mode: inventory, plan and approval, fix, before/after, regression, report |
+| `references/design-quality.md` | What "better" means: design system inventory, quality checklist, common fixes, build mode |
 | `references/web-interface-guidelines.md` | Vercel Web Interface Guidelines, verbatim (MIT, see NOTICE) |
 | `references/checklist.md` | Supplementary checklist (contrast, targets, typography, layout, state, cascade, locale) |
 | `references/screen-step.md` | How to run the capture and read `metrics.json` |
 | `references/triage.md` | Verification, severity, output format, HTML report |
-| `scripts/capture.mjs` | Playwright capture; runs `measure.js` in the page |
+| `scripts/capture.mjs` | ego-browser capture; runs `measure.js` in the page |
+| `scripts/metrics-diff.mjs` | Before/after `metrics.json` diff: fixed, new, exit 1 if worse |
 | `scripts/measure.js` | In-page measurements, also usable from other browser tools via `evaluate` |
 | `scripts/css-dupes.mjs` | Selectors defined in more than one block |
 | `scripts/contrast.mjs` | WCAG contrast ratio |
 | `scripts/report.mjs` | HTML report with numbered screenshot marks |
-| `scripts/selftest.mjs` | Checks the scripts (`node scripts/selftest.mjs`; the capture part runs only where Playwright resolves) |
+| `scripts/selftest.mjs` | Checks the scripts (`node scripts/selftest.mjs` without a browser; `--ego` also captures a test page in ego-browser) |
 | `LICENSE` | MIT License for this skill |
 | `NOTICE.md`, `licenses/` | Third-party attribution and license texts |
 
