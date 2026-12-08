@@ -1,35 +1,51 @@
 # report: 보고서 한 장
 
-조사 문서, 작업 결과 보고, 설명 페이지. 순서는 틀이 고정한다: 머리(제목·메타) → 요약 → 결정 필요 → 절.
+조사 문서, 작업 결과 보고, 설명 페이지. 읽는 사람은 개발자가 아닐 수 있다(운영·CS·대표).
+순서는 틀이 고정한다: 첫 화면(제목·한 줄 결론·숫자 카드·요점) → 정해 주실 것 → 목차(절 4개 이상) → 절 → 맨 아래 접힌 「참고」.
 예시: `kinds/report/example.json`(블록 종류를 모두 씀). 스키마: `kinds/report/schema.json`(모르는 칸은 오류).
 
 ```json
 {
-  "title": "캐시 도입 검토",
-  "slug": "cache (선택, 결과 폴더 이름)",
-  "lang": "ko (선택)",
-  "meta": [{"label": "날짜", "value": "2026-01-15"}],
-  "summary": ["첫 줄에 결론이나 요청", "둘째 줄"],
-  "decisions": [{"id": "D1", "question": "물을 것", "options": ["안 A", "안 B"], "recommend": "안 A"}],
+  "title": "목록 화면 속도 개선",
+  "lead": "한 줄 결론. 무엇을 하자/무엇이 문제다를 한 문장으로",
+  "stats": [{"value": "0.8초", "title": "라벨", "text": "보조 설명(선택)", "tone": "danger | warn | ok | info (선택)"}],
+  "summary": ["왜 중요한지 2~4줄"],
+  "decisions": [{"id": "D1", "question": "물을 것", "options": ["안 A", "안 B"], "recommend": "안 A", "why": "추천 이유 한 줄(선택)"}],
   "sections": [
-    {"id": "now", "title": "절 제목", "blocks": [
+    {"id": "now", "title": "절 제목", "lead": "이 절의 한 줄 요지(선택)", "blocks": [
       {"type": "text", "text": "문단. 빈 줄로 나눔"},
+      {"type": "stats", "items": [{"value": "115건", "title": "라벨", "text": "선택", "tone": "선택"}]},
       {"type": "table", "columns": ["항목", "값"], "rows": [["a", "1"]], "caption": "선택"},
       {"type": "list", "items": ["항목"], "ordered": false},
       {"type": "callout", "tone": "info | warn | danger | ok", "title": "선택", "text": "안내"},
+      {"type": "steps", "items": [{"title": "단계", "text": "선택"}, "글자만도 됨"]},
       {"type": "image", "src": "data.json 기준 상대 경로.png", "alt": "필수", "caption": "선택"},
-      {"type": "steps", "items": [{"title": "단계", "text": "선택"}, "글자만도 됨"]}
+      {"type": "details", "title": "접어 둘 제목", "text": "선택", "items": ["선택"]}
     ]}
   ],
+  "meta": [{"label": "기준", "value": "맨 아래 「참고」에 접혀 들어감"}],
+  "refs": ["근거·출처 한 줄씩(맨 아래 「참고」)"],
   "footer": "선택"
 }
 ```
 
-- 필수: `title`, `sections`(1개 이상), 절마다 `title`·`blocks`(1개 이상). 블록마다 종류별 필수 칸(text: `text`, table: `columns`·`rows`, list·steps: `items`, callout: `text`, image: `src`·`alt`).
-- `id`(절·결정)는 겹치면 오류.
-- 글 칸은 HTML을 쓰지 않는다(이스케이프됨). `` `코드` ``와 `**굵게**`만 된다.
-- `steps`는 가로 화살표 상자, 좁은 화면에서는 세로. 다이어그램이 더 필요하면 이 kind로 하지 않는다.
+## 내용 규칙
+
+- 첫 화면만 읽고 결정할 수 있게: `lead` = 한 줄 결론, `stats` = 결론을 받치는 숫자 2~4개, `summary` = 왜 중요한지 2~4줄, `decisions` = 해야 할 결정과 추천.
+- 본문에 쓰지 않는 것: 날짜·커밋·브랜치·환경(dev/prod)·파일 경로·`file:line`·볼트 티켓 경로·작업자·「읽기만 했다」 같은 작업 방식. 필요하면 `meta`·`refs`(맨 아래 접힌 「참고」)나 `details` 블록에만.
+- 코드 식별자·영어 약어·내부 번호는 쉬운 말로 바꾼다. 「`RefundQuote.kt:247` 실제 수강초」 → 「실제로 본 시간」, 「PAID 139건」 → 「결제 완료 주문 139건」. 개발자용 설명은 맨 끝 절을 `details`로 접는다.
+- 숫자는 글 속에 묻지 말고 `stats`로 뺀다. 돈·건수·비율처럼 결론을 좌우하는 것만.
+- 표는 칸끼리 비교가 꼭 필요할 때만, 권장 8행·4열 이하. 「항목 | 설명」 두 칸 표는 목록이나 글로. 길면 핵심만 남기고 나머지는 `details`.
+- 절 제목은 질문이나 요지로(「어긋남 목록(심각도순)」보다 「무엇이 어긋나나」). 절 4~7개 권장.
+- 결정 질문은 사람 말로, 번호표 없이 쓴다(「D1. 캐시 위치」가 아니라 「결과를 어디에 기억해 둘까」). `id`는 내부 앵커로만 쓰이고 화면에 찍히지 않는다.
+- `decisions`의 `recommend`는 `options` 중 하나와 글자가 같아야 추천 카드로 강조된다. 다르면 아래 「추천」 줄로 나온다.
+
+## 렌더 규칙
+
+- 필수: `title`, `sections`(1개 이상), 절마다 `title`·`blocks`(1개 이상). 블록마다 종류별 필수 칸(text: `text`, table: `columns`·`rows`, list·steps·stats: `items`, stats 항목: `value`·`title`, callout: `text`, image: `src`·`alt`, details: `title`).
+- `id`(절·결정)는 겹치면 오류. 글 칸은 HTML을 쓰지 않는다(이스케이프됨). `` `코드` ``와 `**굵게**`만 된다.
+- 표는 좁은 화면(휴대폰)에서 행마다 카드로 바뀐다(칸 이름이 라벨). `steps`는 좁으면 세로.
 - `image`에 `marks: [{"x","y","w","h","label","tone"?}]`(PNG 픽셀 좌표, tone 기본 danger)를 주면 번호 상자를 그린다. ui-polish `metrics.json`의 `marks[].boxes`를 그대로 옮긴다(label = 지적 번호).
 - `image`는 파일 안에 그대로 들어간다(줄이지 않음). 큰 캡처는 미리 줄인다. 링크(http)는 넣지 않는다. 출처 주소는 글자로 적는다.
-- `decisions`가 비면 「결정 필요」 절이 빠진다.
+- `decisions`가 비면 「정해 주실 것」이 빠진다. 인쇄하면 접힌 블록이 펼쳐진다.
 - 렌더: `python3 render.py report <data.json> [-o <out.html>]`. 오류(종료 2)면 출력된 칸만 고친다.

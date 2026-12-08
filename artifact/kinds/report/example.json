@@ -1,18 +1,27 @@
 {
-  "title": "캐시 도입 검토",
-  "meta": [{"label": "날짜", "value": "2026-01-15"}, {"label": "작성", "value": "홍길동"}, {"label": "상태", "value": "검토"}],
-  "summary": ["목록 API 응답이 느려 **읽기 캐시**를 검토했다.", "추천: 응답 단위 캐시 60초, 쓰기 때 비움."],
-  "decisions": [{"id": "D1", "question": "캐시 위치", "options": ["앱 메모리", "공용 캐시 서버"], "recommend": "앱 메모리"}],
+  "title": "목록 화면 속도 개선",
+  "lead": "목록 화면이 느린 건 같은 조회를 매번 다시 하기 때문이다. 결과를 1분 동안 기억해 두면 대부분 바로 열린다.",
+  "stats": [
+    {"value": "0.8초", "title": "지금 느린 쪽 응답", "text": "느린 10% 기준", "tone": "danger"},
+    {"value": "약 70%", "title": "같은 조건 반복 조회", "text": "1주 평균"},
+    {"value": "0.1초", "title": "기억해 두면", "text": "추정", "tone": "ok"}
+  ],
+  "summary": ["**결론: 조회 결과를 1분 동안 기억해 두자.** 내용을 고치면 바로 지운다.", "사람마다 다른 화면(내 정보)은 기억하지 않는다."],
+  "decisions": [{"id": "D1", "question": "결과를 어디에 기억해 둘까", "options": ["각 서버 메모리", "공용 저장 서버"], "recommend": "각 서버 메모리", "why": "서버가 2대라 공용 서버를 따로 둘 만큼 크지 않다."}],
   "sections": [
-    {"id": "now", "title": "지금", "blocks": [
-      {"type": "text", "text": "목록 API의 p95는 `820ms`이다.\n\n대부분 같은 조건의 반복 요청이다."},
-      {"type": "table", "columns": ["구간", "p50", "p95"], "rows": [["DB", "120ms", "610ms"], ["직렬화", "40ms", "90ms"]], "caption": "1주 평균"}
+    {"id": "now", "title": "지금", "lead": "느린 이유는 대부분 데이터베이스 조회다.", "blocks": [
+      {"type": "text", "text": "같은 조건의 반복 조회가 대부분이다.\n\n화면을 그리는 시간은 짧다."},
+      {"type": "table", "columns": ["구간", "보통", "느릴 때"], "rows": [["데이터베이스 조회", "0.12초", "0.61초"], ["응답 만들기", "0.04초", "0.09초"]], "caption": "1주 평균"}
     ]},
     {"id": "plan", "title": "바꾸는 흐름", "blocks": [
-      {"type": "steps", "items": [{"title": "요청", "text": "조건으로 키 생성"}, {"title": "캐시 조회", "text": "있으면 바로 응답"}, {"title": "DB 조회", "text": "없을 때만"}, "저장(60초)"]},
-      {"type": "list", "ordered": true, "items": ["쓰기 API에서 해당 키를 비운다.", "캐시 적중률을 지표로 남긴다."]},
-      {"type": "callout", "tone": "warn", "title": "주의", "text": "사용자별 화면은 캐시하지 않는다."}
+      {"type": "steps", "items": [{"title": "요청", "text": "조건으로 이름표 만들기"}, {"title": "기억 확인", "text": "있으면 바로 응답"}, {"title": "조회", "text": "없을 때만"}, "1분 동안 기억"]},
+      {"type": "list", "ordered": true, "items": ["내용을 고치면 그 이름표를 지운다.", "기억에서 바로 꺼낸 비율을 지표로 남긴다."]},
+      {"type": "stats", "items": [{"value": "1분", "title": "기억 시간"}, {"value": "0원", "title": "추가 비용", "tone": "ok"}]},
+      {"type": "callout", "tone": "warn", "title": "주의", "text": "사람마다 다른 화면은 기억하지 않는다."},
+      {"type": "details", "title": "개발용 메모", "text": "`ListController` 앞에 캐시를 둔다.", "items": ["키: 조건 해시", "TTL 60초"]}
     ]}
   ],
+  "meta": [{"label": "날짜", "value": "2026-01-15"}, {"label": "기준", "value": "main abc1234"}],
+  "refs": ["측정: 운영 지표 1주", "스펙: `tickets/캐시 도입.md`"],
   "footer": "예시 보고서"
 }

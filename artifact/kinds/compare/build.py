@@ -116,7 +116,7 @@ def render(data, imgs, canvas_url=None):
             opts = "".join(
                 f'<li>{e(o)}{" <span class=rec>(추천)</span>" if o == d.get("recommend") else ""}</li>'
                 for o in d.get("options", []))
-            rows.append(f'<div class="decision"><b>{e(d.get("id"))}. {e(d.get("question"))}</b><ul>{opts}</ul></div>')
+            rows.append(f'<div class="decision" id="{e(d.get("id"))}"><b>{e(d.get("question"))}</b><ul>{opts}</ul></div>')
         decisions = '<section><h2>결정 필요</h2>' + "".join(rows) + "</section>"
 
     tabs, panels = [], []
@@ -173,15 +173,13 @@ def dc_main(data, doc_url):
     decisions = ""
     if data.get("decisions"):
         decisions = '<div style="background: #fff8e1; border-radius: 6px; padding: 10px 14px"><div style="font-weight: 700">결정 필요</div>' + "".join(
-            f'<div>{c(d.get("id"))}. {c(d.get("question"))}: '
+            f'<div>{c(d.get("question"))}: '
             + " / ".join(c(o) + (" (추천)" if o == d.get("recommend") else "") for o in d.get("options", []))
             + "</div>" for d in data["decisions"]) + "</div>"
     link = f'<a href="{e(doc_url)}" style="font-weight: 600">문서로 보기 →</a>' if doc_url else ""
-    meta = f'티켓 {c(data.get("ticket"))} · {c(data.get("date"))}' + (f' · 스펙 {c(data.get("spec"))}' if data.get("spec") else "")
     body = (
         '<div style="padding: 40px; display: flex; flex-direction: column; gap: 16px; height: 100%; box-sizing: border-box">'
-        f'<div><h1 style="margin: 0; font-size: 26px; line-height: 1.3">{c(data.get("title"))}</h1>'
-        f'<div style="color: #6b7280; font-size: 13px; margin-top: 4px">{meta}</div></div>'
+        f'<div><h1 style="margin: 0; font-size: 26px; line-height: 1.3">{c(data.get("title"))}</h1></div>'
         '<div style="background: #fff; border: 1px solid #e3e5e8; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 12px">'
         f'<div style="display: flex; gap: 16px">{cell("범위", s.get("scope"))}{cell("PR", s.get("prs"))}{cell("일정", s.get("schedule"))}</div>'
         + (f'<div><div style="{label}">주의</div><ul style="margin: 0; padding-left: 18px">{notes}</ul></div>' if notes else "")

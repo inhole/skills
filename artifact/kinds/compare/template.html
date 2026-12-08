@@ -36,6 +36,7 @@ h3{font-size:17px;margin:0}
 .meta{display:flex;flex-wrap:wrap;gap:6px 14px;color:var(--sub);font-size:13px}
 .meta b{color:var(--text);font-weight:600}
 .meta a{color:var(--blue)}
+.refs{margin:24px 0;color:var(--sub);font-size:13px}.refs summary{cursor:pointer}.refs .meta{margin-top:6px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
 .summary{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 .summary .k{font-size:12px;color:var(--muted);margin-bottom:2px}
@@ -90,7 +91,6 @@ footer{color:var(--muted);font-size:12px;text-align:center}
 {{TOPLINK}}
 <section>
   <h1>{{TITLE}}</h1>
-  <div class="meta">{{META}}</div>
 </section>
 <section>
   <h2>요약</h2>
@@ -112,6 +112,7 @@ footer{color:var(--muted);font-size:12px;text-align:center}
   </div>
 </section>
 {{APPENDIX}}
+<details class="refs"><summary>참고</summary><div class="meta">{{META}}</div></details>
 <footer>시안 양식 A · change-mockup</footer>
 </main>
 <script>

@@ -63,13 +63,24 @@ def png_size(src, base):
     return int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
 
 
+def stat_cards(items):
+    return '<div class="stats">' + "".join(
+        f'<div class="stat {e(i.get("tone", ""))}"><div class="v">{inline(i["value"])}</div><div class="l">{inline(i["title"])}</div>'
+        + (f'<div class="n">{inline(i["text"])}</div>' if i.get("text") else "") + "</div>" for i in items) + "</div>"
+
+
+def paras(text):
+    return "".join(f"<p>{inline(p)}</p>" for p in re.split(r"\n\s*\n", text) if p.strip())
+
+
 def block(b, base):
     t = b["type"]
     if t == "text":
-        return "".join(f"<p>{inline(p)}</p>" for p in re.split(r"\n\s*\n", b["text"]) if p.strip())
+        return paras(b["text"])
     if t == "table":
         head = "".join(f"<th>{inline(c)}</th>" for c in b["columns"])
-        rows = "".join("<tr>" + "".join(f"<td>{inline(c)}</td>" for c in r) + "</tr>" for r in b["rows"])
+        cols = [e(re.sub(r"[`*]", "", c)) for c in b["columns"]]  # 좁은 화면 카드의 칸 이름
+        rows = "".join("<tr>" + "".join(f'<td data-label="{cols[k] if k < len(cols) else ""}">{inline(c)}</td>' for k, c in enumerate(r)) + "</tr>" for r in b["rows"])
         cap = f'<figcaption>{inline(b["caption"])}</figcaption>' if b.get("caption") else ""
         return f'<figure><div class="tbl"><table><thead><tr>{head}</tr></thead><tbody>{rows}</tbody></table></div>{cap}</figure>'
     if t == "list":
@@ -79,6 +90,12 @@ def block(b, base):
     if t == "callout":
         title = f'<b>{inline(b["title"])}</b>' if b.get("title") else ""
         return f'<div class="callout {e(b.get("tone", "info"))}">{title}{inline(b["text"])}</div>'
+    if t == "stats":
+        return stat_cards(b["items"])
+    if t == "details":
+        items = "".join(f"<li>{inline(i if isinstance(i, str) else i['title'])}</li>" for i in b.get("items", []))
+        return (f'<details class="more"><summary>{inline(b["title"])}</summary><div class="in">{paras(b.get("text", ""))}'
+                + (f'<ul class="list">{items}</ul>' if items else "") + "</div></details>")
     if t == "image":
         cap = f'<figcaption>{inline(b["caption"])}</figcaption>' if b.get("caption") else ""
         img = f'<img src="{image_uri(b["src"], base)}" alt="{e(b["alt"])}">'
@@ -98,24 +115,48 @@ def block(b, base):
     raise ValueError(t)
 
 
+def report_errors(data):
+    """스키마로 못 거르는 규칙: stats 블록 항목은 value·title 필수."""
+    return [f"sections[{i}].blocks[{k}].items[{n}].value: 필수(stats 항목은 value·title)"
+            for i, s in enumerate(data["sections"]) for k, b in enumerate(s["blocks"]) if b["type"] == "stats"
+            for n, x in enumerate(b["items"]) if not (isinstance(x, dict) and "value" in x)]
+
+
 def render_report(data, base):
-    parts = [f'<section><h1>{e(data["title"])}</h1>']
-    if data.get("meta"):
-        parts.append('<div class="meta">' + "".join(f'<span><b>{e(m["label"])}</b> {inline(m["value"])}</span>' for m in data["meta"]) + "</div>")
-    parts.append("</section>")
+    """순서: 첫 화면(제목·한 줄 결론·숫자·요점) → 정해 줄 것 → 목차 → 절 → 맨 아래 접힌 참고(meta·refs)."""
+    hero = f'<h1>{e(data["title"])}</h1>'
+    if data.get("lead"):
+        hero += f'<p class="lead">{inline(data["lead"])}</p>'
+    if data.get("stats"):
+        hero += stat_cards(data["stats"])
     if data.get("summary"):
-        parts.append('<section><h2>요약</h2><div class="card"><ul class="summary">'
-                     + "".join(f"<li>{inline(s)}</li>" for s in data["summary"]) + "</ul></div></section>")
+        hero += '<ul class="points">' + "".join(f"<li>{inline(s)}</li>" for s in data["summary"]) + "</ul>"
+    parts = [f'<header class="hero">{hero}</header>']
     if data.get("decisions"):
         rows = []
         for d in data["decisions"]:
-            opts = "".join(f'<li>{inline(o)}{" <span class=rec>(추천)</span>" if o == d.get("recommend") else ""}</li>' for o in d["options"])
-            rows.append(f'<div class="decision"><b>{e(d["id"])}. {inline(d["question"])}</b><ul>{opts}</ul></div>')
-        parts.append("<section><h2>결정 필요</h2>" + "".join(rows) + "</section>")
-    for i, s in enumerate(data["sections"]):
-        sid = e(s.get("id") or f"s{i + 1}")
+            rec = d.get("recommend")
+            opts = "".join(f'<li class="rec"><span class="badge">추천</span>{inline(o)}</li>' if o == rec else f"<li>{inline(o)}</li>" for o in d["options"])
+            why = ""
+            if rec and rec not in d["options"]:
+                why = f'<p class="why"><b>추천</b> {inline(rec)}{" · " + inline(d["why"]) if d.get("why") else ""}</p>'
+            elif d.get("why"):
+                why = f'<p class="why">{inline(d["why"])}</p>'
+            rows.append(f'<article class="decision" id="{e(d["id"])}"><div class="q">{inline(d["question"])}</div><ul class="opts">{opts}</ul>{why}</article>')
+        parts.append('<section class="decide"><h2>정해 주실 것</h2>' + "".join(rows) + "</section>")
+    sids = [e(s.get("id") or f"s{i + 1}") for i, s in enumerate(data["sections"])]
+    if len(data["sections"]) >= 4:
+        parts.append('<nav aria-label="목차"><ul class="toc">' + "".join(
+            f'<li><a href="#{sid}">{e(s["title"])}</a></li>' for sid, s in zip(sids, data["sections"])) + "</ul></nav>")
+    for sid, s in zip(sids, data["sections"]):
+        lead = f'<p class="sec-lead">{inline(s["lead"])}</p>' if s.get("lead") else ""
         blocks = "".join(f'<div class="block">{block(b, base)}</div>' for b in s["blocks"])
-        parts.append(f'<section id="{sid}"><h2>{e(s["title"])}</h2><div class="card">{blocks}</div></section>')
+        parts.append(f'<section class="sec" id="{sid}"><h2>{e(s["title"])}</h2>{lead}{blocks}</section>')
+    if data.get("meta") or data.get("refs"):  # 날짜·기준·경로 같은 작업 정보는 본문에서 빼고 맨 아래에 접어 둔다
+        dl = "".join(f"<dt>{e(m['label'])}</dt><dd>{inline(m['value'])}</dd>" for m in data.get("meta", []))
+        refs = "".join(f"<li>{inline(r)}</li>" for r in data.get("refs", []))
+        parts.append('<details class="more refs"><summary>참고</summary><div class="in">'
+                     + (f"<dl>{dl}</dl>" if dl else "") + (f"<ul>{refs}</ul>" if refs else "") + "</div></details>")
     with open(os.path.join(HERE, "core", "shell.html"), encoding="utf-8") as f:
         out = f.read()
     for k, v in {"LANG": e(data.get("lang", "ko")), "TITLE": e(data["title"]), "FOOTER": e(data.get("footer", "")),
@@ -358,6 +399,11 @@ def main(argv):
             print("데이터 오류:", x)
         print(f"렌더하지 않음: {a.data} 오류 {len(errs)}개")
         return 2
+    if a.kind == "report" and report_errors(data):
+        for x in report_errors(data):
+            print("데이터 오류:", x)
+        print(f"렌더하지 않음: {a.data} 오류")
+        return 2
     if a.kind == "canvas":
         return canvas_cli(data, a.data, rest + (["-o", a.out] if a.out else []))
     canvas_only = a.kind == "compare" and "--canvas-out" in rest
@@ -398,8 +444,15 @@ def selftest():
         doc = open(out, encoding="utf-8").read()
         assert "<title>시험 &lt;b&gt;&amp;</title>" in doc and "{{" not in doc
         assert 'class="pin danger" style="left:0.000%;top:0.000%;width:100.000%;height:100.000%"><b>F1</b>' in doc
-        for cls in ('class="tbl"', 'class="list"', 'class="callout', 'class="steps"', "data:image/png;base64,", "<code>"):
+        for cls in ('class="tbl"', 'class="list"', 'class="callout', 'class="steps"', "data:image/png;base64,", "<code>",
+                    'class="lead"', 'class="stat danger"', '<details class="more">', 'td data-label="느릴 때"'):
             assert cls in doc, cls
+        assert '<li class="rec"><span class="badge">추천</span>각 서버 메모리</li>' in doc
+        assert '<article class="decision" id="D1"><div class="q">결과를' in doc and ">D1<" not in doc  # 결정 번호표는 화면에 찍지 않는다
+        # 작업 정보(meta·refs)는 첫 화면이 아니라 맨 아래 접힌 「참고」에만
+        assert doc.index("<dt>날짜</dt>") > doc.index('id="plan"') and '<details class="more refs">' in doc
+        r = run("report", j("st.json", {"title": "t", "sections": [{"title": "s", "blocks": [{"type": "stats", "items": [{"title": "값 없음"}]}]}]}), "-o", os.path.join(tmp, "st.html"))
+        assert r.returncode == 2 and "items[0].value: 필수" in r.stdout, r.stdout
         assert not contract(doc) and not check(doc, len(doc))[0]
         # 데이터 오류 3가지: 렌더하지 않고 종료 2, 칸 경로를 출력
         bad = [("report", {"title": "t", "sections": [{"blocks": [{"type": "text", "text": "x"}]}]}, "sections[0].title: 필수"),
