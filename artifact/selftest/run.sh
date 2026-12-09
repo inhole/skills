@@ -35,6 +35,14 @@ python3 "$HERE/render.py" compare --screens "$OUT/route-screens.json" >/dev/null
 node "$HERE/kinds/compare/capture.mjs" "$OUT/route-screens.json" --out "$OUT/route" --only after
 echo "routes 통과"
 
+# wait 선택자가 없는 화면은 경고 뒤 그대로 찍고 다음 화면으로 간다. cookies는 goto 전에 들어가 페이지가 읽는다.
+printf '{"base_url_after":"http://127.0.0.1:%s","screens":[{"id":"nowait","url":"/route.html","wait":"#none-here"},{"id":"cookie","url":"/cookie.html","cookies":[{"name":"signed_in","value":"1"}],"wait":"#c:has-text(\\"signed_in=1\\")"}]}' "$PA" > "$OUT/cookie-screens.json"
+python3 "$HERE/render.py" compare --screens "$OUT/cookie-screens.json" >/dev/null
+node "$HERE/kinds/compare/capture.mjs" "$OUT/cookie-screens.json" --out "$OUT/cookie" --only after >"$OUT/cookie.log" 2>&1 || { cat "$OUT/cookie.log"; exit 1; }
+grep -q 'after nowait wait "#none-here"' "$OUT/cookie.log" && ! grep -q "after cookie wait" "$OUT/cookie.log" || { cat "$OUT/cookie.log"; exit 1; }
+test -s "$OUT/cookie/after/nowait.png" && test -s "$OUT/cookie/after/cookie.png"
+echo "wait 시간 초과·cookies 통과"
+
 # 본문을 끝까지 안 보내는 401(세션 조회 흉내)이 있어도 캡처가 끝나야 한다: 기본(load)은 그냥, "networkidle"은 상한 뒤 경고하고 찍는다.
 PH=$(free)
 python3 - "$PH" >/dev/null 2>&1 <<'PY2' & SH=$!

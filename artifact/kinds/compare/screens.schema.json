@@ -12,6 +12,7 @@
         "login": {"type": "string"}, "wait": {"type": ["string", "number"]}, "clip": {"type": "string"}, "css": {"type": "string"},
         "click": {"type": "array", "items": {"type": "string"}}, "mask": {"type": "array", "items": {"type": "string"}},
         "actions": {"type": "array", "items": {"type": "object"}},
-        "routes": {"type": "object"}}}}
+        "routes": {"type": "object"},
+        "cookies": {"type": "array", "items": {"type": "object", "required": ["name", "value"]}}}}}
   }
 }

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 같은 화면을 지금(before: 허용된 dev 주소 또는 로컬)과 바뀐 뒤(after: 로컬만)로 찍는다 → <out>/before/<id>.png, <out>/after/<id>.png
-// 사용: node capture.mjs <screens.json> --out <폴더> [--only before|after]. 화면별 선택 옵션: css·fullPage·height·actions·mask·routes·url_before/url_after(reference.md)
+// 사용: node capture.mjs <screens.json> --out <폴더> [--only before|after]. 화면별 선택 옵션: css·fullPage·height·actions·mask·routes·cookies·url_before/url_after(reference.md)
 //       node capture.mjs --save-auth <dev 주소>   (owner가 창에서 한 번 로그인 → local/.auth/<이름>.json 저장)
 // before에 쓸 수 있는 원격 주소는 local/remotes.json(스킬 폴더 기준, CAPTURE_REMOTES로 바꿈)에 적힌 출처만이다. 파일이 없으면 원격은 모두 거부. 원격 쪽은 GET 외 요청을 막아 dev 데이터를 바꾸지 않는다.
 // 브라우저: 기본은 설치된 Chrome(channel "chrome")을 headless로. CAPTURE_CHANNEL=chromium 이면 Playwright 번들
@@ -21,13 +21,14 @@ const storagePath = origin => join(LOCAL, '.auth', `${REMOTES[origin].auth}.json
 
 // networkidle은 본문을 끝까지 안 읽는 응답(예: 401)이나 폴링이 있으면 오지 않는다. 상한만큼만 기다리고 경고 한 줄 뒤 그대로 찍는다.
 const IDLE_MS = 5000;
+const WAIT_MS = 30000;
 const idle = (page, label) => page.waitForLoadState('networkidle', { timeout: IDLE_MS }).catch(() => console.warn(`경고: ${label} networkidle ${IDLE_MS}ms 넘음, 그대로 진행`));
 // load 뒤 글꼴과 레이아웃이 자리 잡을 때까지: fonts.ready + 그림 두 장(rAF 2회).
 const steady = page => page.evaluate(() => document.fonts.ready.then(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))));
 
 async function launch(headless = true) {
   const channel = process.env.CAPTURE_CHANNEL ?? 'chrome';
-  // CAPTURE_HOST_RULES: selftest가 다른 호스트명을 127.0.0.1로 돌릴 때만 쓴다.
+  // CAPTURE_HOST_RULES: Chrome --host-resolver-rules 값(외부 도메인 막기·다른 주소로 돌리기, reference.md). selftest는 다른 호스트명을 127.0.0.1로 돌린다.
   const hostRules = process.env.CAPTURE_HOST_RULES ? [`--host-resolver-rules=${process.env.CAPTURE_HOST_RULES}`] : [];
   return chromium.launch({ headless, args: hostRules, ...(channel === 'chromium' ? {} : { channel }) });
 }
@@ -150,6 +151,8 @@ try {
       const stubbed = u => u.origin === new URL(base).origin && Object.hasOwn(routes, u.pathname);
       if (routes) await page.route(stubbed, stub);
       else if (screen.routes) console.warn(`경고: ${side} ${screen.id} 원격 주소라 routes 무시`);
+      // cookies: 첫 그림 전에 로그인 표시 쿠키를 봐야 하는 앱(SSO로 넘기는 앱)용. domain·url이 없으면 이 쪽 앱 주소에 붙인다. 같은 창의 뒤 화면에도 남는다.
+      if (screen.cookies) await page.context().addCookies(screen.cookies.map(c => (c.domain || c.url ? c : { ...c, url: base })));
       const res = await page.goto(base + (screen[`url_${side}`] ?? screen.url), { waitUntil: 'load' });
       if (res && res.status() >= 400) { if (routes) await page.unroute(stubbed, stub); console.log(`${side} ${screen.id} 건너뜀: ${res.status()} (없는 화면이면 비교에서 새로·없어짐)`); continue; }
       await steady(page);
@@ -159,7 +162,8 @@ try {
       for (const step of screen.actions ?? []) await act(page, step); // 적은 순서대로 입력·클릭·기다림
       if (typeof screen.wait === 'number') await page.waitForTimeout(screen.wait);
       else if (screen.wait === 'networkidle') await idle(page, `${side} ${screen.id}`);
-      else if (screen.wait) await page.waitForSelector(screen.wait, { timeout: 30000 });
+      // 선택자가 이 쪽에 없으면(after에만 있는 글자 등) 전체를 멈추지 않고 경고 뒤 그대로 찍는다.
+      else if (screen.wait) await page.waitForSelector(screen.wait, { timeout: WAIT_MS }).catch(() => console.warn(`경고: ${side} ${screen.id} wait "${screen.wait}" ${WAIT_MS}ms 넘음, 그대로 찍음`));
       await steady(page);
       const file = resolve(out, side, `${screen.id}.png`);
       const viewport = page.viewportSize();
