@@ -1,6 +1,6 @@
 # compare: 비교 시안 (지금 → 바뀐 뒤)
 
-`local/local.md`가 있으면 먼저 읽는다(회사 스택·원격 세션 절차). 캔버스를 청받았을 때만 `kinds/compare/canvas.md`.
+`local/local.md`가 있으면 먼저 읽고(회사 스택·원격 세션 절차), 없으면 `kinds/compare/local-setup.md`(가짜 데이터·온보딩). 캔버스를 청받았을 때만 `kinds/compare/canvas.md`.
 의존성: 처음 한 번 `npm ci --prefix <스킬 폴더>`(playwright·reg-cli). 브라우저는 설치된 Chrome headless(번들을 쓰려면 `CAPTURE_CHANNEL=chromium`, `PLAYWRIGHT_BROWSERS_PATH=./.browsers npx playwright install chromium-headless-shell`).
 compare의 전·후 자동 캡처는 재현성(가짜 응답·시계 고정·같은 창 크기·가림)을 위해 Playwright를 쓴다. 사람이 보는 확인·로그인이 필요한 실제 화면 확인은 ego-browser(ui-polish)로 한다.
 
@@ -33,9 +33,12 @@ compare의 전·후 자동 캡처는 재현성(가짜 응답·시계 고정·같
 - `mask` 비교에서 뺄 영역. 두 쪽 상자를 합쳐 자홍색으로 칠한다.
 - `routes` 가짜 API 응답: `{"/api/orders": "fixtures/orders.json"}`(파일 경로는 screens.json 기준). 그 화면에서 로컬 앱 출처의 같은 경로(쿼리 무시) 요청에 파일 내용을 JSON(200)으로 돌려주고, 찍은 뒤 푼다. 개발 프록시를 거치는 같은 출처 `/api` 요청도 잡는다. 원격 before에는 쓰지 않는다(경고 후 무시).
 - 화면 한 장의 순서: `goto`(load) → `css` → `click` → `actions` → `wait` → `height`·`fullPage` → 찍기(`clip`). `wait`는 `click`·`actions` **뒤에** 보므로 동작이 바꾼 **뒤**의 상태(새 패널 글자 등)를 기다리게 쓴다. 동작 전에 기다려야 하면 `actions` 맨 앞에 `{"wait": ms}`를 둔다.
-- 본문이 안쪽 스크롤 상자인 화면: `"css": "main{overflow:visible!important}", "fullPage": true`.
+- 본문이 안쪽 스크롤 상자인 화면(사이드바 + `main` 스크롤): 먼저 `"fullPage": true`만(창 높이에 묶인 `main`은 창과 같이 길어진다), 잘리면 `"css": "main{overflow:visible!important}"`를 더한다. 본문이 비어 찍히면 `fullPage`를 빼고 `"height": <main의 scrollHeight + 머리 높이>`로 창 높이를 직접 준다.
 - `login`: 로컬은 `start`로 가서 `?fixture_account=<account>` 링크를 누르는 시험 로그인. 원격은 `local/.auth/<이름>.json` 세션으로 `login_start`에 가서 돌아오는지 본다(`--save-auth <주소>`로 저장, 권한 600, 복사·게시 금지).
 - `freeze_time`: 브라우저 시각 고정. 애니메이션·커서는 늘 끈다.
+- `wait` 선택자가 30초 안에 안 나오면 경고를 남기고 그대로 찍은 뒤 다음 화면으로 간다. 보고에 경고 줄을 적는다.
+- `cookies` 화면 열기(`goto`) 전에 넣을 쿠키: `[{"name": "signed_in", "value": "1"}]`. 쿠키 없으면 SSO로 넘기는 앱용. `domain`·`url`이 없으면 그 쪽 앱 주소, 다른 칸은 Playwright `addCookies` 형식. 같은 창 뒤 화면에도 남는다. 실제 세션 값 금지.
+- 환경 변수 `CAPTURE_HOST_RULES`: Chrome `--host-resolver-rules` 값(쉼표 구분)으로 외부 도메인을 막거나(`~NOTFOUND`) 돌린다. 예: `"MAP *.ads.example ~NOTFOUND, MAP api.example 127.0.0.1"`.
 
 ## data.json
 ```json
