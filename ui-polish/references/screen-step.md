@@ -19,7 +19,7 @@ Run it from the project root so the optional `axe-core` resolves from the projec
 
 Hooks get an **ego-browser Page**, not a Playwright page: `goto`, `click`, `fill`, `press`, `waitForSelector`, `waitForURL`, `evaluate`, `cdp` (run `ego-browser skill` for the list). No `locator()`, `getByRole()` or `route()`. Stub data with an init script: `page.cdp('Page.addScriptToEvaluateOnNewDocument', { source: 'window.fetch = …' })`, or with the app's own fixtures.
 
-Logged-in pages: ego uses the user's Ego Lite profile, so a session the user already has works as is. If it does not, ask the user to log in in Ego Lite rather than putting credentials in `--setup`.
+Logged-in pages: ego uses the user's default Ego Lite profile, so a session the user already has works as is. If the session lives in another profile, pass `--profile <id or name>` (or set `UI_POLISH_EGO_PROFILE`); a wrong value exits 1 with `{"error":"profile not found","profiles":[...]}` listing the choices. If no profile has the session, ask the user to log in in Ego Lite rather than putting credentials in `--setup`.
 
 If `--setup` throws (a selector times out), the script prints one line `{"error":"setup failed","finalUrl","message","shot"}` and exits 1. Open `setup-error-w<width>.png`: a login page or empty shell at `finalUrl` means the session is missing.
 

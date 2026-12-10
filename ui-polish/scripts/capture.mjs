@@ -2,11 +2,14 @@
 // Screen step: open a running page in ego-browser at several widths, measure what code review cannot see, take screenshots.
 // Usage: node capture.mjs <url> --out <dir> [--viewports 1440x900,390x844] [--setup setup.mjs]
 //          [--marks findings.json] [--css "<extra css>"] [--wait 800] [--before-goto hook.mjs] [--hide-fixed]
+//          [--profile <ego profile id or name>]
 // Writes <dir>/w<width>.png (full page, deviceScaleFactor 1 so 1 image px = 1 CSS px) and <dir>/metrics.json.
 // Hooks (--setup, --before-goto) export default async (page, { url, viewport }) => {}; `page` is an ego-browser Page, not Playwright.
 // Exit 3 = ego-browser missing or not reachable: the caller skips the screen step and says so.
 // Exit 1 with {"error":"setup failed",finalUrl,message,shot} = --setup threw; look at the shot (often a login page).
 // UI_POLISH_EGO overrides the ego-browser command (default: ego-browser on PATH).
+// --profile (or UI_POLISH_EGO_PROFILE) picks the Ego Lite profile, i.e. its logins; default is ego's default profile.
+// Exit 1 with {"error":"profile not found",profiles} lists the ids and names to choose from.
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -18,7 +21,7 @@ const opt = (name, dflt) => { const i = args.indexOf(name); return i < 0 ? dflt 
 const url = args[0];
 const out = opt('--out');
 if (!url || url.startsWith('--') || !out) {
-  console.error('usage: node capture.mjs <url> --out <dir> [--viewports 1440x900,390x844] [--setup f.mjs] [--marks findings.json] [--css "..."] [--wait ms] [--before-goto f.mjs] [--hide-fixed]');
+  console.error('usage: node capture.mjs <url> --out <dir> [--viewports 1440x900,390x844] [--setup f.mjs] [--marks findings.json] [--css "..."] [--wait ms] [--before-goto f.mjs] [--hide-fixed] [--profile id|name]');
   process.exit(2);
 }
 
@@ -45,6 +48,7 @@ const cfg = {
   axePath,
   measure: readFileSync(new URL('./measure.js', import.meta.url), 'utf8'), // shared with any browser tool that can evaluate
   space: `ui-polish capture ${Date.now()}`,
+  profile: opt('--profile', process.env.UI_POLISH_EGO_PROFILE || null),
 };
 mkdirSync(cfg.out, { recursive: true });
 rmSync(join(cfg.out, '.capture-result.json'), { force: true });
@@ -55,7 +59,13 @@ const C = __CFG__;
 const fs = await import('node:fs');
 // The result goes to a file: ego prints console output on stderr and may cut long lines.
 const done = r => fs.writeFileSync(C.out + '/.capture-result.json', JSON.stringify(r));
-const task = await taskSpace(C.space);
+let profileId;
+if (C.profile) {
+  const list = await profiles();
+  profileId = list.find(p => p.id === C.profile || p.name === C.profile)?.id;
+  if (!profileId) { done({ error: 'profile not found', profile: C.profile, profiles: list.map(p => ({ id: p.id, name: p.name })) }); process.exit(0); }
+}
+const task = await taskSpace(C.space, profileId ? { profileId } : undefined);
 const page = task.page('p1');
 const result = { url: C.url, date: new Date().toISOString(), browser: 'ego-browser', viewports: [] };
 const settle = () => page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});

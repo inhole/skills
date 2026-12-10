@@ -15,6 +15,12 @@ compare의 전·후 자동 캡처는 재현성(가짜 응답·시계 고정·같
 
 자동이 막히면(세션 끝남·앱이 안 뜸·선택자 안 맞음) 손으로 찍은 캡처로 대신하지 않고 멈춰서 막힌 곳을 보고한다.
 
+## after 시제품
+코드 수정 전에 「바뀐 뒤」를 보이려면 지금 작업 트리를 건드리지 않고 임시 작업 공간에 시제품을 만들어 띄운다.
+1. 임시 작업 공간: `git worktree add -b proto/<주제> ../<저장소>-proto <기준 커밋>` → 그 폴더에서 의존성 설치·로컬 설정(`.env` 등) 복사.
+2. 시제품을 고치고 「지금」과 다른 포트로 띄운다(예: `PORT=3001 npm run dev` 또는 `npm run dev -- --port 3001`). `base_url_after`(여러 앱이면 `apps.<앱>.after`)를 그 주소로 적는다.
+3. 캡처·비교·렌더가 끝나면 앱을 끄고 `git worktree remove ../<저장소>-proto` → `git branch -D proto/<주제>`. 시제품은 커밋·푸시하지 않고, 실제 수정은 승인 뒤 원래 작업 브랜치에서 한다.
+
 ## screens.json
 ```json
 { "base_url_before": "http://localhost:3000", "base_url_after": "http://localhost:3001",
@@ -36,7 +42,7 @@ compare의 전·후 자동 캡처는 재현성(가짜 응답·시계 고정·같
 - 본문이 안쪽 스크롤 상자인 화면(사이드바 + `main` 스크롤): 먼저 `"fullPage": true`만(창 높이에 묶인 `main`은 창과 같이 길어진다), 잘리면 `"css": "main{overflow:visible!important}"`를 더한다. 본문이 비어 찍히면 `fullPage`를 빼고 `"height": <main의 scrollHeight + 머리 높이>`로 창 높이를 직접 준다.
 - `login`: 로컬은 `start`로 가서 `?fixture_account=<account>` 링크를 누르는 시험 로그인. 원격은 `local/.auth/<이름>.json` 세션으로 `login_start`에 가서 돌아오는지 본다(`--save-auth <주소>`로 저장, 권한 600, 복사·게시 금지).
 - `freeze_time`: 브라우저 시각 고정. 애니메이션·커서는 늘 끈다.
-- `wait` 선택자가 30초 안에 안 나오면 경고를 남기고 그대로 찍은 뒤 다음 화면으로 간다. 보고에 경고 줄을 적는다.
+- `wait` 선택자가 30초 안에 안 나오거나 `click`(`actions` 안 포함) 대상이 30초 안에 없거나 누를 수 없으면 경고를 남기고 그대로 진행해 찍은 뒤 다음 화면으로 간다. 보고에 경고 줄을 적는다.
 - `cookies` 화면 열기(`goto`) 전에 넣을 쿠키: `[{"name": "signed_in", "value": "1"}]`. 쿠키 없으면 SSO로 넘기는 앱용. `domain`·`url`이 없으면 그 쪽 앱 주소, 다른 칸은 Playwright `addCookies` 형식. 같은 창 뒤 화면에도 남는다. 실제 세션 값 금지.
 - 환경 변수 `CAPTURE_HOST_RULES`: Chrome `--host-resolver-rules` 값(쉼표 구분)으로 외부 도메인을 막거나(`~NOTFOUND`) 돌린다. 예: `"MAP *.ads.example ~NOTFOUND, MAP api.example 127.0.0.1"`.
 

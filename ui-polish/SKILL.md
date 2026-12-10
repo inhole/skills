@@ -37,8 +37,10 @@ If the request is ambiguous, default to improve and say so in one line; the plan
 The browser is ego-browser (Ego Lite); `capture.mjs` drives it, no Playwright. Follow [references/screen-step.md](references/screen-step.md):
 
 ```bash
-node scripts/capture.mjs <url> --out <dir> [--setup login-and-navigate.mjs] [--css "<hide dev overlays>"]
+node scripts/capture.mjs <url> --out <dir> [--setup login-and-navigate.mjs] [--css "<hide dev overlays>"] [--profile <ego profile>]
 ```
+
+A page behind a login: the session must be in an Ego Lite profile. The default profile is used; pick another with `--profile <id or name>` or `UI_POLISH_EGO_PROFILE` (screen-step.md).
 
 Default widths: 1440×900 and 390×844. Then **open every screenshot and look at it**: rendering breakage (distorted icons, overlaps, cut text) is only found this way. Read `metrics.json` and add each measured problem as a candidate. For a state the script cannot reach, open the page in ego-browser by hand and evaluate `scripts/measure.js` there; see screen-step.md.
 

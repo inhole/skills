@@ -91,10 +91,12 @@ async function login(page, base, name) {
 
 // actions 한 걸음: {"fill": [선택자, 값]} | {"click": 선택자} | {"text": [선택자, 예시 값]} | {"wait": ms}
 // text: 맞는 요소 모두의 글자를 예시 값으로 바꾼다(dev·로컬 데이터가 달라 생기는 차이를 줄일 때).
-async function act(page, step) {
+// click 대상이 이 쪽에 없거나 누를 수 없으면(before에 없는 버튼 등) 전체를 멈추지 않고 경고 뒤 그대로 진행한다(wait와 같은 방식).
+const click = (page, selector, label) => page.locator(selector).first().click({ timeout: WAIT_MS }).catch(() => console.warn(`경고: ${label} click "${selector}" 실패, 그대로 진행`));
+async function act(page, step, label) {
   if (step.fill) await page.locator(step.fill[0]).first().fill(String(step.fill[1]));
   else if (step.text) await page.locator(step.text[0]).evaluateAll((els, v) => els.forEach(el => { el.textContent = v; }), String(step.text[1]));
-  else if (step.click) await page.locator(step.click).first().click();
+  else if (step.click) await click(page, step.click, label);
   else if (typeof step.wait === 'number') await page.waitForTimeout(step.wait);
   else throw new Error(`모르는 동작: ${JSON.stringify(step)}`);
 }
@@ -158,8 +160,8 @@ try {
       await steady(page);
       await page.addStyleTag({ content: FREEZE_CSS });
       if (screen.css) await page.addStyleTag({ content: screen.css });
-      for (const selector of screen.click ?? []) await page.locator(selector).first().click(); // 창·탭을 연 상태를 찍을 때
-      for (const step of screen.actions ?? []) await act(page, step); // 적은 순서대로 입력·클릭·기다림
+      for (const selector of screen.click ?? []) await click(page, selector, `${side} ${screen.id}`); // 창·탭을 연 상태를 찍을 때
+      for (const step of screen.actions ?? []) await act(page, step, `${side} ${screen.id}`); // 적은 순서대로 입력·클릭·기다림
       if (typeof screen.wait === 'number') await page.waitForTimeout(screen.wait);
       else if (screen.wait === 'networkidle') await idle(page, `${side} ${screen.id}`);
       // 선택자가 이 쪽에 없으면(after에만 있는 글자 등) 전체를 멈추지 않고 경고 뒤 그대로 찍는다.
