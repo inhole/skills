@@ -42,9 +42,11 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   if (!a || !b) { console.error('usage: node metrics-diff.mjs <before/metrics.json> <after/metrics.json> [--json]'); process.exit(2); }
   const r = diff(load(a), load(b));
   if (process.argv.includes('--json')) console.log(JSON.stringify(r, null, 2));
-  else for (const x of r.rows) {
-    if (!x.added.length && !x.fixed.length && x.before === x.after) continue;
-    console.log(`[${x.width}] ${x.check}: ${x.before ?? '-'} → ${x.after}${x.fixed.length ? ` | fixed: ${x.fixed.slice(0, 5).join('; ')}` : ''}${x.added.length ? ` | NEW: ${x.added.slice(0, 5).join('; ')}` : ''}`);
+  else {
+    const changed = r.rows.filter(x => x.added.length || x.fixed.length || x.before !== x.after);
+    if (!changed.length) console.log('변화 없음 (no change)');
+    for (const x of changed)
+      console.log(`[${x.width}] ${x.check}: ${x.before ?? '-'} → ${x.after}${x.fixed.length ? ` | fixed: ${x.fixed.slice(0, 5).join('; ')}` : ''}${x.added.length ? ` | NEW: ${x.added.slice(0, 5).join('; ')}` : ''}`);
   }
   if (!process.argv.includes('--json')) console.log(r.worse ? 'worse: something new or more than before' : 'no regressions');
   process.exit(r.worse ? 1 : 0);

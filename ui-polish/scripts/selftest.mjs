@@ -45,6 +45,8 @@ assert.ok(d2.worse && d2.rows.find(r => r.check === 'console').added[0] === 'err
 writeFileSync(join(tmp, 'b.json'), JSON.stringify(before)); writeFileSync(join(tmp, 'a.json'), JSON.stringify(better));
 assert.equal(spawnSync('node', [join(HERE, 'metrics-diff.mjs'), join(tmp, 'b.json'), join(tmp, 'a.json')]).status, 0);
 assert.equal(spawnSync('node', [join(HERE, 'metrics-diff.mjs'), join(tmp, 'a.json'), join(tmp, 'b.json')]).status, 1);
+const same = spawnSync('node', [join(HERE, 'metrics-diff.mjs'), join(tmp, 'b.json'), join(tmp, 'b.json')], { encoding: 'utf8' });
+assert.ok(same.status === 0 && same.stdout.startsWith('변화 없음'), 'identical metrics say "변화 없음" and exit 0');
 
 // capture without ego-browser: exit 3 and one JSON line, so the review goes on code-only
 const noEgo = spawnSync('node', [join(HERE, 'capture.mjs'), 'http://127.0.0.1:9/', '--out', join(tmp, 'none')], { encoding: 'utf8', env: { ...process.env, UI_POLISH_EGO: join(tmp, 'no-such-ego') } });
