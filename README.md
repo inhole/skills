@@ -7,6 +7,9 @@
 | [spec-driven-dev](spec-driven-dev/) | 코드·설정·문서를 고치기 전에 스펙(작은 변경은 간이 스펙)을 내고, 승인과 명시적 착수 지시 뒤 구현·검증·리뷰·완료 보고까지 같은 흐름으로 진행 | 없음 |
 | [ui-polish](ui-polish/) | 웹 UI를 좋게 만듦(옛 이름 ui-review): 코드 규칙(file:line)과 실제 화면 캡처(대비·터치 영역·넘침·콘솔 오류)로 문제를 찾아 심각도별로 보고하고(검토), 프로젝트의 디자인 토큰·컴포넌트 안에서 직접 고친 뒤 전·후 캡처와 측정 비교로 확인(개선, 기본), 새 화면의 디자인 기준(만들기) | Node.js, 화면 단계는 ego-browser(Ego Lite) |
 | [artifact](artifact/) | JSON 데이터 한 장으로 늘 같은 모양의 HTML 한 파일 문서를 만듦: 보고서, 화면 변경 비교 시안(자동 캡처·픽셀 비교) | Python 3, 비교 시안은 Node.js·Playwright·reg-cli |
+| [ticket-sync](ticket-sync/) | 진행 중인 티켓 하나를 실제 상태와 맞춤: PR·머지·운영 배포 태그·요청 시스템을 읽기만 해서 확인하고 「현재 상태」 요약·남은 일·status·기록을 고쳐 보고 | git, GitHub CLI |
+| [prod-readonly-extract](prod-readonly-extract/) | 운영 DB 조회·명단 뽑기: 읽기 전용 트랜잭션, 쿼리·건수 먼저, 필요한 열만 엑셀 한 파일로, 쓰기는 dry-run 보고까지 | Python 3, DB 클라이언트 |
+| [request-intake](request-intake/) | 새 요청 접수: 스레드·첨부·요청을 읽고 같은 일감을 찾고 티켓·작업 항목·조사 워커 지시서를 만든 뒤 한 줄 접수 보고 | 없음 |
 
 ## 설치
 
@@ -25,12 +28,12 @@ cp -R skills/spec-driven-dev ~/.codex/skills/      # Codex
 
 ## 도구별 차이
 
-- 세 스킬 모두 스크립트(Python·Node)와 Markdown만 써서 두 도구에서 같은 방식으로 동작합니다.
+- 모든 스킬이 스크립트(Python·Node)와 Markdown만 써서 두 도구에서 같은 방식으로 동작합니다.
 - `artifact`의 비교 시안에 있는 「Design 캔버스로 보기」 선택 기능은 claude.ai 아티팩트를 전제로 합니다. 기본 결과물(HTML 한 파일)은 도구와 상관없습니다.
 
 ## 폴더 규칙
 
-- 스킬마다 `SKILL.md`와 `README.md`를 둡니다. 프로젝트 전용 규칙은 스킬 안에 넣지 않고, 각 스킬이 읽는 확장 파일(예: `spec-driven-dev.local.md`)이나 `local/`(커밋 안 함)로 둡니다.
+- 스킬마다 `SKILL.md`와 `README.md`를 둡니다. 프로젝트 전용 규칙은 스킬 안에 넣지 않고, 각 스킬이 읽는 확장 파일(예: `spec-driven-dev.local.md`)이나 `local/`(커밋 안 함, 형식은 각 스킬의 `local.example.md`)로 둡니다.
 - 다른 곳의 글이나 코드를 가져오면 스킬 폴더의 `NOTICE.md`에 원본 링크·고정 커밋·라이선스를 적고 라이선스 원문을 함께 둡니다.
 
 ## 스킬 피드백
