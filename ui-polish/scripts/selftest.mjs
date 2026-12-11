@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { execFile, execFileSync, spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { promisify } from 'node:util';
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -47,6 +47,17 @@ assert.equal(spawnSync('node', [join(HERE, 'metrics-diff.mjs'), join(tmp, 'b.jso
 assert.equal(spawnSync('node', [join(HERE, 'metrics-diff.mjs'), join(tmp, 'a.json'), join(tmp, 'b.json')]).status, 1);
 const same = spawnSync('node', [join(HERE, 'metrics-diff.mjs'), join(tmp, 'b.json'), join(tmp, 'b.json')], { encoding: 'utf8' });
 assert.ok(same.status === 0 && same.stdout.startsWith('변화 없음'), 'identical metrics say "변화 없음" and exit 0');
+// paths with spaces and a symlinked skill folder (how skills are installed) still print; unreadable input is exit 1 with a message
+const spaced = join(tmp, 'sp ace'), linked = join(tmp, 'linked skill');
+mkdirSync(spaced); symlinkSync(HERE, linked);
+writeFileSync(join(spaced, 'b.json'), JSON.stringify(before));
+const viaLink = spawnSync('node', [join(linked, 'metrics-diff.mjs'), join(spaced, 'b.json'), join(spaced, 'b.json')], { encoding: 'utf8' });
+assert.ok(viaLink.status === 0 && viaLink.stdout.startsWith('변화 없음'), `metrics-diff via symlink + spaces: ${viaLink.stdout}${viaLink.stderr}`);
+assert.match(spawnSync('node', [join(linked, 'contrast.mjs'), '#000', '#fff'], { encoding: 'utf8' }).stdout, /21\.00:1/);
+const missing = spawnSync('node', [join(HERE, 'metrics-diff.mjs'), join(spaced, 'nope.json'), join(spaced, 'b.json')], { encoding: 'utf8' });
+assert.ok(missing.status === 1 && /cannot read .*sp ace\/nope\.json/.test(missing.stderr) && !missing.stderr.includes('    at '), missing.stderr);
+writeFileSync(join(spaced, 'x.json'), '{}');
+assert.equal(spawnSync('node', [join(HERE, 'metrics-diff.mjs'), join(spaced, 'x.json'), join(spaced, 'b.json')]).status, 1);
 
 // capture without ego-browser: exit 3 and one JSON line, so the review goes on code-only
 const noEgo = spawnSync('node', [join(HERE, 'capture.mjs'), 'http://127.0.0.1:9/', '--out', join(tmp, 'none')], { encoding: 'utf8', env: { ...process.env, UI_POLISH_EGO: join(tmp, 'no-such-ego') } });

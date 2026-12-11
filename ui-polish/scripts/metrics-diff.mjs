@@ -1,11 +1,18 @@
 #!/usr/bin/env node
 // Compare two capture.mjs runs (before/after a UI change): per width, problem counts and problems that are new in "after".
 // Usage: node metrics-diff.mjs <before/metrics.json> <after/metrics.json> [--json]
-// Exit 1 when anything got worse (a count went up or a new problem appeared), so it doubles as a regression check.
-import { readFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
+// Exit 1 when anything got worse (a count went up or a new problem appeared), so it doubles as a regression check;
+// exit 1 with a "metrics-diff:" message on stderr when an input cannot be read.
+import { readFileSync, realpathSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
-const load = f => JSON.parse(readFileSync(f, 'utf8'));
+// A file that is missing, not JSON or not a capture.mjs metrics.json stops with a message instead of a stack or silence.
+const load = f => {
+  let m;
+  try { m = JSON.parse(readFileSync(f, 'utf8')); } catch (e) { console.error(`metrics-diff: cannot read ${f}: ${e.message}`); process.exit(1); }
+  if (!Array.isArray(m?.viewports)) { console.error(`metrics-diff: ${f} has no "viewports" list (expected capture.mjs metrics.json)`); process.exit(1); }
+  return m;
+};
 
 // Each check: how to list a viewport's problems as stable keys (selectors move less than boxes).
 const CHECKS = {
@@ -37,7 +44,8 @@ export function diff(before, after) {
   return { worse, rows };
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+// Compare real paths: a symlinked skill folder (installed skills) or a path with spaces must still run the CLI.
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   const [a, b] = process.argv.slice(2).filter(x => !x.startsWith('--'));
   if (!a || !b) { console.error('usage: node metrics-diff.mjs <before/metrics.json> <after/metrics.json> [--json]'); process.exit(2); }
   const r = diff(load(a), load(b));

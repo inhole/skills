@@ -8,8 +8,12 @@ export function ratio(fg, bg) {
   return (a + 0.05) / (b + 0.05);
 }
 
+import { realpathSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
 const pairs = process.argv.slice(2);
-if (import.meta.url === `file://${process.argv[1]}`) {
+// Real paths on both sides: symlinked skill folders and paths with spaces still run the CLI.
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   if (pairs.length < 2 || pairs.length % 2) { console.error('usage: node contrast.mjs <fg> <bg> [<fg> <bg>...]'); process.exit(2); }
   for (let i = 0; i < pairs.length; i += 2) {
     const r = ratio(pairs[i], pairs[i + 1]);

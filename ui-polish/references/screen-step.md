@@ -13,7 +13,12 @@ node <skill>/scripts/capture.mjs <url> --out <dir> \
   [--css "nextjs-portal{display:none}"]  # hide dev overlays, cookie banners
   [--marks findings.json]        # second pass: resolve each finding's `selector` to a box for the report
   [--wait 800]
+  [--settle-ms 1500]             # extra wait for JS animations (chart entry) before measuring and shooting
 ```
+
+Each output line starts with `png 1440x900 doc 1440x2200 vp 1440 scale 1`: image pixels, document size in CSS px, layout width and devicePixelRatio. Device scale is fixed at 1, so image px = CSS px. A `note:` line follows when `vp` differs from the requested width (no `<meta name="viewport">`, so phone widths lay out at 980; or zoom set in the Ego profile) or `scale` is not 1: read boxes in CSS px and divide image coordinates by `scale`.
+
+Pages see `prefers-reduced-motion: reduce` and CSS animations are frozen. Charts that animate in JS (recharts and the like) can still be caught half drawn: if a chart looks empty or partial on the screenshot, run again with `--settle-ms 1500`.
 
 Run it from the project root so the optional `axe-core` resolves from the project. `UI_POLISH_EGO` overrides the `ego-browser` command. Exit code 3 prints `{"skipped":true,"reason":…}` (ego-browser missing, not running, or needs an update): tell the user the screen step was skipped and why, then continue with code-only review. Install or upgrade Ego Lite only with the user's approval (see the ego-browser skill).
 

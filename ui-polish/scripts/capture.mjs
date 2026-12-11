@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // Screen step: open a running page in ego-browser at several widths, measure what code review cannot see, take screenshots.
 // Usage: node capture.mjs <url> --out <dir> [--viewports 1440x900,390x844] [--setup setup.mjs]
-//          [--marks findings.json] [--css "<extra css>"] [--wait 800] [--before-goto hook.mjs] [--hide-fixed]
+//          [--marks findings.json] [--css "<extra css>"] [--wait 800] [--settle-ms 0] [--before-goto hook.mjs] [--hide-fixed]
 //          [--profile <ego profile id or name>]
+// Pages see prefers-reduced-motion: reduce; --settle-ms waits longer for JS animations (charts) before measuring and shooting.
+// Each line prints png (image px), doc (document CSS px), vp (layout width) and scale (devicePixelRatio) so a mismatch shows.
 // Writes <dir>/w<width>.png (full page, deviceScaleFactor 1 so 1 image px = 1 CSS px) and <dir>/metrics.json.
 // Hooks (--setup, --before-goto) export default async (page, { url, viewport }) => {}; `page` is an ego-browser Page, not Playwright.
 // Exit 3 = ego-browser missing or not reachable: the caller skips the screen step and says so.
@@ -21,7 +23,7 @@ const opt = (name, dflt) => { const i = args.indexOf(name); return i < 0 ? dflt 
 const url = args[0];
 const out = opt('--out');
 if (!url || url.startsWith('--') || !out) {
-  console.error('usage: node capture.mjs <url> --out <dir> [--viewports 1440x900,390x844] [--setup f.mjs] [--marks findings.json] [--css "..."] [--wait ms] [--before-goto f.mjs] [--hide-fixed] [--profile id|name]');
+  console.error('usage: node capture.mjs <url> --out <dir> [--viewports 1440x900,390x844] [--setup f.mjs] [--marks findings.json] [--css "..."] [--wait ms] [--settle-ms ms] [--before-goto f.mjs] [--hide-fixed] [--profile id|name]');
   process.exit(2);
 }
 
@@ -44,12 +46,13 @@ const cfg = {
   hideFixed: args.includes('--hide-fixed'),
   marks: marksSrc ? (marksSrc.findings ?? marksSrc).filter(m => m.selector).map(({ id, selector }) => ({ id, selector })) : [],
   css: '*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}' + opt('--css', ''),
-  waitMs: Number(opt('--wait', '800')),
+  waitMs: Number(opt('--wait', '800')) + Number(opt('--settle-ms', '0')),
   axePath,
   measure: readFileSync(new URL('./measure.js', import.meta.url), 'utf8'), // shared with any browser tool that can evaluate
   space: `ui-polish capture ${Date.now()}`,
   profile: opt('--profile', process.env.UI_POLISH_EGO_PROFILE || null),
 };
+if (!(cfg.waitMs >= 0)) { console.error('--wait and --settle-ms take a number of ms'); process.exit(2); }
 mkdirSync(cfg.out, { recursive: true });
 rmSync(join(cfg.out, '.capture-result.json'), { force: true });
 
@@ -76,6 +79,8 @@ try {
   await page.cdp('egoAutomated.disable');
   for (const d of ['Runtime.enable', 'Network.enable', 'Page.enable']) await page.cdp(d);
   await page.cdp('Emulation.setScrollbarsHidden', { hidden: true }).catch(() => {});
+  // Chart libraries skip or shorten their entry animation under reduced motion; CSS freeze alone misses JS animations.
+  await page.cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   for (const vp of C.viewports) {
     await page.cdp('Emulation.setDeviceMetricsOverride', { width: vp.width, height: vp.height, deviceScaleFactor: 1, mobile: vp.width <= 480 });
     await page.goto('about:blank');
@@ -95,6 +100,7 @@ try {
     await page.evaluate(css => { const s = document.createElement('style'); s.textContent = css; document.head.append(s); return document.fonts?.ready.then(() => 1); }, C.css);
     await page.waitForTimeout(C.waitMs);
     const m = await page.evaluate('(' + C.measure + ')(' + JSON.stringify(C.marks) + ')');
+    Object.assign(m, await page.evaluate(() => ({ layoutWidth: innerWidth, scale: devicePixelRatio })));
     if (C.axePath) {
       await page.evaluate(fs.readFileSync(C.axePath, 'utf8'));
       m.axe = await page.evaluate(async () => {
@@ -158,6 +164,9 @@ if (result.error) { console.log(JSON.stringify(result)); process.exit(1); }
 writeFileSync(join(cfg.out, 'metrics.json'), JSON.stringify(result, null, 2));
 
 for (const v of result.viewports) {
-  console.log(`[${v.width}] ${v.shot} doc ${v.docWidth}x${v.docHeight} | contrast fails ${v.contrast.length} (unknown bg ${v.contrastUnknown.length}) | small targets ${v.targets.length} (<44: ${v.targetsAdvisory}) | page h-scroll ${v.overflow.page} offenders ${v.overflow.offenders.length} | clipped ${v.clipped.length} | aria-disabled ${v.ariaDisabled.length} | broken img ${v.brokenImages.length} | console ${v.console.length} | network ${v.network.length} (aborted ${v.aborted.length}) | axe ${Array.isArray(v.axe) ? v.axe.length : 'skipped'} | marks ${v.marks.filter(x => x.box).length}/${v.marks.length}`);
+  const png = readFileSync(join(cfg.out, v.shot)); // PNG header: width and height at bytes 16 and 20
+  console.log(`[${v.width}] ${v.shot} png ${png.readUInt32BE(16)}x${png.readUInt32BE(20)} doc ${v.docWidth}x${v.docHeight} vp ${v.layoutWidth} scale ${v.scale} | contrast fails ${v.contrast.length} (unknown bg ${v.contrastUnknown.length}) | small targets ${v.targets.length} (<44: ${v.targetsAdvisory}) | page h-scroll ${v.overflow.page} offenders ${v.overflow.offenders.length} | clipped ${v.clipped.length} | aria-disabled ${v.ariaDisabled.length} | broken img ${v.brokenImages.length} | console ${v.console.length} | network ${v.network.length} (aborted ${v.aborted.length}) | axe ${Array.isArray(v.axe) ? v.axe.length : 'skipped'} | marks ${v.marks.filter(x => x.box).length}/${v.marks.length}`);
 }
+for (const v of result.viewports.filter(v => v.layoutWidth !== v.width || v.scale !== 1))
+  console.log(`note: [${v.width}] layout width ${v.layoutWidth}, scale ${v.scale}: ${v.layoutWidth !== v.width ? 'no <meta name="viewport"> (phone widths fall back to 980) or browser zoom' : 'browser zoom in the ego profile'}; image px = CSS px × scale`);
 console.log(`metrics: ${join(cfg.out, 'metrics.json')}`);
