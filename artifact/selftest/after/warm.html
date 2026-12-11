@@ -1,0 +1,4 @@
+<!doctype html><meta charset="utf-8"><title>warm</title>
+<!-- 자동 로그인 흉내: 첫 진입은 빈 화면, 세션 확인(fetch)이 끝나면 표시를 남겨 다음 진입부터 그린다 -->
+<p id="s"></p>
+<script>if (localStorage.signed) s.textContent = 'ready'; else fetch('/same.html').then(() => { localStorage.signed = '1'; });</script>

@@ -96,6 +96,38 @@ figcaption{font-size:13px;color:var(--muted);margin-top:8px}
 .steps li:not(:last-child)::after{content:"→";position:absolute;left:100%;top:50%;width:18px;text-align:center;transform:translateY(-50%);color:var(--muted);font-weight:700}
 .steps .t{font-weight:700}
 .steps .d{display:block;color:var(--sub);font-size:14px;margin-top:4px}
+.pc-only{display:block}.phone-only{display:none}body.phone .pc-only{display:none}body.phone .phone-only{display:block}
+/* compare: 바뀌는 곳(탭 · 지금/바뀐 뒤 짝 · 목업 조각) */
+.page:has(.tabs){max-width:1200px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.tabs button{border:1px solid var(--line);background:var(--card);color:var(--text);padding:5px 12px;border-radius:999px;font:inherit;font-size:14px;cursor:pointer}
+.tabs button[aria-selected=true]{border-color:var(--blue);background:var(--blue-bg);color:var(--blue);font-weight:600}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.panel[hidden]{display:none}
+.item-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.item-head h3{margin:0;font-size:17px}
+.sev{font-size:12px;font-weight:700;padding:1px 9px;border-radius:999px;background:var(--chip);color:var(--sub)}
+.sev.high{background:var(--red-bg);color:var(--red)}.sev.mid{background:var(--yellow-bg);color:var(--yellow)}.sev.change{background:var(--blue-bg);color:var(--blue)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.cols>*{min-width:0}
+.col-label{font-size:12px;font-weight:700;color:var(--muted);margin-bottom:6px}
+.shot{position:relative;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--chip)}
+.shot img{display:block;width:100%;height:auto}
+.hl{position:absolute;border:3px solid var(--red);border-radius:4px;box-shadow:0 0 0 2px var(--card)}
+.none{display:flex;align-items:center;justify-content:center;min-height:160px;background:var(--chip);color:var(--muted);border-radius:10px;border:1px dashed var(--line)}
+.cap{font-size:13px;color:var(--muted);margin-top:6px}
+.acc{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+.acc ul{margin:0;padding-left:20px}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px;color:var(--sub)}
+.sw{display:inline-block;width:22px;height:12px;vertical-align:-1px;margin-right:6px;border-radius:2px}
+.toplink{display:inline-block;margin-bottom:12px;font-weight:600}
+.mk{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;color:var(--text)}
+.mk-new{outline:2px dashed var(--blue);outline-offset:2px;border-radius:4px}
+.mk-tbd{outline:2px dashed var(--yellow);outline-offset:2px;border-radius:4px}
+.mk-del{text-decoration:line-through;color:var(--red)}
+.mk-sub{color:var(--sub);font-size:12px}
+.mk-big{font-size:24px;font-weight:800}
+.mk-btn{display:block;text-align:center;background:var(--text);color:var(--card);border-radius:6px;padding:10px;font-weight:600;margin-top:10px}
 /* 접는 블록·맨 아래 참고 */
 details.more{border:1px solid var(--line);border-radius:12px;background:var(--card)}
 details.more>summary{cursor:pointer;padding:12px 16px;font-weight:600;color:var(--sub)}
@@ -119,6 +151,7 @@ footer{color:var(--muted);font-size:12px;text-align:center;margin-top:32px}
   .tbl td[data-label]::before{content:attr(data-label);display:block;font-size:12px;font-weight:600;color:var(--muted)}
   .tbl td:first-child{font-size:16px;padding-top:8px}.tbl td:first-child::before{display:none}
   .refs dl{grid-template-columns:1fr}
+  .cols{grid-template-columns:1fr}
 }
 @media print{
   .toolbar,.toc{display:none}body{background:#fff;font-size:12pt}.page{max-width:none;padding:0}

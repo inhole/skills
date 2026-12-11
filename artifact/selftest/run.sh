@@ -43,6 +43,13 @@ grep -q 'after nowait click "#no-button"' "$OUT/cookie.log" && grep -q 'after no
 test -s "$OUT/cookie/after/nowait.png" && test -s "$OUT/cookie/after/cookie.png"
 echo "click 실패·wait 시간 초과·cookies 통과"
 
+# warmup: 첫 진입만 빈 화면인 앱(자동 로그인 흉내 warm.html)도 첫 화면부터 그려져야 한다
+printf '{"base_url_after":"http://127.0.0.1:%s","warmup":"/warm.html","screens":[{"id":"warm","url":"/warm.html","wait":"#s:has-text(\\"ready\\")"}]}' "$PA" > "$OUT/warm-screens.json"
+python3 "$HERE/render.py" compare --screens "$OUT/warm-screens.json" >/dev/null
+node "$HERE/kinds/compare/capture.mjs" "$OUT/warm-screens.json" --out "$OUT/warm" --only after >"$OUT/warm.log" 2>&1 || { cat "$OUT/warm.log"; exit 1; }
+! grep -q "경고" "$OUT/warm.log" || { cat "$OUT/warm.log"; exit 1; }
+echo "warmup 통과"
+
 # 본문을 끝까지 안 보내는 401(세션 조회 흉내)이 있어도 캡처가 끝나야 한다: 기본(load)은 그냥, "networkidle"은 상한 뒤 경고하고 찍는다.
 PH=$(free)
 python3 - "$PH" >/dev/null 2>&1 <<'PY2' & SH=$!

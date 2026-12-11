@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""시안 양식 A: data.json + 캡처 → 한 파일 HTML 문서 페이지 (+ Design 캔버스 파일).
+"""비교 시안: data.json + 캡처 → 한 파일 HTML 문서 페이지 (+ Design 캔버스 파일).
 
 사용: python3 build.py <data.json> -o <out.html> [--canvas-url URL]
                        [--canvas-out <폴더>] [--doc-url URL]
@@ -13,6 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
 from core.check import LINK_OK, MAX_BYTES, check, report  # 문서 검사는 공통(core/check.py)
 from core.canvas import Images, c, check_canvas, dc_page, placeholder, prepare, write_canvas  # 캔버스 판은 공통(core/canvas.py)
+SHELL = os.path.join(HERE, "..", "..", "core", "shell.html")  # report와 같은 틀·색
 SEVERITY_CLASS = {"높음": "high", "중간": "mid", "변경": "change", "새 기능": "change"}
 MAIN = (880, 560)
 ITEM = (1600, 640)
@@ -74,9 +75,9 @@ def appendix(data, imgs):
         f'<div><div class="col-label">{e(i)}</div><div class="shot"><img src="{imgs.data_uri(p)}" alt="{e(i)} diff"></div></div>'
         for i, p in cmp["diffs"])
     link = '<a href="report/index.html">reg-cli 리포트 열기</a> (문서와 함께 게시한 경우, 빨간 부분이 달라진 픽셀)'
-    return ('<section><h2>겹쳐 보기 리포트</h2><div class="card">'
-            f'<p style="margin:0 0 10px">바뀜 {n["changed"]} · 새로 {n["new"]} · 없어짐 {n["deleted"]} · 같음 {n["passed"]}. {link}</p>'
-            f'<div class="cols">{diffs}</div></div></section>')
+    return ('<section class="sec"><h2>겹쳐 보기 리포트</h2>'
+            f'<p>바뀜 {n["changed"]} · 새로 {n["new"]} · 없어짐 {n["deleted"]} · 같음 {n["passed"]}. {link}</p>'
+            f'<div class="cols">{diffs}</div></section>')
 
 
 # ---------- 문서 페이지 ----------
@@ -95,29 +96,21 @@ def shot(block, imgs):
 
 
 def render(data, imgs, canvas_url=None):
+    """report와 같은 틀(core/shell.html): 머리(제목·요점) → 정해 주실 것 → 바뀌는 곳(탭) → 범례 → 부록 → 접힌 참고."""
     s = data.get("summary", {})
-    meta = [f'<span><b>티켓</b> {e(data.get("ticket"))}</span>', f'<span><b>날짜</b> {e(data.get("date"))}</span>']
-    if data.get("spec"):
-        spec = e(data["spec"])
-        if data.get("spec_href"):
-            spec = f'<a href="{e(data["spec_href"])}">{spec}</a>'
-        meta.append(f"<span><b>스펙</b> {spec}</span>")
-    summary = "".join(
-        f'<div><div class="k">{k}</div>{e(s.get(f))}</div>'
-        for k, f in (("범위", "scope"), ("PR", "prs"), ("일정", "schedule")))
-    if s.get("notes"):
-        summary += '<div class="wide"><div class="k">주의</div><ul class="notes">' + "".join(
-            f"<li>{e(n)}</li>" for n in s["notes"]) + "</ul></div>"
+    points = [f"<li><b>{k}</b> {e(s[f])}</li>" for k, f in (("범위", "scope"), ("PR", "prs"), ("일정", "schedule")) if s.get(f)]
+    points += [f"<li><b>주의</b> {e(n)}</li>" for n in s.get("notes", [])]
+    toplink = f'<a class="toplink" href="{e(canvas_url)}">캔버스로 보기 →</a>' if canvas_url else ""
+    parts = [f'{toplink}<header class="hero"><h1>{e(data.get("title"))}</h1>'
+             + (f'<ul class="points">{"".join(points)}</ul>' if points else "") + "</header>"]
 
-    decisions = ""
-    if data.get("decisions"):
+    if data.get("decisions"):  # report의 결정 카드와 같은 모양
         rows = []
         for d in data["decisions"]:
-            opts = "".join(
-                f'<li>{e(o)}{" <span class=rec>(추천)</span>" if o == d.get("recommend") else ""}</li>'
-                for o in d.get("options", []))
-            rows.append(f'<div class="decision" id="{e(d.get("id"))}"><b>{e(d.get("question"))}</b><ul>{opts}</ul></div>')
-        decisions = '<section><h2>결정 필요</h2>' + "".join(rows) + "</section>"
+            opts = "".join(f'<li class="rec"><span class="badge">추천</span>{e(o)}</li>' if o == d.get("recommend") else f"<li>{e(o)}</li>"
+                           for o in d.get("options", []))
+            rows.append(f'<article class="decision" id="{e(d.get("id"))}"><div class="q">{e(d.get("question"))}</div><ul class="opts">{opts}</ul></article>')
+        parts.append('<section class="decide"><h2>정해 주실 것</h2>' + "".join(rows) + "</section>")
 
     tabs, panels = [], []
     for i, it in enumerate(data.get("items", [])):
@@ -126,20 +119,37 @@ def render(data, imgs, canvas_url=None):
         sev = it.get("severity", "")
         acc = "".join(f"<li>{e(a)}</li>" for a in it.get("acceptance", []))
         panels.append(
-            f'<div class="panel card" role="tabpanel" id="{pid}"{"" if i == 0 else " hidden"}>'
-            f'<div class="item-head"><span class="badge {SEVERITY_CLASS.get(sev, "")}">{e(sev)}</span>'
-            f'<span class="badge">{e(it.get("id"))}</span><h3>{e(it.get("title"))}</h3></div>'
-            f'<p class="why">{e(it.get("why"))}</p>'
+            f'<div class="panel" role="tabpanel" id="{pid}"{"" if i == 0 else " hidden"}>'
+            f'<div class="item-head"><span class="sev {SEVERITY_CLASS.get(sev, "")}">{e(sev)}</span>'
+            f'<span class="sev">{e(it.get("id"))}</span><h3>{e(it.get("title"))}</h3></div>'
+            f'<p class="sec-lead">{e(it.get("why"))}</p>'
             f'<div class="cols"><div><div class="col-label">지금</div>{shot(it.get("asis") or {}, imgs)}</div>'
             f'<div><div class="col-label">바뀐 뒤</div>{shot(it.get("tobe") or {}, imgs)}</div></div>'
             + (f'<div class="acc"><div class="col-label">수용 기준</div><ul>{acc}</ul></div>' if acc else "")
             + "</div>")
+    parts.append(f'<section class="sec" id="items"><h2>바뀌는 곳</h2><div class="tabs" role="tablist">{"".join(tabs)}</div>{"".join(panels)}</section>')
+    parts.append('<section class="sec"><h2>범례</h2><div class="legend">'
+                 '<span><i class="sw" style="border:3px solid var(--red)"></i>지금 화면에서 바뀌는 곳</span>'
+                 '<span><i class="sw" style="outline:2px dashed var(--blue);outline-offset:-2px"></i>새로 생김</span>'
+                 '<span><i class="sw" style="outline:2px dashed var(--yellow);outline-offset:-2px"></i>문구 미정</span>'
+                 '<span><span class="mk-del">취소선</span> 빠짐</span></div></section>')
+    parts.append(appendix(data, imgs))
 
-    toplink = f'<a class="toplink" href="{e(canvas_url)}">캔버스로 보기 →</a>' if canvas_url else ""
-    with open(os.path.join(HERE, "template.html"), encoding="utf-8") as f:
+    spec = e(data.get("spec"))
+    if data.get("spec_href"):
+        spec = f'<a href="{e(data["spec_href"])}">{spec}</a>'
+    meta = "".join(f"<dt>{k}</dt><dd>{v}</dd>" for k, v in (("티켓", e(data.get("ticket"))), ("날짜", e(data.get("date"))), ("스펙", spec if data.get("spec") else "")) if v)
+    if meta:
+        parts.append(f'<details class="more refs"><summary>참고</summary><div class="in"><dl>{meta}</dl></div></details>')
+    parts.append("""<script>
+document.querySelectorAll('.tabs button').forEach(function(t){t.onclick=function(){
+  document.querySelectorAll('.tabs button').forEach(function(x){x.setAttribute('aria-selected',x===t)});
+  document.querySelectorAll('.panel').forEach(function(p){p.hidden=p.id!==t.getAttribute('aria-controls')});
+}});
+</script>""")
+    with open(SHELL, encoding="utf-8") as f:
         out = f.read()
-    for k, v in {"APPENDIX": appendix(data, imgs), "TITLE": e(data.get("title")), "TOPLINK": toplink, "META": "".join(meta), "SUMMARY": summary,
-                 "DECISIONS": decisions, "TABS": "".join(tabs), "PANELS": "".join(panels)}.items():
+    for k, v in {"LANG": "ko", "TITLE": e(data.get("title")), "FOOTER": "비교 시안", "BODY": "\n".join(parts)}.items():
         out = out.replace("{{" + k + "}}", v)
     return out
 

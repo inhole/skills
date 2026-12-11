@@ -105,6 +105,9 @@ def block(b, base):
             img = '<div class="pins">' + img + "".join(
                 f'<span class="pin {e(m.get("tone", "danger"))}" style="left:{pct(m["x"], w)};top:{pct(m["y"], h)};width:{pct(m["w"], w)};height:{pct(m["h"], h)}">'
                 f'<b>{e(m["label"])}</b></span>' for m in b["marks"]) + "</div>"
+        if b.get("src_phone"):  # 휴대폰 모드면 이 이미지, 아니면 src(marks는 src 좌표라 src에만)
+            img = (f'<div class="pc-only">{img}</div>'
+                   f'<img class="phone-only" src="{image_uri(b["src_phone"], base)}" alt="{e(b["alt"])}">')
         return f'<figure>{img}{cap}</figure>'
     if t == "steps":
         items = "".join(
@@ -437,6 +440,9 @@ def selftest():
             f.write(PNG_1PX)
         ex["sections"][-1]["blocks"].append({"type": "image", "src": "p.png", "alt": "점 하나", "caption": "이미지 블록"})
         ex["sections"][-1]["blocks"].append({"type": "image", "src": "p.png", "alt": "번호 표시", "marks": [{"x": 0, "y": 0, "w": 1, "h": 1, "label": "F1"}]})
+        with open(os.path.join(tmp, "m.png"), "wb") as f:
+            f.write(PNG_1PX + b"m")  # 다른 바이트 → 다른 data URI
+        ex["sections"][-1]["blocks"].append({"type": "image", "src": "p.png", "src_phone": "m.png", "alt": "PC·휴대폰 짝"})
         ex["title"] = "시험 <b>&"
         out = os.path.join(tmp, "r.html")
         r = run("report", j("ex.json", ex), "-o", out)
@@ -448,6 +454,9 @@ def selftest():
                     'class="lead"', 'class="stat danger"', '<details class="more">', 'td data-label="느릴 때"'):
             assert cls in doc, cls
         assert '<li class="rec"><span class="badge">추천</span>각 서버 메모리</li>' in doc
+        pc, phone = (image_uri(n, tmp) for n in ("p.png", "m.png"))  # src_phone: PC 이미지는 pc-only, 휴대폰 이미지는 phone-only
+        assert f'<div class="pc-only"><img src="{pc}" alt="PC·휴대폰 짝"></div><img class="phone-only" src="{phone}"' in doc
+        assert doc.count('class="phone-only"') == 1  # src만 있는 이미지는 그대로 한 장
         assert '<article class="decision" id="D1"><div class="q">결과를' in doc and ">D1<" not in doc  # 결정 번호표는 화면에 찍지 않는다
         # 작업 정보(meta·refs)는 첫 화면이 아니라 맨 아래 접힌 「참고」에만
         assert doc.index("<dt>날짜</dt>") > doc.index('id="plan"') and '<details class="more refs">' in doc
@@ -464,9 +473,18 @@ def selftest():
             assert r.returncode == 2 and msg in r.stdout and not os.path.exists(o), (kind, r.returncode, r.stdout)
         # compare도 같은 계약(가드된 다크 모드·토큰·title)을 지킨다
         o = os.path.join(tmp, "c.html")
-        r = run("compare", j("c.json", {"title": "c", "items": [{"id": "1", "title": "a", "tobe": {"html": "<b class=\"mk\">n</b>"}}]}), "-o", o)
+        r = run("compare", j("c.json", {"title": "c", "ticket": "T-1", "summary": {"scope": "범위 글"}, "decisions": [{"id": "D1", "question": "q", "options": ["a", "b"], "recommend": "a"}],
+                                        "items": [{"id": "1", "title": "a", "tobe": {"html": "<b class=\"mk\">n</b>"}}]}), "-o", o)
         assert r.returncode == 0, r.stdout + r.stderr
         assert run("--check", o).returncode == 0
+        # 두 kind는 같은 틀: 같은 스타일 시트, PC/휴대폰 전환, 머리·요점, 결정 카드, 접힌 참고
+        cdoc = open(o, encoding="utf-8").read()
+        style = lambda t: re.search(r"<style>.*?</style>", t, re.S).group(0)
+        assert style(cdoc) == style(doc)
+        for common in ('data-w="phone"', '<header class="hero"><h1>', '<ul class="points">', '<section class="decide"><h2>정해 주실 것</h2>',
+                       '<li class="rec"><span class="badge">추천</span>', '<details class="more refs">', "<footer>"):
+            assert common in doc and common in cdoc, common
+        assert '<li><b>범위</b> 범위 글</li>' in cdoc
         # 검사는 계약 위반을 잡는다
         assert contract("<title>x</title><style>:root{--a:#000}@media (prefers-color-scheme: dark){:root{--a:#fff}}</style>")
         r = run("compare", j("old.json", {"title": "t", "old_key": "X-1", "items": []}), "-o", os.path.join(tmp, "old.html"))

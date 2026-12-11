@@ -63,7 +63,7 @@ python3 render.py --check <out.html>
 - 외부 리소스 금지: 이미지·폰트·스크립트는 파일 안에 넣는다(렌더러가 처리). 링크도 http(s)는 쓰지 않는다.
 - 결과 한 파일 8MB 이하. 넘으면 이미지를 줄이거나 나눈다.
 - 제목은 2~4단어로 짧게, 설명은 요약에.
-- 틀(`core/shell.html`, `kinds/compare/template.html`)과 색은 작업 중에 고치지 않는다. 틀을 바꾸는 일은 스킬 수정으로 따로 한다(7절).
+- 틀(`core/shell.html`, report·compare 공통)과 색은 작업 중에 고치지 않는다. 틀을 바꾸는 일은 스킬 수정으로 따로 한다(7절).
 - 결과는 절대 경로와 크기로 보고한다. Artifact 게시는 결과 파일을 그대로 `file_path`로 넘긴다.
 
 ## 6. 로컬 확장
