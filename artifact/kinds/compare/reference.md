@@ -7,7 +7,7 @@ compare의 전·후 자동 캡처는 재현성(가짜 응답·시계 고정·같
 ## 순서
 1. 「바뀐 뒤」 앱을 로컬에 띄운다. 「지금」은 로컬 기준 커밋이나 `local/remotes.json`에 적힌 원격 출처.
 2. `screens.json` 작성 → `python3 render.py compare --screens <screens.json>`로 검증(종료 2면 칸 고침).
-3. 캡처: `node kinds/compare/capture.mjs <screens.json> --out <결과> [--only before|after]` → `<결과>/before|after/<id>.png`. 4xx 화면은 건너뛰어 「새로」·「없어짐」이 된다.
+3. 캡처: `node kinds/compare/capture.mjs <screens.json> --out <결과> [--only before|after] [--settle-ms <ms>]` → `<결과>/before|after/<id>.png`. 4xx 화면은 건너뛰어 「새로」·「없어짐」이 된다. 화면마다 `png 1440x900 doc 1440x900 vp 1440 scale 1`(그림 px·문서 CSS px·레이아웃 폭·배율)을 한 줄에 적는다. `vp`가 `width`와 다르면 `<meta name="viewport">`가 없거나 배율이 바뀐 것이다.
 4. 비교: `node kinds/compare/compare.mjs <결과>` → `diff/`, `compare.json`(changed·new·deleted·passed, 바뀐 곳 상자). reg-cli HTML 리포트(`report/index.html`, 열지 않음)는 사용자가 겹쳐 보기 리포트를 청할 때만 `--report`로 만든다(없이 돌리면 지난 `report/`를 지운다).
 5. data.json에는 글만: 항목 `id`를 screens `id`와 맞추고 제목·이유·수용 기준·심각도. asis/tobe는 비운다(적으면 그 값이 이김). 안 바뀐 화면 항목은 빠지고, 캡처와 무관한 항목(목업 `tobe.html`)은 남는다.
 6. 렌더: `python3 render.py compare <data.json> --from-compare <결과> -o <문서.html>`(= `kinds/compare/build.py` 같은 옵션). 「겹쳐 보기 리포트」 부록(개수·리포트 링크·diff 이미지)은 결과 폴더에 `report/index.html`이 있을 때(`--report`)만 맨 아래에 붙는다.
@@ -34,14 +34,15 @@ compare의 전·후 자동 캡처는 재현성(가짜 응답·시계 고정·같
 - after는 로컬(`localhost`·`127.0.0.1`)만. before는 로컬 또는 `local/remotes.json`의 출처(파일이 없으면 원격 모두 거부). 원격에는 GET·HEAD만 보낸다.
 - `url`(두 쪽 같음) 또는 `url_before`·`url_after`. 한 앱이면 `base_url_*`, 여럿이면 `apps`와 화면별 `app`.
 - `width` 1440(높이 900)·390(844). `wait` 선택자·ms·`"networkidle"`(최대 5초, 넘으면 경고 후 찍음). 기본은 `load`까지만 기다린다. `click` 찍기 전 누를 선택자. `clip` 그 요소만.
-- `css` 찍기 전 넣을 스타일. `fullPage: true` 창을 내용 높이까지 키움(안쪽 스크롤 상자 포함). `height` 높이 직접.
+- `css` 찍기 전 넣을 스타일. `fullPage: true` 창을 내용 높이까지 키움(안쪽 스크롤 상자 포함). `height` 창 높이 직접(창을 처음부터 그 높이로 연다).
 - `actions` 순서대로: `{"fill":[선택자,값]}`·`{"click":선택자}`·`{"text":[선택자,예시 값]}`·`{"wait":ms}`.
 - `mask` 비교에서 뺄 영역. 두 쪽 상자를 합쳐 자홍색으로 칠한다.
 - `routes` 가짜 API 응답: `{"/api/orders": "fixtures/orders.json"}`(파일 경로는 screens.json 기준). 그 화면에서 로컬 앱 출처의 같은 경로(쿼리 무시) 요청에 파일 내용을 JSON(200)으로 돌려주고, 찍은 뒤 푼다. 개발 프록시를 거치는 같은 출처 `/api` 요청도 잡는다. 원격 before에는 쓰지 않는다(경고 후 무시).
-- 화면 한 장의 순서: `goto`(load) → `css` → `click` → `actions` → `wait` → `height`·`fullPage` → 찍기(`clip`). `wait`는 `click`·`actions` **뒤에** 보므로 동작이 바꾼 **뒤**의 상태(새 패널 글자 등)를 기다리게 쓴다. 동작 전에 기다려야 하면 `actions` 맨 앞에 `{"wait": ms}`를 둔다.
+- 화면 한 장의 순서: `goto`(load) → `css` → `click` → `actions` → `wait` → `--settle-ms` → `fullPage` → 찍기(`clip`). `height`는 창을 열 때 정해진다. `wait`는 `click`·`actions` **뒤에** 보므로 동작이 바꾼 **뒤**의 상태(새 패널 글자 등)를 기다리게 쓴다. 동작 전에 기다려야 하면 `actions` 맨 앞에 `{"wait": ms}`를 둔다.
 - 본문이 안쪽 스크롤 상자인 화면(사이드바 + `main` 스크롤): 먼저 `"fullPage": true`만(창 높이에 묶인 `main`은 창과 같이 길어진다), 잘리면 `"css": "main{overflow:visible!important}"`를 더한다. 본문이 비어 찍히면 `fullPage`를 빼고 `"height": <main의 scrollHeight + 머리 높이>`로 창 높이를 직접 준다.
 - `login`: 로컬은 `start`로 가서 `?fixture_account=<account>` 링크를 누르는 시험 로그인. 원격은 `local/.auth/<이름>.json` 세션으로 `login_start`에 가서 돌아오는지 본다(`--save-auth <주소>`로 저장, 권한 600, 복사·게시 금지).
-- `freeze_time`: 브라우저 시각 고정. 애니메이션·커서는 늘 끈다.
+- `height`를 900보다 크게 주면 `min-height:100vh`·`height:100vh` 레이아웃은 그 높이까지 늘어난다(창이 그 높이라서 정상). 원래 높이 그대로 아래를 더 보려면 `"css": ".app{min-height:0!important}"`처럼 풀거나 `height` 대신 `fullPage`를 쓴다.
+- `freeze_time`: 브라우저 시각 고정. 애니메이션·커서는 늘 끄고, 창은 `prefers-reduced-motion: reduce`로 연다. 차트 진입 애니메이션처럼 JS로 도는 것이 덜 그려진 채 찍히면 `--settle-ms 1500`(모든 화면에 찍기 직전 기다림)을 준다.
 - `wait` 선택자가 30초 안에 안 나오거나 `click`(`actions` 안 포함) 대상이 30초 안에 없거나 누를 수 없으면 경고를 남기고 그대로 진행해 찍은 뒤 다음 화면으로 간다. 보고에 경고 줄을 적는다.
 - `cookies` 화면 열기(`goto`) 전에 넣을 쿠키: `[{"name": "signed_in", "value": "1"}]`. 쿠키 없으면 SSO로 넘기는 앱용. `domain`·`url`이 없으면 그 쪽 앱 주소, 다른 칸은 Playwright `addCookies` 형식. 같은 창 뒤 화면에도 남는다. 실제 세션 값 금지.
 - 환경 변수 `CAPTURE_HOST_RULES`: Chrome `--host-resolver-rules` 값(쉼표 구분)으로 외부 도메인을 막거나(`~NOTFOUND`) 돌린다. 예: `"MAP *.ads.example ~NOTFOUND, MAP api.example 127.0.0.1"`.

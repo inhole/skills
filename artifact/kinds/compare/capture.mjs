@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 같은 화면을 지금(before: 허용된 dev 주소 또는 로컬)과 바뀐 뒤(after: 로컬만)로 찍는다 → <out>/before/<id>.png, <out>/after/<id>.png
-// 사용: node capture.mjs <screens.json> --out <폴더> [--only before|after]. 화면별 선택 옵션: css·fullPage·height·actions·mask·routes·cookies·url_before/url_after(reference.md)
+// 사용: node capture.mjs <screens.json> --out <폴더> [--only before|after] [--settle-ms 0]. 화면별 선택 옵션: css·fullPage·height·actions·mask·routes·cookies·url_before/url_after(reference.md)
 //       node capture.mjs --save-auth <dev 주소>   (owner가 창에서 한 번 로그인 → local/.auth/<이름>.json 저장)
 // before에 쓸 수 있는 원격 주소는 local/remotes.json(스킬 폴더 기준, CAPTURE_REMOTES로 바꿈)에 적힌 출처만이다. 파일이 없으면 원격은 모두 거부. 원격 쪽은 GET 외 요청을 막아 dev 데이터를 바꾸지 않는다.
 // 브라우저: 기본은 설치된 Chrome(channel "chrome")을 headless로. CAPTURE_CHANNEL=chromium 이면 Playwright 번들
@@ -57,6 +57,9 @@ const out = opt('--out');
 if (!configPath || !out) { console.error('사용: node capture.mjs <screens.json> --out <폴더> [--only before|after] | --save-auth <dev 주소>'); process.exit(2); }
 const config = JSON.parse(readFileSync(configPath, 'utf8'));
 const sides = opt('--only') ? [opt('--only')] : ['before', 'after'];
+// 창은 prefers-reduced-motion: reduce로 연다. JS 애니메이션(차트 진입 등)이 그래도 돌면 --settle-ms만큼 찍기 직전에 더 기다린다(ui-polish capture와 같은 이름).
+const SETTLE_MS = Number(opt('--settle-ms') ?? 0);
+if (!(SETTLE_MS >= 0)) { console.error(`--settle-ms는 0 이상 숫자: ${opt('--settle-ms')}`); process.exit(2); }
 const HEIGHT = { 1440: 900, 390: 844 };
 const FREEZE_CSS = '*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important;scroll-behavior:auto!important}';
 
@@ -123,14 +126,16 @@ async function growToContent(page, width) {
 }
 
 const browser = await launch();
-const contexts = new Map(); // side|app|login|width → 페이지 (로그인은 한 번)
+const contexts = new Map(); // side|app|login|width|height → 페이지 (로그인은 한 번)
 try {
   for (const side of sides) {
     mkdirSync(join(out, side), { recursive: true });
     for (const screen of config.screens) {
       const width = screen.width ?? 1440;
+      // height는 창을 처음부터 그 높이로 연다. 불러온 뒤 창을 키우면 100vh 레이아웃이 옛 높이로 남아 아래가 이어 찍힐 수 있다(#27).
+      const height = screen.height ?? HEIGHT[width] ?? 900;
       const base = baseUrl(screen, side);
-      const key = [side, base, screen.login ?? '', width].join('|');
+      const key = [side, base, screen.login ?? '', width, height].join('|');
       if (!contexts.has(key)) {
         const origin = remoteOf(base);
         let storageState;
@@ -138,7 +143,7 @@ try {
           storageState = storagePath(origin);
           if (!existsSync(storageState)) throw new Error(`dev 세션 파일 없음: owner가 node ${join(HERE, 'capture.mjs')} --save-auth ${origin} 로 한 번 로그인`);
         }
-        const context = await browser.newContext({ viewport: { width, height: HEIGHT[width] ?? 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce', locale: 'ko-KR', timezoneId: 'Asia/Seoul', storageState });
+        const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, reducedMotion: 'reduce', locale: 'ko-KR', timezoneId: 'Asia/Seoul', storageState });
         // 원격 앱에는 읽기(GET·HEAD)만 보낸다. 견적처럼 POST로 읽는 API가 생기면 막혀서 화면이 비므로 그때 remotes.json에 예외를 둔다.
         if (origin) await context.route(r => new URL(r).origin === origin, route => (['GET', 'HEAD'].includes(route.request().method()) ? route.continue() : route.abort('blockedbyclient')));
         const page = await context.newPage();
@@ -166,13 +171,16 @@ try {
       else if (screen.wait === 'networkidle') await idle(page, `${side} ${screen.id}`);
       // 선택자가 이 쪽에 없으면(after에만 있는 글자 등) 전체를 멈추지 않고 경고 뒤 그대로 찍는다.
       else if (screen.wait) await page.waitForSelector(screen.wait, { timeout: WAIT_MS }).catch(() => console.warn(`경고: ${side} ${screen.id} wait "${screen.wait}" ${WAIT_MS}ms 넘음, 그대로 찍음`));
+      if (SETTLE_MS) await page.waitForTimeout(SETTLE_MS);
       await steady(page);
       const file = resolve(out, side, `${screen.id}.png`);
       const viewport = page.viewportSize();
-      if (screen.height) await page.setViewportSize({ width, height: screen.height });
-      else if (screen.fullPage) await growToContent(page, width);
+      if (screen.fullPage) await growToContent(page, width);
       const target = screen.clip ? page.locator(screen.clip).first() : page;
       await target.screenshot({ path: file, animations: 'disabled', caret: 'hide' });
+      const doc = await page.evaluate(() => ({ w: document.documentElement.scrollWidth, h: document.documentElement.scrollHeight, vp: innerWidth, scale: devicePixelRatio }));
+      const png = readFileSync(file); // PNG 머리: 폭·높이가 16·20번째 바이트
+      const size = `png ${png.readUInt32BE(16)}x${png.readUInt32BE(20)} doc ${doc.w}x${doc.h} vp ${doc.vp} scale ${doc.scale}`;
       // mask: 비교에서 뺄 영역(dev·로컬 데이터가 다른 곳)의 상자를 캡처 기준 좌표로 적어 둔다. compare.mjs가 두 쪽 상자를 합쳐 두 캡처에 같은 색으로 칠한다.
       if (screen.mask?.length) {
         const origin = screen.clip ? await target.boundingBox() : { x: 0, y: 0 };
@@ -184,9 +192,9 @@ try {
         mkdirSync(join(out, 'mask'), { recursive: true });
         writeFileSync(join(out, 'mask', `${side}-${screen.id}.json`), JSON.stringify(boxes));
       }
-      if (screen.height || screen.fullPage) await page.setViewportSize(viewport); // 같은 창을 다음 화면이 다시 쓴다
+      if (screen.fullPage) await page.setViewportSize(viewport); // 같은 창을 다음 화면이 다시 쓴다
       if (routes) await page.unroute(stubbed, stub);
-      console.log(`${side} ${screen.id} ← ${base}${screen[`url_${side}`] ?? screen.url}`);
+      console.log(`${side} ${screen.id} ← ${base}${screen[`url_${side}`] ?? screen.url} | ${size}`);
     }
   }
 } finally {
