@@ -27,7 +27,7 @@ If the request is ambiguous, default to improve and say so in one line; the plan
 ## 1. Code review (static)
 
 1. Read [references/web-interface-guidelines.md](references/web-interface-guidelines.md) in full and apply every rule to the target files, except the English-only rules listed in checklist §7 when the page language is not English. Ignore its "Review these files" header and output section; output follows step 4.
-2. Apply [references/checklist.md](references/checklist.md): contrast from token hex (`node scripts/contrast.mjs <fg> <bg>`), targets, typography, narrow layout, state in URL, feedback states, locale.
+2. Apply [references/checklist.md](references/checklist.md): contrast from token hex (`node scripts/contrast.mjs <fg> <bg>`), targets, typography, narrow layout, state in URL, feedback states, locale, motion, navigation, charts.
 3. Improve mode also applies [references/design-quality.md](references/design-quality.md) §2 (hierarchy, spacing, alignment, states, copy fit).
 4. Run `node scripts/css-dupes.mjs <stylesheets of the screen>` and inspect "+adds" lines: two blocks for one selector merge in the browser.
 5. Collect candidates with `file:line`. They are not findings yet.

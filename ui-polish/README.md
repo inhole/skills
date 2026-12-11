@@ -76,7 +76,7 @@ Put `ui-polish.local.md` in the project root (or `.claude/` or `docs/`). Free-fo
 | `references/improve.md` | Improve mode: inventory, plan and approval, fix, before/after, regression, report |
 | `references/design-quality.md` | What "better" means: design system inventory, quality checklist, common fixes, build mode |
 | `references/web-interface-guidelines.md` | Vercel Web Interface Guidelines, verbatim (MIT, see NOTICE) |
-| `references/checklist.md` | Supplementary checklist (contrast, targets, typography, layout, state, cascade, locale) |
+| `references/checklist.md` | Supplementary checklist (contrast, targets, typography, layout, state, cascade, locale, motion, navigation, charts) |
 | `references/screen-step.md` | How to run the capture and read `metrics.json` |
 | `references/triage.md` | Verification, severity, output format, HTML report |
 | `scripts/capture.mjs` | ego-browser capture; runs `measure.js` in the page |
