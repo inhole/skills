@@ -44,7 +44,7 @@ A page behind a login: the session must be in an Ego Lite profile. The default p
 
 Default widths: 1440×900 and 390×844. Then **open every screenshot and look at it**: rendering breakage (distorted icons, overlaps, cut text) is only found this way. Read `metrics.json` and add each measured problem as a candidate. For a state the script cannot reach, open the page in ego-browser by hand and evaluate `scripts/measure.js` there; see screen-step.md.
 
-If the script exits 3 (ego-browser missing or not reachable) or there is no URL, skip this step and say so in the report. Do not install anything without asking.
+If the script exits 3 (ego-browser missing or not reachable) or there is no URL, skip this step and say so in the report. Exit 4 means per-site browser zoom in that Ego profile could not be cancelled: ask the user to reset the site to 100% (⌘0) and run again. Do not install anything without asking.
 
 ## 3. Verify every candidate
 

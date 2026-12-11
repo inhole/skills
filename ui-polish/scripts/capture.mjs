@@ -8,6 +8,7 @@
 // Writes <dir>/w<width>.png (full page, deviceScaleFactor 1 so 1 image px = 1 CSS px) and <dir>/metrics.json.
 // Hooks (--setup, --before-goto) export default async (page, { url, viewport }) => {}; `page` is an ego-browser Page, not Playwright.
 // Exit 3 = ego-browser missing or not reachable: the caller skips the screen step and says so.
+// Per-site browser zoom in the ego profile is cancelled per capture (note line); exit 4 = it could not be, screenshots are not at the asked width.
 // Exit 1 with {"error":"setup failed",finalUrl,message,shot} = --setup threw; look at the shot (often a login page).
 // UI_POLISH_EGO overrides the ego-browser command (default: ego-browser on PATH).
 // --profile (or UI_POLISH_EGO_PROFILE) picks the Ego Lite profile, i.e. its logins; default is ego's default profile.
@@ -88,6 +89,13 @@ try {
     if (beforeGoto) await beforeGoto(page, { url: C.url, viewport: vp });
     await page.goto(C.url, { waitUntil: 'load', timeout: 30000 });
     await settle();
+    // Per-site browser zoom in the ego profile scales CSS px: override at width×z with scale 1/z so layout = vp.width and 1 image px = 1 CSS px.
+    const zoom = await page.evaluate(() => devicePixelRatio);
+    if (Math.abs(zoom - 1) > 0.01) {
+      await page.cdp('Emulation.setDeviceMetricsOverride', { width: Math.round(vp.width * zoom), height: Math.round(vp.height * zoom), deviceScaleFactor: 1 / zoom, mobile: vp.width <= 480 });
+      await page.goto(C.url, { waitUntil: 'load', timeout: 30000 });
+      await settle();
+    }
     if (setup) {
       try { await setup(page, { url: C.url, viewport: vp }); }
       catch (e) {
@@ -128,8 +136,12 @@ try {
     const shot = 'w' + vp.width + '.png';
     // Fixed/sticky bars repeat or land mid-page in a full-page shot; hide them only for the picture (measured above).
     if (C.hideFixed) await page.evaluate(() => { for (const el of document.querySelectorAll('body *')) if (/fixed|sticky/.test(getComputedStyle(el).position)) el.style.setProperty('visibility', 'hidden', 'important'); });
-    await page.screenshot({ path: C.out + '/' + shot, fullPage: true });
-    result.viewports.push({ ...vp, shot, finalUrl: await page.url(), console: consoleLog, network, aborted, ...m });
+    if (Math.abs(zoom - 1) > 0.01) { // page.screenshot scales by the 1/zoom device scale (image px ≠ CSS px); CDP draws 1:1 at scale 1 but sizes the clip ×1/zoom, so pass doc × zoom
+      const doc = await page.evaluate(() => ({ w: document.documentElement.scrollWidth, h: document.documentElement.scrollHeight })); // size now, as page.screenshot would
+      const { data } = await page.cdp('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width: Math.round(doc.w * zoom), height: Math.round(doc.h * zoom), scale: 1 } });
+      fs.writeFileSync(C.out + '/' + shot, Buffer.from(data, 'base64'));
+    } else await page.screenshot({ path: C.out + '/' + shot, fullPage: true });
+    result.viewports.push({ ...vp, shot, finalUrl: await page.url(), browserZoom: zoom, console: consoleLog, network, aborted, ...m });
   }
   await page.cdp('Emulation.clearDeviceMetricsOverride').catch(() => {});
   await task.finish({ keep: [] });
@@ -167,6 +179,11 @@ for (const v of result.viewports) {
   const png = readFileSync(join(cfg.out, v.shot)); // PNG header: width and height at bytes 16 and 20
   console.log(`[${v.width}] ${v.shot} png ${png.readUInt32BE(16)}x${png.readUInt32BE(20)} doc ${v.docWidth}x${v.docHeight} vp ${v.layoutWidth} scale ${v.scale} | contrast fails ${v.contrast.length} (unknown bg ${v.contrastUnknown.length}) | small targets ${v.targets.length} (<44: ${v.targetsAdvisory}) | page h-scroll ${v.overflow.page} offenders ${v.overflow.offenders.length} | clipped ${v.clipped.length} | aria-disabled ${v.ariaDisabled.length} | broken img ${v.brokenImages.length} | console ${v.console.length} | network ${v.network.length} (aborted ${v.aborted.length}) | axe ${Array.isArray(v.axe) ? v.axe.length : 'skipped'} | marks ${v.marks.filter(x => x.box).length}/${v.marks.length}`);
 }
-for (const v of result.viewports.filter(v => v.layoutWidth !== v.width || v.scale !== 1))
-  console.log(`note: [${v.width}] layout width ${v.layoutWidth}, scale ${v.scale}: ${v.layoutWidth !== v.width ? 'no <meta name="viewport"> (phone widths fall back to 980) or browser zoom' : 'browser zoom in the ego profile'}; image px = CSS px × scale`);
+const off = x => Math.abs(x - 1) > 0.01;
+for (const v of result.viewports.filter(v => off(v.browserZoom ?? 1) && !off(v.scale)))
+  console.log(`note: [${v.width}] browser zoom ${Math.round(v.browserZoom * 100)}% in the ego profile was cancelled for this capture`);
+for (const v of result.viewports.filter(v => Math.abs(v.layoutWidth - v.width) > 1 || off(v.scale))) // 1px: zoomed override widths are rounded
+  console.log(`note: [${v.width}] layout width ${v.layoutWidth}, scale ${v.scale}: ${off(v.scale) ? 'browser zoom could not be cancelled' : 'no <meta name="viewport"> (phone widths fall back to 980)'}; image px = CSS px × scale`);
 console.log(`metrics: ${join(cfg.out, 'metrics.json')}`);
+// Exit 4: zoom still on, so widths and screenshots are wrong; reset the site to 100% (⌘0) in that ego profile and run again.
+if (result.viewports.some(v => off(v.scale))) { console.log('error: browser zoom is still on: open the site in that ego profile, press ⌘0 (100%), run again'); process.exit(4); }
