@@ -1,0 +1,22 @@
+# compare: 필요할 때만 읽는 것
+
+`reference.md`가 이 파일을 가리킬 때 그 절만 읽는다.
+
+## 왜 Playwright인가
+compare의 전·후 자동 캡처는 재현성(가짜 응답·시계 고정·같은 창 크기·가림)을 위해 Playwright를 쓴다. 사람이 보는 확인·로그인이 필요한 실제 화면 확인은 ego-browser(ui-polish)로 한다.
+
+## after 시제품
+코드 수정 전에 「바뀐 뒤」를 보이려면 지금 작업 트리를 건드리지 않고 임시 작업 공간에 시제품을 만들어 띄운다.
+1. 임시 작업 공간: `git worktree add -b proto/<주제> ../<저장소>-proto <기준 커밋>` → 그 폴더에서 의존성 설치·로컬 설정(`.env` 등) 복사.
+2. 시제품을 고치고 「지금」과 다른 포트로 띄운다(예: `PORT=3001 npm run dev` 또는 `npm run dev -- --port 3001`). `base_url_after`(여러 앱이면 `apps.<앱>.after`)를 그 주소로 적는다.
+3. 캡처·비교·렌더가 끝나면 앱을 끄고 `git worktree remove ../<저장소>-proto` → `git branch -D proto/<주제>`. 시제품은 커밋·푸시하지 않고, 실제 수정은 승인 뒤 원래 작업 브랜치에서 한다.
+
+## 긴 화면·안쪽 스크롤
+- 본문이 안쪽 스크롤 상자인 화면(사이드바 + `main` 스크롤): 먼저 `"fullPage": true`만(창 높이에 묶인 `main`은 창과 같이 길어진다), 잘리면 `"css": "main{overflow:visible!important}"`를 더한다. 본문이 비어 찍히면 `fullPage`를 빼고 `"height": <main의 scrollHeight + 머리 높이>`로 창 높이를 직접 준다.
+- `height`를 900보다 크게 주면 `min-height:100vh`·`height:100vh` 레이아웃은 그 높이까지 늘어난다(창이 그 높이라서 정상). 원래 높이 그대로 아래를 더 보려면 `"css": ".app{min-height:0!important}"`처럼 풀거나 `height` 대신 `fullPage`를 쓴다.
+
+## 리포트 함께 게시
+`--report`로 만든 리포트를 문서와 함께 게시할 때는 `{file_path:<문서>, root:<결과>, files:{"report/index.html","before/*.png","after/*.png","diff/*.png"}}` 배치를 지킨다(리포트가 `../after` 상대 경로를 씀, 리포트의 Google Fonts만 외부 허용). 리포트 안의 U+FFFD 글자는 compare.mjs가 같은 뜻의 이스케이프로 바꿔 두므로 게시에서 거절되지 않는다.
+
+## 외부 도메인 막기
+- 환경 변수 `CAPTURE_HOST_RULES`: Chrome `--host-resolver-rules` 값(쉼표 구분)으로 외부 도메인을 막거나(`~NOTFOUND`) 돌린다. 예: `"MAP *.ads.example ~NOTFOUND, MAP api.example 127.0.0.1"`.

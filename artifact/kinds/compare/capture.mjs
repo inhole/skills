@@ -149,6 +149,8 @@ try {
         const page = await context.newPage();
         if (config.freeze_time) await page.clock.setFixedTime(new Date(config.freeze_time));
         if (screen.login) await login(page, base, screen.login);
+        // warmup: 첫 진입에 세션·자동 로그인을 확인하며 빈 화면을 그리는 앱용. 창마다 첫 화면 전에 한 번 열고 네트워크가 잠잠해질 때까지 기다린다(#26).
+        if (config.warmup) { await page.goto(base + (config.warmup === true ? '/' : config.warmup), { waitUntil: 'load' }).catch(x => console.warn(`경고: ${side} warmup 열기 실패(${x.message.split('\n')[0]}), 그대로 진행`)); await idle(page, `${side} warmup`); }
         contexts.set(key, page);
       }
       const page = contexts.get(key);

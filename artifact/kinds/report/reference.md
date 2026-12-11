@@ -20,6 +20,7 @@
       {"type": "callout", "tone": "info | warn | danger | ok", "title": "선택", "text": "안내"},
       {"type": "steps", "items": [{"title": "단계", "text": "선택"}, "글자만도 됨"]},
       {"type": "image", "src": "data.json 기준 상대 경로.png", "alt": "필수", "caption": "선택"},
+      {"type": "image", "src": "pc.png", "src_phone": "phone.png", "alt": "같은 화면 PC·휴대폰 짝"},
       {"type": "details", "title": "접어 둘 제목", "text": "선택", "items": ["선택"]}
     ]}
   ],
@@ -46,6 +47,7 @@
 - `id`(절·결정)는 겹치면 오류. 글 칸은 HTML을 쓰지 않는다(이스케이프됨). `` `코드` ``와 `**굵게**`만 된다.
 - 표는 좁은 화면(휴대폰)에서 행마다 카드로 바뀐다(칸 이름이 라벨). `steps`는 좁으면 세로.
 - `image`에 `marks: [{"x","y","w","h","label","tone"?}]`(PNG 픽셀 좌표, tone 기본 danger)를 주면 번호 상자를 그린다. ui-polish `metrics.json`의 `marks[].boxes`를 그대로 옮긴다(label = 지적 번호).
+- `image`에 `src_phone`을 더하면 위 「휴대폰」 전환에서 그 이미지를, 「PC」에서는 `src`를 보인다(같은 화면의 PC·휴대폰 캡처 짝). 없으면 두 모드 모두 `src`. `marks`는 `src`에만 그린다.
 - `image`는 파일 안에 그대로 들어간다(줄이지 않음). 큰 캡처는 미리 줄인다. 링크(http)는 넣지 않는다. 출처 주소는 글자로 적는다.
 - `decisions`가 비면 「정해 주실 것」이 빠진다. 인쇄하면 접힌 블록이 펼쳐진다.
 - 렌더: `python3 render.py report <data.json> [-o <out.html>]`. 오류(종료 2)면 출력된 칸만 고친다.
