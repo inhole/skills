@@ -1,9 +1,9 @@
 ---
 name: ui-ux-polish
-description: Make a web screen better in both UI (how it looks) and UX (how well people get their task done), not only review it. Review mode finds accessibility, usability and visual defects from the code (rules with file:line) and from a running URL opened in ego-browser at desktop and phone widths (contrast, target size, overflow, clipping, console errors), re-checks each one and reports by severity. Improve mode then fixes them in code using the project's own design tokens and components (hierarchy, spacing, alignment, type, colour, states, empty/loading/error, responsive, accessibility) and proves the result with before/after captures and a metrics diff. Build mode gives the design bar for a new screen or component. Every mode judges each screen as easy to see and easy to learn (good / OK / bad with screenshot evidence), walks the real task as a first-time user, and always checks six defect types people kept fixing by hand: cut-off numbers, unneeded columns, wrong sort order, off-centre thumbnails, false or confusing status text, inconsistent number formats. Use when asked to review, audit, QA, polish, clean up, tidy, redesign or improve a page, screen, form or component, or when the user says "make this screen look better", "this looks off", "make it nicer", "fix the mobile layout", "화면 좋게 해 줘", "다듬어 줘", "예쁘게 해 줘", "익히기 편한지 봐 줘", "업무 흐름 점검", "잘림·정렬·상태 문구 확인", "사용성 봐 줘", "쓰기 편하게 해 줘", "흐름 개선", "UX 검토", "usability review", "UX review", even if they only say "look over this screen".
+description: Make a web screen better in UI (how it looks) and UX (how well people finish their task), not only review it. Use when asked to review, audit, QA, polish, tidy, redesign or improve a page, screen, form or component, or for "UX 검토", "사용성 봐 줘", "쓰기 편하게 해 줘", "흐름 개선", "화면 좋게 해 줘", "다듬어 줘", "예쁘게 해 줘", "익히기 편한지 봐 줘", "업무 흐름 점검", "make this screen look better", "this looks off", "fix the mobile layout", "UX review", even for "look over this screen". Review finds defects from code (file:line) and from a running URL in ego-browser at desktop and phone widths, verifies each and reports by severity; improve fixes them within the project's tokens and components and proves it with before/after captures; build sets the bar for a new screen. Every mode gives each screen an easy-to-see and easy-to-learn verdict, walks the real task as a first-time user and checks six defect types: cut-off numbers, unneeded columns, sort order, thumbnail position, false status text, number formats.
 ---
 
-# UI polish
+# UI/UX polish
 
 Paths below are relative to this skill's folder.
 
@@ -68,7 +68,7 @@ Per [references/triage.md](references/triage.md): re-check each candidate agains
 
 Review mode: reply in the user's language, in the order of triage.md Output: scope line, screen verdicts, task walk, one table per severity (`# | Severity | Type | Location | Problem | Rule | Fix | Verdict · evidence`, `Type` D1–D6 or `—` on every row), the D-check line (all six), false positives, what was not checked. If the user wants a shareable report, build the HTML with numbered screenshot marks as described at the end of triage.md (`scripts/report.mjs`). `report.mjs` covers one screen; for several screens in one report, use the `artifact` skill's report kind if installed (an image block takes `marks` copied from `metrics.json` `marks[].boxes`, label = finding id), otherwise one `report.mjs` per screen.
 
-Improve mode: the confirmed findings are the input of [references/improve.md](references/improve.md) §3 (plan; a mockup before any code when the screen changes), then fix, before/after (`capture.mjs` twice + `scripts/metrics-diff.mjs`), regression check, report.
+Improve mode: the confirmed findings are the input of [references/improve.md](references/improve.md) §3 (plan; a flow, API, permission, data or money change stops at a report proposal; a visible change gets a canvas mockup before any code), then fix, before/after (`capture.mjs` twice + `scripts/metrics-diff.mjs`), regression check, report.
 
 ## Design authority
 

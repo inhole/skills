@@ -1,6 +1,6 @@
 # ui-ux-polish
 
-Formerly `ui-polish` and `ui-review`. Project files and environment variables with the old names (`ui-polish.local.md`, `ui-review.local.md`, `UI_UX_POLISH_EGO*`) are still read.
+Formerly `ui-polish` and `ui-review`. Project files and environment variables with the old names (`ui-polish.local.md`, `ui-review.local.md`, `UI_POLISH_EGO*`) are still read.
 
 An agent skill that makes a web screen better in both UI (how it looks) and UX (how well people finish their task). Three modes:
 
@@ -62,7 +62,7 @@ export default async page => {
 Put `ui-ux-polish.local.md` in the project root (or `.claude/` or `docs/`). Free-form markdown; for example:
 
 ```markdown
-# UI polish: project rules
+# UI/UX polish: project rules
 - Design system: tokens in src/styles/tokens.css. Report hard-coded colours outside it.
 - Language: Korean. English typography rules (… quotes, Title Case) do not apply.
 - Accepted: light theme only (no dark mode findings).

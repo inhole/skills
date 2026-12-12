@@ -26,7 +26,7 @@ Write one line of evidence per finding ("computed 2.68:1 on #fff at 16px/700", "
 - **Medium**: AA failure on secondary content, visibly broken rendering, clipped content without a cue, state lost on back/reload, missing focus indicator, inconsistent error handling.
 - **Low**: polish and best practice: tabular numbers, balanced headings, hover states, curly quotes, theme-color.
 
-Task walk: blocked, an irreversible mistake possible, or an action with no visible result at all (L6) = **High**; no busy state, the target found only after searching (deep, under an unclear menu name) (L5) = **Medium** (not reachable from the menu at all is blocked: High); confused, wrong click, two or more operations over the minimum, a name that differs from other screens = **Medium**; better wording, more guidance = **Low**.
+Task walk: blocked, an irreversible mistake possible, or an action with no visible result at all (L6) = **High**; no busy state, the target found only after searching (deep, under an unclear menu name) (L5) = **Medium** (not reachable from the menu or the previous screen at all is blocked: High); confused, wrong click, two or more operations over the minimum, a name that differs from other screens = **Medium**; better wording, more guidance = **Low**.
 
 D1–D6: the Severity column of usability.md §4 (it is already rated by user impact; use it as is). When a D type and an older rule describe the same defect, keep one finding: `Type` the D number, `Rule` the older rule.
 
