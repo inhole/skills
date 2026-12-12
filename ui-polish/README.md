@@ -8,6 +8,8 @@ An agent skill that makes a web UI better. Three modes:
 - **improve** (default for unclear requests): review, plan the fixes within the project's own tokens and components, edit the code, prove it with before/after captures, `metrics-diff.mjs` and a regression check (`references/improve.md`).
 - **build**: the design bar for a new screen or component (`references/design-quality.md`).
 
+Every mode judges each screen as easy to see and easy to learn (good / OK / bad, with screenshot evidence), walks the screen's main task as a first-time user, and checks six defect types that kept needing manual fixes: cut-off numbers, unneeded columns, unexpected sort order, off-centre thumbnails, false or confusing status text, inconsistent number formats (D1–D6, `references/usability.md`). Every finding carries its type.
+
 Review runs in four steps:
 
 1. **Code**: rule-based static review with `file:line` (Vercel Web Interface Guidelines plus a checklist for contrast, targets, typography, narrow layouts, state and CSS cascade defects).

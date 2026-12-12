@@ -6,7 +6,7 @@ Goal: the screen gets visibly and measurably better, within the project's design
 
 - Target screen(s) or component(s), URL(s), widths (default 1440 and 390), states to cover (default, empty, loading, error, long content, logged-in role).
 - What "better" means to the user if they said it ("too cramped", "mobile is broken"). Their complaint goes first in the plan.
-- Out of scope unless asked: copy rewrites, new features, data or API changes, other screens.
+- Out of scope unless asked: copy rewrites (renaming a vague button or fixing a false status label from a finding is in scope as a *large* plan row), new features, data or API changes, other screens.
 
 ## 2. Design system inventory
 
@@ -14,17 +14,21 @@ Before changing anything, write a short inventory (5–10 lines, kept in the rep
 
 ## 3. Find and plan
 
-1. Run review steps 1–3 (code, screen, verify) plus design-quality.md §2 on the target. Only confirmed or partial findings go forward.
+1. Run review steps 1–3 (task walk, code, screen, verify) plus design-quality.md §2 and the D1–D6 check (usability.md §4) on the target. Only confirmed or partial findings go forward. Note the screen verdicts (usability.md §3): they are the "before" of the report.
 2. Write the plan, one row per change, most severe first:
 
 | # | Change | Why (finding / principle) | What the user will see | Files | Size |
 |---|---|---|---|---|---|
 | P1 | Use `Button` size `md` for the row actions | F3 target 18px < 24px | Bigger tap area, same look | `OrderRow.tsx:42` | small |
+| P2 | Amounts in 억/만 with the full value in `title` | F1 D1 amount cut at 390 | Whole amount readable | `AmountCell.tsx:8` | small |
+
+   "Why" may cite a finding, a D type or a verdict item (L2, S4).
 
 3. Approval. If the project has a change process (for example the `spec-driven-dev` skill or a ticket/spec rule), follow it: the plan is the spec's "change" section. Without one:
-   - **Ask first** when any row is *large*: a shared component or token changes, layout structure moves, copy changes, a new component is needed, more than one screen changes, or behaviour changes (what a click does, what is shown to whom).
+   - **Ask first** when any row is *large*: a shared component or token changes, layout structure moves, copy changes (names, status labels: D5), a column or field is removed (D2), a sort order changes (D3), a new component is needed, more than one screen changes, or behaviour changes (what a click does, what is shown to whom).
    - *Small* rows (class, spacing, token swap, missing state, `min-height`, wrap rules inside the target screen) may go ahead; list them in the report.
    - Never mix a large row into a batch of small ones to skip the question.
+4. Mockup before code. When a row changes what the screen looks like beyond small rows, show a mockup before editing, together with the step 3 question (one question, not two): for a change to an existing screen that touches only the web, the `artifact` skill's canvas kind (a board with the current shot plus a `kind: "mockup"` board for after, notes carrying F and D numbers); for a new screen, or a change that involves an API, database, permissions or money calculation, the `artifact` report kind. Without the `artifact` skill, ask with the plan table and the current shots. Small rows alone need no mockup; list them in the report.
 
 ## 4. Before capture
 
@@ -41,7 +45,7 @@ Run one capture per state that matters (default, empty, error, long content); st
 - One plan row → one focused edit. Reuse tokens and components from the inventory; delete one-off values instead of adding more.
 - Fix the cause, not the symptom: a missing `min-width: 0` rather than a fixed width; the shared component's size prop rather than a local override.
 - Every async block you touch gets loading, empty and error states (design-quality.md §2.6).
-- Do not change copy meaning, data, routes or analytics hooks.
+- Do not change copy meaning, data, routes or analytics hooks, except in an approved plan row (L2 names, D5 status labels).
 
 ## 6. After capture and compare
 
@@ -52,7 +56,8 @@ node scripts/metrics-diff.mjs <dir>/before/metrics.json <dir>/after/metrics.json
 
 - `metrics-diff.mjs` lists per width what was fixed and what is new; exit 1 means something got worse (a new problem or a higher count). Explain or fix every NEW line.
 - Open each before/after screenshot pair. A fix that measures better but looks worse is not done.
-- Shareable result: the `artifact` skill's report kind if installed (image blocks with the before and after shots, one section per plan row), else the report table below.
+- Re-run the task walk with the same task and start conditions: operations before → after, blocked and confused before → after. Give the screen verdicts again.
+- Shareable result: the `artifact` skill's report kind if installed (one `pair` block per before/after shot so they sit side by side, one section per plan row; retake any shot the render warns is cut or empty, triage.md "Screenshots in reports"), else the report table below.
 
 ## 7. Regression check
 
@@ -64,7 +69,8 @@ node scripts/metrics-diff.mjs <dir>/before/metrics.json <dir>/after/metrics.json
 
 1. Scope line (screens, widths, states, what was skipped).
 2. Design system inventory (short).
-3. Changes table: `# | Change | Before → after (number or screenshot) | file:line | Finding`.
-4. Metrics delta (`metrics-diff.mjs` output) and the report path if made.
-5. Lint / test results.
-6. Not fixed: findings left for later, with reason (large, needs decision, out of scope).
+3. Screen verdicts before → after (triage.md Output 2) and task walk operations before → after.
+4. Changes table: `# | Change | Before → after (number or screenshot) | file:line | Finding`.
+5. Metrics delta (`metrics-diff.mjs` output) and the report path if made.
+6. Lint / test results.
+7. D-check line after the change, then not fixed: findings left for later, with reason (large, needs decision, out of scope).

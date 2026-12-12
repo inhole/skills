@@ -18,6 +18,7 @@ Search before building or changing anything:
 - One clear primary action per view; secondary actions look secondary (variant, not just colour).
 - Page title → section titles → body: sizes and weights step down using the type scale, at most 3–4 sizes on one screen.
 - The most important number or status is the most visible thing in its block.
+- On arrival one next action is visible, and after finishing the next step is (usability.md L3). Every column and field earns its place (D2).
 
 ### 2.2 Spacing and alignment
 - All gaps come from the spacing scale; related items closer than unrelated ones (group by proximity).
@@ -40,7 +41,7 @@ Search before building or changing anything:
 
 ### 2.6 Content states
 - Every async block: loading (skeleton matching the final layout, not a page-wide spinner), empty (what it is, why empty, the next action), error (what happened, retry or next step).
-- Long content: very long name, 0 and 9,999,999 values, missing image, missing optional field ("—", not "null" or blank space).
+- Long content: very long name, 0 and 9,999,999 values, a 10-digit amount (D1), more than 10 rounds or steps (catches string sort, D3), portrait and landscape images (D4), missing image, missing optional field ("—", not "null" or blank space).
 
 ### 2.7 Responsive
 - No horizontal page scroll at 390 (ideally 320). Multi-column layouts stack; tables become cards or scroll inside a container with a cue.
@@ -70,4 +71,5 @@ Search before building or changing anything:
 1. Inventory (§1). Compose from existing components; if one almost fits, use a variant or prop it already has. A new shared component or token is a *large* change: plan it and ask.
 2. Lay out with the spacing and type scales; one primary action.
 3. Write all states up front: loading, empty, error, disabled, long content, phone width.
-4. Run review mode (steps 1–3) on the result before calling it done.
+4. Mockup first when the screen is new or changes visibly (improve.md §3 step 4).
+5. Run review mode (steps 1–3, task walk on the screen's main task, D1–D6) on the result and give the screen verdicts before calling it done.

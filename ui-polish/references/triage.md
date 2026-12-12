@@ -9,6 +9,8 @@ A candidate becomes a finding only after a second look at a *different* source t
 | Code rule | The rendered screen (screenshot region or metric), or a concrete user path that hits the line |
 | Metric | The code that sets the value (token, class, file:line) |
 | Screenshot | The code that causes it (file:line) |
+| Task walk (usability.md §2) | The step's screenshot plus the code that causes it (file:line) |
+| D1–D6 check (usability.md §4) | The other source as above, plus the data for D2, D3 and D5 (rows, the other screen with the value) |
 
 Verdicts:
 
@@ -24,24 +26,39 @@ Write one line of evidence per finding ("computed 2.68:1 on #fff at 16px/700", "
 - **Medium**: AA failure on secondary content, visibly broken rendering, clipped content without a cue, state lost on back/reload, missing focus indicator, inconsistent error handling.
 - **Low**: polish and best practice: tabular numbers, balanced headings, hover states, curly quotes, theme-color.
 
+Task walk: blocked or an irreversible mistake possible = **High**; confused, wrong click, two or more operations over the minimum, a name that differs from other screens = **Medium**; better wording, more guidance = **Low**.
+
+D1–D6: the Severity column of usability.md §4 (it is already rated by user impact; use it as is). When a D type and an older rule describe the same defect, keep one finding: `Type` the D number, `Rule` the older rule.
+
 Rate by user impact on this screen, not by the source rule's own label.
 
 ## Output
 
-1. One line on scope: files, URL, widths, what was skipped (e.g. "screen step skipped: ego-browser not reachable").
-2. Tables by severity, most severe first:
+Review and build use this order; improve uses improve.md §8, with verdicts, finding rows and the D-check line in the same formats as here:
 
-| # | Severity | Location | Problem | Rule | Fix | Verdict · evidence |
-|---|---|---|---|---|---|---|
-| F1 | High | `src/app.css:10` | … | WCAG 1.4.3 | … | confirmed · computed 2.68:1 |
+1. One line on scope: files, URL, widths, task, what was skipped (e.g. "screen step skipped: ego-browser not reachable").
+2. Screen verdicts (usability.md §3): `Screen | Easy to see | Easy to learn | Overall | Evidence shot | Findings`. Improve shows before → after in each cell.
+3. Task walk record (usability.md §2), when done.
+4. Tables by severity, most severe first:
 
-   `Location` is `file:line` whenever code is involved; add the selector or screenshot region for screen findings.
-3. False positives table.
-4. Not checked: what the review could not verify (real devices, screen readers, states not reachable).
+| # | Severity | Type | Location | Problem | Rule | Fix | Verdict · evidence |
+|---|---|---|---|---|---|---|---|
+| F1 | High | D5 | `src/StatusBadge.tsx:12` | Clawback row shows "Paid" | L2 | … | confirmed · amount −50,000, badge "Paid" |
+| F2 | Medium | — | `src/app.css:10` | … | WCAG 1.4.3 | … | confirmed · computed 2.68:1 |
+
+   `Type` on **every** row: D1–D6 (usability.md §4) or `—`. `Location` is `file:line` whenever code is involved; add the selector or screenshot region for screen findings. `Rule` holds S1–S4, L1–L4, WCAG or checklist rules.
+5. D-check line, all six, none left blank: `D1 F3 · D2 none · D3 F4 · D4 none · D5 F1 · D6 not checked (login needed)`.
+6. False positives table.
+7. Not checked: what the review could not verify (real devices, screen readers, states not reachable).
+
+### Screenshots in reports
+
+- Never cut: for an element shot, `scrollIntoView` the element before the clip; if it is taller than the window, enlarge the window height or take the full page. If the `artifact` render warns `잘린 캡처 의심` (cut capture) or `빈 캡처 의심` (empty capture), take that shot again, unless the flagged area really is blank page. The whole finding must be in the shot (for D1, both ends of the cut cell).
+- Before and after side by side: in the `artifact` report kind use one `pair` block (two columns on wide screens, stacked on narrow ones), not two image blocks.
 
 ### Optional HTML report
 
-1. Write `findings.json` (shape in `scripts/report.mjs` header). Give screen findings a `selector`.
+1. Write `findings.json` (shape in `scripts/report.mjs` header): `type` on every finding, `verdict` for the screen, `dchecks` for the D-check line. Give screen findings a `selector`.
 2. `node scripts/capture.mjs <url> --out <dir> --marks findings.json …` (same setup as before) to get boxes.
 3. `node scripts/report.mjs findings.json --metrics <dir>/metrics.json --out <dir>/report.html`.
 
