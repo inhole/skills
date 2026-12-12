@@ -17,6 +17,7 @@
 | [artifact](artifact/) | JSON 데이터 한 장으로 늘 같은 모양의 HTML 한 파일 문서를 만듦: 보고서, 화면 변경 비교 시안(자동 캡처·픽셀 비교) | Python 3, 비교 시안은 Node.js·Playwright·reg-cli |
 | [repo-review](repo-review/) | 저장소·기능 단위 검토: 앞선 검토·결정과 대조하고 코드와 운영 근거(로그·지표·DB 읽기 전용)로 구조·돈·보안·성능을 봐 높음·중간·낮음, 추천 순서, 결정 필요가 있는 보고서 한 장으로 냄 | git, 운영 근거는 로그·DB 읽기 도구 |
 | [research](research/) | 조사(검색): 모호한 단어는 AI·최신 뜻부터 정하고, 검색 모드(standard·extended) 기준대로 찾고, 출처를 1차·2차로 나눠 핵심 사실은 1차로 확인한 뒤 결론·핵심·주의할 점·출처 형식으로 보고 | WebSearch, 웹 페이지 읽기 도구 |
+| [design-mockup](design-mockup/) | 새 화면 디자인 시안: 방향 카드 3개(추천 포함) → 2안을 정적 HTML로 렌더·점검 → 1440·390 캡처 → 비교판에서 고르면 그 안을 구현 기준(토큰·컴포넌트·상태·수용 기준)으로 넘김 | Node.js, 캡처는 ui-ux-polish·ego-browser, 비교판은 artifact |
 
 ### 사내 전용
 
