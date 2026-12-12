@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root { --bg: #ffffff; --text: #1f2328; --line: rgb(208 215 222); --accent: #0969da; }
+@media (prefers-color-scheme: dark) { :root { --bg: #0d1117; } }
+:root[data-theme="dark"] { --bg: #0d1117; --text-white: #ffffff; }:root.dense { --gap: 4px; --line: #eeeeee; }
+html, :root { --accent-2: #8250df; }
+.badge::after { content: "Black Friday"; transform: rotate(calc(tan(45deg) * 1rad)); }
+
+.hero { fill: url(#fade); color: var(--text-white); border-color: transparent; }
+/* #123456 in a comment is fine */
+#bad, .card:hover { color: var(--text); background: var(--bg); border: 1px solid var(--line); }
+</style></head>
+<body>
+<!-- <img src="https://example.com/x.png"> in a comment is fine -->
+<main data-state="default"><a href="#top">위로</a><a href="https://example.com/help">도움말</a><p>문서에 data-state="error" 라고 써도 상태로 세지 않는다</p><svg width="16" height="16" fill="none" stroke="currentColor"><path d="M2 2h12"/></svg></main>
+<section data-state="empty error">빈 상태와 오류 상태</section>
+</body></html>
