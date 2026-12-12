@@ -71,5 +71,5 @@ Search before building or changing anything:
 1. Inventory (§1). Compose from existing components; if one almost fits, use a variant or prop it already has. A new shared component or token is a *large* change: plan it and ask.
 2. Lay out with the spacing and type scales; one primary action.
 3. Write all states up front: loading, empty, error, disabled, long content, phone width.
-4. Mockup first: a new screen with the `artifact` report kind, a visible change to an existing one with the canvas kind (improve.md §3 step 5).
+4. Mockup first: a new screen gets its options from the `design-mockup` skill; once one is picked, its handoff (implementation bar) is the input of this build. If the screen also changes an API, stored data, permissions or a money calculation, that change gets an `artifact` report spec. A visible change to an existing screen uses the canvas kind (improve.md §3 step 5).
 5. Run review mode (steps 1–3, task walk on the screen's main task, D1–D6) on the result and give the screen verdicts before calling it done.
