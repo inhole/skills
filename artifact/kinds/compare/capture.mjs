@@ -57,7 +57,7 @@ const out = opt('--out');
 if (!configPath || !out) { console.error('사용: node capture.mjs <screens.json> --out <폴더> [--only before|after] | --save-auth <dev 주소>'); process.exit(2); }
 const config = JSON.parse(readFileSync(configPath, 'utf8'));
 const sides = opt('--only') ? [opt('--only')] : ['before', 'after'];
-// 창은 prefers-reduced-motion: reduce로 연다. JS 애니메이션(차트 진입 등)이 그래도 돌면 --settle-ms만큼 찍기 직전에 더 기다린다(ui-polish capture와 같은 이름).
+// 창은 prefers-reduced-motion: reduce로 연다. JS 애니메이션(차트 진입 등)이 그래도 돌면 --settle-ms만큼 찍기 직전에 더 기다린다(ui-ux-polish capture와 같은 이름).
 const SETTLE_MS = Number(opt('--settle-ms') ?? 0);
 if (!(SETTLE_MS >= 0)) { console.error(`--settle-ms는 0 이상 숫자: ${opt('--settle-ms')}`); process.exit(2); }
 const HEIGHT = { 1440: 900, 390: 844 };

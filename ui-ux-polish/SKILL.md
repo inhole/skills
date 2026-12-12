@@ -1,6 +1,6 @@
 ---
-name: ui-polish
-description: Make a web UI better, not only review it. Review mode finds accessibility, usability and visual defects from the code (rules with file:line) and from a running URL opened in ego-browser at desktop and phone widths (contrast, target size, overflow, clipping, console errors), re-checks each one and reports by severity. Improve mode then fixes them in code using the project's own design tokens and components (hierarchy, spacing, alignment, type, colour, states, empty/loading/error, responsive, accessibility) and proves the result with before/after captures and a metrics diff. Build mode gives the design bar for a new screen or component. Every mode judges each screen as easy to see and easy to learn (good / OK / bad with screenshot evidence), walks the real task as a first-time user, and always checks six defect types people kept fixing by hand: cut-off numbers, unneeded columns, wrong sort order, off-centre thumbnails, false or confusing status text, inconsistent number formats. Use when asked to review, audit, QA, polish, clean up, tidy, redesign or improve a page, screen, form or component, or when the user says "make this screen look better", "this looks off", "make it nicer", "fix the mobile layout", "화면 좋게 해 줘", "다듬어 줘", "예쁘게 해 줘", "익히기 편한지 봐 줘", "업무 흐름 점검", "잘림·정렬·상태 문구 확인", even if they only say "look over this screen".
+name: ui-ux-polish
+description: Make a web screen better in both UI (how it looks) and UX (how well people get their task done), not only review it. Review mode finds accessibility, usability and visual defects from the code (rules with file:line) and from a running URL opened in ego-browser at desktop and phone widths (contrast, target size, overflow, clipping, console errors), re-checks each one and reports by severity. Improve mode then fixes them in code using the project's own design tokens and components (hierarchy, spacing, alignment, type, colour, states, empty/loading/error, responsive, accessibility) and proves the result with before/after captures and a metrics diff. Build mode gives the design bar for a new screen or component. Every mode judges each screen as easy to see and easy to learn (good / OK / bad with screenshot evidence), walks the real task as a first-time user, and always checks six defect types people kept fixing by hand: cut-off numbers, unneeded columns, wrong sort order, off-centre thumbnails, false or confusing status text, inconsistent number formats. Use when asked to review, audit, QA, polish, clean up, tidy, redesign or improve a page, screen, form or component, or when the user says "make this screen look better", "this looks off", "make it nicer", "fix the mobile layout", "화면 좋게 해 줘", "다듬어 줘", "예쁘게 해 줘", "익히기 편한지 봐 줘", "업무 흐름 점검", "잘림·정렬·상태 문구 확인", "사용성 봐 줘", "쓰기 편하게 해 줘", "흐름 개선", "UX 검토", "usability review", "UX review", even if they only say "look over this screen".
 ---
 
 # UI polish
@@ -9,6 +9,7 @@ Paths below are relative to this skill's folder.
 
 ## Principles
 
+- Scope is UI **and** UX: UI is how the screen looks; UX is how well people find their way, get feedback, avoid mistakes and finish the task in few steps (usability.md L1–L7, task walk, D1–D6).
 - People must find the screen **easy to see** and **easy to learn**. Every mode gives each screen a verdict on both (good / OK / bad) with screenshot evidence ([references/usability.md](references/usability.md) §1, §3).
 - Zero measured defects does not mean good: a screen with perfect contrast can still be bad to learn.
 - Check defect types **D1–D6** on every screen in every mode (usability.md §4) and tag every finding with its type.
@@ -26,7 +27,7 @@ If the request is ambiguous, default to improve and say so in one line; the plan
 ## 0. Scope and project rules (all modes)
 
 - Pin the target: files or a diff, and a URL if the app runs (local or staging only). Ask only if neither can be found.
-- Read the project's extension file if it exists, first match wins: `ui-polish.local.md`, `.claude/ui-polish.local.md`, `docs/ui-polish.local.md`, then the older names `ui-review.local.md` in the same places (from the project root). It can add rules, name the design system and tokens, list accepted decisions (treat as false positives), set the page language, URLs, login `--setup` script, widths and paths to skip. Project rules override this skill's advice, never WCAG AA.
+- Read the project's extension file if it exists, first match wins: `ui-ux-polish.local.md`, `.claude/ui-ux-polish.local.md`, `docs/ui-ux-polish.local.md`, then the older names `ui-polish.local.md` and `ui-review.local.md` in the same places (from the project root). It can add rules, name the design system and tokens, list accepted decisions (treat as false positives), set the page language, URLs, login `--setup` script, widths and paths to skip. Project rules override this skill's advice, never WCAG AA.
 - Find the stylesheets and shared components the target screen actually uses; review those too.
 - Improve and build: inventory the design system first (design-quality.md §1). Every change reuses what exists.
 
@@ -51,7 +52,7 @@ The browser is ego-browser (Ego Lite); `capture.mjs` drives it, no Playwright. F
 node scripts/capture.mjs <url> --out <dir> [--setup login-and-navigate.mjs] [--css "<hide dev overlays>"] [--profile <ego profile>]
 ```
 
-A page behind a login: the session must be in an Ego Lite profile. The default profile is used; pick another with `--profile <id or name>` or `UI_POLISH_EGO_PROFILE` (screen-step.md).
+A page behind a login: the session must be in an Ego Lite profile. The default profile is used; pick another with `--profile <id or name>` or `UI_UX_POLISH_EGO_PROFILE` (screen-step.md).
 
 Default widths: 1440×900 and 390×844. Then **open every screenshot and look at it**: rendering breakage (distorted icons, overlaps, cut text) is only found this way. Read `metrics.json` and add each measured problem as a candidate. For a state the script cannot reach, open the page in ego-browser by hand and evaluate `scripts/measure.js` there; see screen-step.md.
 
@@ -73,8 +74,12 @@ Improve mode: the confirmed findings are the input of [references/improve.md](re
 
 The project's design system is the authority: tokens, components, spacing and type scales that already exist. Improve within it. Do not introduce a new palette, font, icon set or visual style, and do not create a new component when an existing one fits. If the project has no system, use the values the screen already uses most and say so; propose a token only in the plan, never silently.
 
-## Skill feedback
+## 스킬 피드백
 
-If this skill's guidance is wrong or a script fails or reports a false positive, keep working and append one line to `$SKILL_FEEDBACK_FILE` (default `~/.skill-feedback/inbox.md`; create the folder if missing):
-`- YYYY-MM-DD | ui-polish | <file> | symptom | repro | suggested fix`
-Generalise: no company or personal details (names, repos, screens, URLs, tokens).
+아래 중 하나면 작업은 그대로 계속하고, `$SKILL_FEEDBACK_FILE`(없으면 `~/.skill-feedback/inbox.md`, 폴더가 없으면 만듦)에 한 줄을 덧붙인다.
+- 버그: 이 스킬의 안내가 틀렸거나 스크립트가 실패·오탐함
+- 놓침: 이 스킬로 낸 결과를 사용자가 고치거나 지적했고, 스킬(체크리스트·시험)이 잡았어야 하는 것임(요구 변경·취향 차이는 제외)
+
+`- YYYY-MM-DD | ui-ux-polish | <유형> | <파일> | 증상 | 재현 | 고칠 방향`
+유형은 `버그`·`놓침` 중 하나이고, 칸 안에는 `|`를 쓰지 않는다. 놓침이면 파일에 잡았어야 할 참조 파일(없으면 SKILL.md), 증상에 사용자가 고친 것, 재현에 나온 상황, 고칠 방향에 더할 점검 항목을 적는다.
+회사·개인 정보(사람·회사·저장소·화면 이름, 주소, 토큰)는 쓰지 않고 일반화해 적는다.

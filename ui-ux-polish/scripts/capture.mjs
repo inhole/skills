@@ -10,8 +10,8 @@
 // Exit 3 = ego-browser missing or not reachable: the caller skips the screen step and says so.
 // Per-site browser zoom in the ego profile is cancelled per capture (note line); exit 4 = it could not be, screenshots are not at the asked width.
 // Exit 1 with {"error":"setup failed",finalUrl,message,shot} = --setup threw; look at the shot (often a login page).
-// UI_POLISH_EGO overrides the ego-browser command (default: ego-browser on PATH).
-// --profile (or UI_POLISH_EGO_PROFILE) picks the Ego Lite profile, i.e. its logins; default is ego's default profile.
+// UI_UX_POLISH_EGO (older UI_POLISH_EGO) overrides the ego-browser command (default: ego-browser on PATH).
+// --profile (or UI_UX_POLISH_EGO_PROFILE, older UI_POLISH_EGO_PROFILE) picks the Ego Lite profile, i.e. its logins; default is ego's default profile.
 // Exit 1 with {"error":"profile not found",profiles} lists the ids and names to choose from.
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -50,8 +50,8 @@ const cfg = {
   waitMs: Number(opt('--wait', '800')) + Number(opt('--settle-ms', '0')),
   axePath,
   measure: readFileSync(new URL('./measure.js', import.meta.url), 'utf8'), // shared with any browser tool that can evaluate
-  space: `ui-polish capture ${Date.now()}`,
-  profile: opt('--profile', process.env.UI_POLISH_EGO_PROFILE || null),
+  space: `ui-ux-polish capture ${Date.now()}`,
+  profile: opt('--profile', process.env.UI_UX_POLISH_EGO_PROFILE || process.env.UI_POLISH_EGO_PROFILE || null),
 };
 if (!(cfg.waitMs >= 0)) { console.error('--wait and --settle-ms take a number of ms'); process.exit(2); }
 mkdirSync(cfg.out, { recursive: true });
@@ -155,7 +155,7 @@ try {
 const skip = reason => { console.log(JSON.stringify({ skipped: true, reason })); process.exit(3); };
 const run = () => new Promise(done => {
   let child;
-  try { child = spawn(process.env.UI_POLISH_EGO || 'ego-browser', ['nodejs'], { stdio: ['pipe', 'pipe', 'pipe'] }); }
+  try { child = spawn(process.env.UI_UX_POLISH_EGO || process.env.UI_POLISH_EGO || 'ego-browser', ['nodejs'], { stdio: ['pipe', 'pipe', 'pipe'] }); }
   catch (e) { return done({ spawnError: e }); }
   let stdout = '', stderr = '';
   child.stdout.on('data', d => { stdout += d; });
@@ -166,7 +166,7 @@ const run = () => new Promise(done => {
 });
 
 const r = await run();
-if (r.spawnError) skip(`ego-browser not found (${r.spawnError.code ?? r.spawnError.message}). Install Ego Lite and its CLI, or set UI_POLISH_EGO; see the ego-browser skill`);
+if (r.spawnError) skip(`ego-browser not found (${r.spawnError.code ?? r.spawnError.message}). Install Ego Lite and its CLI, or set UI_UX_POLISH_EGO; see the ego-browser skill`);
 const resultFile = join(cfg.out, '.capture-result.json');
 // No result file: ego itself failed (not running, not connected, needs an update). The page was never measured.
 if (!existsSync(resultFile)) skip(`ego-browser did not run the capture: ${(r.stderr + r.stdout).trim().split('\n').slice(-3).join(' | ').slice(0, 400)}`);

@@ -16,7 +16,7 @@ Verdicts:
 
 - **confirmed**: both sources agree.
 - **partial**: real but narrower than the rule says (e.g. button name is vague only out of context; a target is small but spaced).
-- **false-positive**: the rule does not apply (locale convention, design decision written in the project file (`ui-polish.local.md`), exempt element, no effect in modern browsers). Keep these in a separate list so the user sees what was checked and why it was dropped. English-only rules on a non-English page are not candidates at all (checklist §7).
+- **false-positive**: the rule does not apply (locale convention, design decision written in the project file (`ui-ux-polish.local.md`), exempt element, no effect in modern browsers). Keep these in a separate list so the user sees what was checked and why it was dropped. English-only rules on a non-English page are not candidates at all (checklist §7).
 
 Write one line of evidence per finding ("computed 2.68:1 on #fff at 16px/700", "Tabs.tsx:84 useState only; reload resets the tab").
 
@@ -26,7 +26,7 @@ Write one line of evidence per finding ("computed 2.68:1 on #fff at 16px/700", "
 - **Medium**: AA failure on secondary content, visibly broken rendering, clipped content without a cue, state lost on back/reload, missing focus indicator, inconsistent error handling.
 - **Low**: polish and best practice: tabular numbers, balanced headings, hover states, curly quotes, theme-color.
 
-Task walk: blocked or an irreversible mistake possible = **High**; confused, wrong click, two or more operations over the minimum, a name that differs from other screens = **Medium**; better wording, more guidance = **Low**.
+Task walk: blocked, an irreversible mistake possible, or an action with no visible result at all (L6) = **High**; no busy state, the target found only after searching (deep, under an unclear menu name) (L5) = **Medium** (not reachable from the menu at all is blocked: High); confused, wrong click, two or more operations over the minimum, a name that differs from other screens = **Medium**; better wording, more guidance = **Low**.
 
 D1–D6: the Severity column of usability.md §4 (it is already rated by user impact; use it as is). When a D type and an older rule describe the same defect, keep one finding: `Type` the D number, `Rule` the older rule.
 
@@ -46,7 +46,7 @@ Review and build use this order; improve uses improve.md §8, with verdicts, fin
 | F1 | High | D5 | `src/StatusBadge.tsx:12` | Clawback row shows "Paid" | L2 | … | confirmed · amount −50,000, badge "Paid" |
 | F2 | Medium | — | `src/app.css:10` | … | WCAG 1.4.3 | … | confirmed · computed 2.68:1 |
 
-   `Type` on **every** row: D1–D6 (usability.md §4) or `—`. `Location` is `file:line` whenever code is involved; add the selector or screenshot region for screen findings. `Rule` holds S1–S4, L1–L4, WCAG or checklist rules.
+   `Type` on **every** row: D1–D6 (usability.md §4) or `—`. `Location` is `file:line` whenever code is involved; add the selector or screenshot region for screen findings. `Rule` holds S1–S4, L1–L7, WCAG or checklist rules.
 5. D-check line, all six, none left blank: `D1 F3 · D2 none · D3 F4 · D4 none · D5 F1 · D6 not checked (login needed)`.
 6. False positives table.
 7. Not checked: what the review could not verify (real devices, screen readers, states not reachable).
