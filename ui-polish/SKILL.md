@@ -30,6 +30,10 @@ If the request is ambiguous, default to improve and say so in one line; the plan
 - Find the stylesheets and shared components the target screen actually uses; review those too.
 - Improve and build: inventory the design system first (design-quality.md §1). Every change reuses what exists.
 
+## 0b. Task walk (when a URL is available, before step 1)
+
+Before the code review, do the screen's main task in ego-browser as a first-time user and record it (usability.md §2): operations, blocked and confused points, confusing words, one mistake test. Each blocked or confused point is a candidate with source `walk`.
+
 ## 1. Code review (static)
 
 1. Read [references/web-interface-guidelines.md](references/web-interface-guidelines.md) in full and apply every rule to the target files, except the English-only rules listed in checklist §7 when the page language is not English. Ignore its "Review these files" header and output section; output follows step 4.
@@ -54,10 +58,6 @@ Default widths: 1440×900 and 390×844. Then **open every screenshot and look at
 Check D1–D6 on every screenshot (zoom into number cells, thumbnails, status badges, sort order, dates) and against the data shown.
 
 If the script exits 3 (ego-browser missing or not reachable) or there is no URL, skip this step and say so in the report. Exit 4 means per-site browser zoom in that Ego profile could not be cancelled: ask the user to reset the site to 100% (⌘0) and run again. Do not install anything without asking.
-
-## 2b. Task walk (when a URL is available)
-
-Before reading the code, do the screen's main task in ego-browser as a first-time user and record it (usability.md §2): operations, blocked and confused points, confusing words, one mistake test. Each blocked or confused point is a candidate with source `walk`.
 
 ## 3. Verify every candidate
 

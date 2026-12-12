@@ -55,6 +55,6 @@ Open each `w<width>.png` and read it top to bottom. Measurements miss visual bre
 
 **App shells with an inner scroll area** (sidebar + scrolling `main`, `height: 100vh`): the document is one viewport tall, so the full-page shot shows only the first screen. Capture with a tall viewport so the area grows (`--viewports 1440x4000,390x4000`), or let it overflow (`--css "main{overflow:visible!important;height:auto!important}"`), or `scrollIntoView` the part you need in `--setup`. Measurements of a tall viewport are still valid; only `targetsAdvisory` depends on width.
 
-**Element shots must not be cut**: `scrollIntoView` the element before taking a clip of it; if it is taller than the window, enlarge the window height or take the full page. An `artifact` render that warns `잘린 캡처 의심` (cut) or `빈 캡처 의심` (empty) means the shot caught space outside the page: take it again.
+**Element shots must not be cut**: `scrollIntoView` the element before taking a clip of it; if it is taller than the window, enlarge the window height or take the full page. An `artifact` render that warns `잘린 캡처 의심` (cut) or `빈 캡처 의심` (empty) means the shot caught space outside the page: take it again (unless that area really is blank).
 
 Full-page screenshots are long; if the image is too tall to read in one view, capture again with a smaller `--viewports` height and scroll in `--setup`, or crop with any image tool. Content inside iframes is neither measured nor reliably drawn past the first screen: open the iframe URL as its own target.

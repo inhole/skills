@@ -28,13 +28,13 @@ Write one line of evidence per finding ("computed 2.68:1 on #fff at 16px/700", "
 
 Task walk: blocked or an irreversible mistake possible = **High**; confused, wrong click, two or more operations over the minimum, a name that differs from other screens = **Medium**; better wording, more guidance = **Low**.
 
-D1–D6: the Severity column of usability.md §4. When a D type and an older rule describe the same defect, keep one finding: `Type` the D number, `Rule` the older rule.
+D1–D6: the Severity column of usability.md §4 (it is already rated by user impact; use it as is). When a D type and an older rule describe the same defect, keep one finding: `Type` the D number, `Rule` the older rule.
 
 Rate by user impact on this screen, not by the source rule's own label.
 
 ## Output
 
-Same order in review, improve and build:
+Review and build use this order; improve uses improve.md §8, with verdicts, finding rows and the D-check line in the same formats as here:
 
 1. One line on scope: files, URL, widths, task, what was skipped (e.g. "screen step skipped: ego-browser not reachable").
 2. Screen verdicts (usability.md §3): `Screen | Easy to see | Easy to learn | Overall | Evidence shot | Findings`. Improve shows before → after in each cell.
@@ -53,7 +53,7 @@ Same order in review, improve and build:
 
 ### Screenshots in reports
 
-- Never cut: for an element shot, `scrollIntoView` the element before the clip; if it is taller than the window, enlarge the window height or take the full page. If the `artifact` render warns `잘린 캡처 의심` (cut capture) or `빈 캡처 의심` (empty capture), take that shot again. The whole finding must be in the shot (for D1, both ends of the cut cell).
+- Never cut: for an element shot, `scrollIntoView` the element before the clip; if it is taller than the window, enlarge the window height or take the full page. If the `artifact` render warns `잘린 캡처 의심` (cut capture) or `빈 캡처 의심` (empty capture), take that shot again, unless the flagged area really is blank page. The whole finding must be in the shot (for D1, both ends of the cut cell).
 - Before and after side by side: in the `artifact` report kind use one `pair` block (two columns on wide screens, stacked on narrow ones), not two image blocks.
 
 ### Optional HTML report
