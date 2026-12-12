@@ -3,7 +3,10 @@
 <style>
 :root { --bg: #ffffff; --text: #1f2328; --line: rgb(208 215 222); --accent: #0969da; }
 @media (prefers-color-scheme: dark) { :root { --bg: #0d1117; } }
-:root[data-theme="dark"] { --bg: #0d1117; --text-white: #ffffff; }
+:root[data-theme="dark"] { --bg: #0d1117; --text-white: #ffffff; }:root.dense { --gap: 4px; --line: #eeeeee; }
+html, :root { --accent-2: #8250df; }
+.badge::after { content: "Black Friday"; transform: rotate(calc(tan(45deg) * 1rad)); }
+
 .hero { fill: url(#fade); color: var(--text-white); border-color: transparent; }
 /* #123456 in a comment is fine */
 #bad, .card:hover { color: var(--text); background: var(--bg); border: 1px solid var(--line); }

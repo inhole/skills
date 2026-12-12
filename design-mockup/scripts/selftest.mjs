@@ -11,7 +11,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const fx = f => readFileSync(join(HERE, 'fixtures', f), 'utf8');
 const rules = probs => probs.map(p => p[0]);
 
-// good: :root tokens (inside @media, :root[attr]), ID selector #bad, url(#id), var(--text-white), comments, #anchor,
+// good: :root tokens (inside @media, :root[attr] right after :root, :root.class, `html, :root`), strings and tan(), ID selector #bad, url(#id), var(--text-white), comments, #anchor,
 // <a href> to a site, data-state written as text, currentColor all pass
 assert.deepEqual(check(fx('good.html')), []);
 
@@ -23,10 +23,10 @@ assert.deepEqual(rules(ext), ['external', 'external', 'external', 'external'], J
 const col = check(fx('bad-colour.html'));
 assert.deepEqual(col.map(p => p[1].split(' ')[0]).sort(), ['#333', '#e00', '#fafafa', 'rgba('].sort(), JSON.stringify(col));
 
-// inline: local stylesheet/script; colour: `:root .card` rule, colour name, color(); external: 2nd srcset entry
+// inline: local stylesheet/script (also rel="preload stylesheet"); colour: `:root .card` and plain `html` rules, colour name, color(); external: 2nd srcset entry
 const inl = check(fx('bad-inline.html'));
 assert.deepEqual(inl.map(p => p[0] + ' ' + p[1].split(' ')[0]).sort(),
-  ['colour #222', 'colour color(', 'colour white', 'external https://cdn.example.com/b.png', 'inline ./tokens.css', 'inline app.js'], JSON.stringify(inl));
+  ['colour #222', 'colour #333', 'colour color(', 'colour white', 'external https://cdn.example.com/b.png', 'inline ./tokens.css', 'inline app.js', 'inline more.css'], JSON.stringify(inl));
 
 // state, tokens, doctype, viewport
 const st = check(fx('bad-state.html'));

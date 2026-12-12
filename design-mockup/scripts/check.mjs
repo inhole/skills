@@ -7,9 +7,12 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // shortcut: common colour names only (not all 148 CSS names), extend when a mockup slips one through.
-const NAMES = 'white|black|red|green|blue|gray|grey|silver|orange|yellow|purple|pink|navy|teal|maroon|olive|lime|aqua|fuchsia|brown|gold|beige|ivory|tomato|crimson|indigo|violet|cyan|magenta|coral|salmon|khaki|plum|tan';
+const NAMES = 'white|black|red|green|blue|gray|grey|silver|orange|yellow|purple|pink|navy|teal|maroon|olive|lime|aqua|fuchsia|brown|gold|beige|ivory|tomato|crimson|indigo|violet|cyan|magenta|coral|salmon|khaki|plum';
 const COLOR = new RegExp(`#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})\\b|\\b(?:rgba?|hsla?|oklch|oklab|lab|lch|hwb|color)\\(|(?<![\\w-])(?:${NAMES})(?![\\w-])`, 'gi');
 const REMOTE = /^\s*(?:https?:)?\/\//i;
+// A token block: selector list of only :root / html items (with [attr] or .class), at least one :root. Lookbehind so back-to-back blocks all match.
+const ITEM = '(?:html|:root)(?:\\[[^\\]]*\\]|\\.[\\w-]+)*';
+const ROOT_BLOCK = new RegExp(`(?<=(?:^|[{};])\\s*)(?=[^{]*:root)${ITEM}(?:\\s*,\\s*${ITEM})*\\s*\\{[^{}]*\\}`, 'g');
 
 export function check(html, states = ['default', 'empty', 'error']) {
   const out = [];
@@ -18,19 +21,18 @@ export function check(html, states = ['default', 'empty', 'error']) {
   for (const [tag, name] of doc.matchAll(/<(link|script|img|source|video|audio|iframe|embed|object|track|use|image|input)\b[^>]*>/gi)) {
     for (const [, v] of tag.matchAll(/\s(?:src|href|xlink:href|data|poster)\s*=\s*["']?([^"'\s>]+)/gi)) if (REMOTE.test(v)) out.push(['external', v]);
     for (const [, v] of tag.matchAll(/\ssrcset\s*=\s*["']([^"']+)["']/gi)) for (const u of v.split(',')) if (REMOTE.test(u)) out.push(['external', u.trim().split(/\s+/)[0]]);
-    const local = /^link$/i.test(name) && /\srel\s*=\s*["']?stylesheet/i.test(tag) ? tag.match(/\shref\s*=\s*["']?([^"'\s>]+)/i)?.[1]
+    const local = /^link$/i.test(name) && /\srel\s*=\s*["']?[^"'>]*\bstylesheet\b/i.test(tag) ? tag.match(/\shref\s*=\s*["']?([^"'\s>]+)/i)?.[1]
       : /^script$/i.test(name) ? tag.match(/\ssrc\s*=\s*["']?([^"'\s>]+)/i)?.[1] : null;
     if (local && !REMOTE.test(local)) out.push(['inline', `${local} (put it in the one <style>, no separate files)`]);
   }
   for (const m of doc.matchAll(/url\(\s*["']?((?:https?:)?\/\/[^"')]+)|@import\s+(?:url\(\s*)?["']?((?:https?:)?\/\/[^"')\s;]+)/gi)) out.push(['external', m[1] || m[2]]);
   // 2. Colours outside :root. Only rule blocks whose selector is just :root (maybe with [attr]) are token blocks;
-  //    `:root .card {}` is an ordinary rule. Declaration blocks only, so #id selectors are not colours; url(#id) is not either.
+  //    `:root .card {}` is an ordinary rule. Declaration blocks only, so #id selectors are not colours; url(#id) and strings are not either.
   const styles = [...doc.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)].map(m => m[1].replace(/\/\*[\s\S]*?\*\//g, ''));
-  const rootBlock = /(^|[{};])\s*:root(?:\[[^\]]*\])*\s*\{[^{}]*\}/g;
-  const css = styles.map(s => s.replace(rootBlock, '$1')).join('\n').match(/\{[^{}]*\}/g)?.join('\n') ?? '';
-  const attrs = [...doc.matchAll(/\s(?:style|fill|stroke|stop-color|color|bgcolor)\s*=\s*("[^"]*"|'[^']*')/gi)].map(m => m[1]).join('\n');
-  for (const src of [css, attrs]) for (const m of src.replace(/url\([^)]*\)/gi, '').matchAll(COLOR)) out.push(['colour', `${m[0]} outside :root (use var(--token))`]);
-  if (!styles.some(s => /:root(?:\[[^\]]*\])*\s*\{[^}]*--[\w-]+\s*:/.test(s))) out.push(['tokens', 'no :root { --token: … } block']);
+  const css = styles.map(s => s.replace(ROOT_BLOCK, '')).join('\n').match(/\{[^{}]*\}/g)?.join('\n') ?? '';
+  const attrs = [...doc.matchAll(/\s(?:style|fill|stroke|stop-color|color|bgcolor)\s*=\s*("[^"]*"|'[^']*')/gi)].map(m => m[1].slice(1, -1)).join('\n');
+  for (const src of [css.replace(/"[^"]*"|'[^']*'/g, ''), attrs]) for (const m of src.replace(/url\([^)]*\)/gi, '').matchAll(COLOR)) out.push(['colour', `${m[0]} outside :root (use var(--token))`]);
+  if (!styles.some(s => (s.match(ROOT_BLOCK) ?? []).some(b => /--[\w-]+\s*:/.test(b)))) out.push(['tokens', 'no :root { --token: … } block']);
   // 3. Required states: data-state="<name>" on an element (one element may list several, space-separated).
   const have = new Set([...doc.matchAll(/<[a-z][^>]*\sdata-state\s*=\s*["']([^"']+)["']/gi)].flatMap(m => m[1].split(/\s+/)));
   for (const s of states) if (!have.has(s)) out.push(['state', `missing data-state="${s}"`]);
