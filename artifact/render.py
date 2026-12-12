@@ -281,7 +281,7 @@ def render_canvas(data, base, folder):
         path = f"B-{re.sub(r'[^A-Za-z0-9-]+', '-', b['id']).strip('-')}.dc.html"
         if path == "B-.dc.html":
             path = f"B{n}.dc.html"
-        elif path in files:
+        elif path.lower() in {p.lower() for p in files}:  # macOS 파일 시스템은 대소문자를 가리지 않는다
             path = f"B{n}-{path[2:]}"
         note_key[path] = f"b{n}"
         w, h, body = canvas_board(b, imgs)
@@ -547,8 +547,8 @@ def selftest():
         assert r.returncode == 0 and "지울 것(게시 files에 null): project/B-list-after.dc.html" in r.stdout and "project/B-list.dc.html" in r.stdout, r.stdout
         # id가 정리 뒤 겹치면(「a b」·「a-b」) 순번을 붙여 덮어쓰지 않는다
         mk = lambda i: {"id": i, "title": i, "kind": "mockup", "w": 300, "h": 200, "html": "<b>n</b>"}
-        r = run("canvas", j("dup.json", {"title": "t", "boards": [mk("a b"), mk("a-b")]}), "--canvas-out", os.path.join(tmp, "dup"))
-        assert r.returncode == 0 and "project/B-a-b.dc.html project/B2-a-b.dc.html" in r.stdout, r.stdout
+        r = run("canvas", j("dup.json", {"title": "t", "boards": [mk("a b"), mk("a-b"), mk("A-B")]}), "--canvas-out", os.path.join(tmp, "dup"))
+        assert r.returncode == 0 and "project/B-a-b.dc.html project/B2-a-b.dc.html project/B3-A-B.dc.html" in r.stdout, r.stdout
         # 메모 tone done(고친 항목)은 초록 메모
         r = run("canvas", j("cdone.json", {"title": "t", "boards": [{"id": "a", "title": "x", "kind": "mockup", "w": 400, "h": 300, "html": "<b class=\"mk\">n</b>", "notes": [{"tone": "done", "text": "F1 고침"}]}]}), "--canvas-out", os.path.join(tmp, "cdone"))
         assert r.returncode == 0, r.stdout + r.stderr

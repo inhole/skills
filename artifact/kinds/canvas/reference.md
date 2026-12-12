@@ -30,7 +30,7 @@ python3 core/bind_assets.py <폴더>/manifest.json <폴더>/uploads.json <폴더
 - 폴더: `project/canvas.json`, `project/Main.dc.html`(요약), `project/B-<id>.dc.html`(판마다, id만이라 판을 끼우거나 빼도 다른 판 이름은 그대로. id가 정리 뒤 겹치면 `B<N>-<id>`), `assets/*.jpg`, `manifest.json`(파일이름 → 로컬 경로).
 - 배치는 자동: Main (0,0), 요약 메모는 Main 오른쪽에 3개씩, 판은 2열 격자(줄 사이 120px), 판 메모는 판 오른쪽 40px에 세로로. 겹치면 종료 1.
 - 출력 마지막 줄들: 판·메모·이미지 수, `업로드 N`(25장씩), `게시 1: canvas.json Main` / `게시 2~: 판 묶음`(기본 5개).
-- 같은 폴더에 다시 렌더해 빠진 판이 있으면 `지울 것(게시 files에 null): project/…`를 출력한다. 게시본은 files에서 빠진 파일을 남기므로 다음 게시에 그 경로를 `null`로 넘겨 지운다.
+- 같은 폴더에 다시 렌더해 빠진 판이 있으면 `지울 것(게시 files에 null): project/…`를 출력한다. 게시본은 files에서 빠진 파일을 남기므로 다음 게시에 그 경로를 `null`로 넘겨 지운다. 이 목록은 바로 전 렌더와만 비교하므로, 게시 전에 여러 번 렌더했으면 Artifact `list scope:"files"`에 있고 `project/`에 없는 판을 `null`로 넘긴다.
 - `경고: 잘린 캡처 의심`·`빈 캡처 의심`이면 캡처가 화면 밖을 찍은 것이다. 요소를 화면 안으로 스크롤하거나 창을 키워 다시 찍는다(원래 여백이면 그대로).
 - 이미지는 `src="__ASSET__<파일이름>__"` 자리표시로 들어간다. 다시 렌더하면 자리표시가 되살아나므로 같은 `uploads.json`으로 bind를 다시 한다. 출력의 「새로 올릴 것」은 `<폴더>/uploads.json`에 없는 이미지만 센다.
 
