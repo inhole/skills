@@ -34,7 +34,7 @@ python3 render.py --check <out.html>
 
 - `-o`를 빼면 `./<kind>-<slug>-<YYYYMMDD-HHmm>/index.html`.
 - 종료 코드 2: data.json 오류. 렌더하지 않고 `items[2].title: 필수`처럼 칸 경로를 출력한다. 그 칸만 고쳐 다시 실행한다.
-- 종료 코드 1: 검사 실패(외부 리소스·8MB 초과·틀 계약). 경고(전화번호·이메일)는 예시 값으로 바꾼다.
+- 종료 코드 1: 검사 실패(외부 리소스·8MB 초과·틀 계약). 경고(전화번호·이메일)는 예시 값으로 바꾼다. 경고 「잘린·빈 캡처 의심」은 그 캡처를 다시 찍는다(화면 밖을 찍은 것).
 - 다른 옵션은 `python3 render.py --help`, `python3 kinds/compare/build.py --help`.
 
 ## 3. 토큰 규칙

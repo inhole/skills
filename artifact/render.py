@@ -9,14 +9,14 @@
   python3 render.py --selftest
 -o를 빼면 ./<kind>-<slug>-<YYYYMMDD-HHmm>/index.html. 종료 코드: 0 통과, 1 검사 실패, 2 데이터 오류(렌더하지 않음).
 """
-import argparse, base64, datetime, html, json, mimetypes, os, re, subprocess, sys, tempfile
+import argparse, base64, contextlib, datetime, html, io, json, mimetypes, os, re, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from core.check import check, contract  # noqa: E402
 from core.validate import validate  # noqa: E402
 from core.check import LINK_OK  # noqa: E402
-from core.canvas import c, check_canvas, dc_page, placeholder, prepare, write_canvas  # noqa: E402
+from core.canvas import c, check_canvas, dc_page, placeholder, prepare, warn_blank, write_canvas  # noqa: E402
 
 KINDS = ("report", "compare", "canvas")
 e = lambda s: html.escape(str(s if s is not None else ""), quote=True)
@@ -51,6 +51,7 @@ def image_uri(src, base):
     mime = mimetypes.guess_type(path)[0] or "application/octet-stream"
     if not mime.startswith("image/"):
         raise SystemExit(f"이미지가 아님: {path}")
+    warn_blank(path)
     with open(path, "rb") as f:
         return f"data:{mime};base64," + base64.b64encode(f.read()).decode()
 
@@ -109,6 +110,10 @@ def block(b, base):
             img = (f'<div class="pc-only">{img}</div>'
                    f'<img class="phone-only" src="{image_uri(b["src_phone"], base)}" alt="{e(b["alt"])}">')
         return f'<figure>{img}{cap}</figure>'
+    if t == "pair":  # 전후 캡처 짝: 넓으면 2열, 좁은 화면·휴대폰 전환이면 1열(틀의 .cols)
+        col = lambda k, label: (f'<div><div class="col-label">{e(b[k].get("label") or label)}</div>'
+                                f'{block(dict(b[k], type="image"), base)}</div>')
+        return f'<div class="cols">{col("before", "지금")}{col("after", "바뀐 뒤")}</div>'
     if t == "steps":
         items = "".join(
             f'<li><span class="t">{inline(i if isinstance(i, str) else i["title"])}</span>'
@@ -253,7 +258,7 @@ def overlaps(rects):
 
 def render_canvas(data, base, folder):
     """캔버스 폴더를 만든다 → (canvas, files, sizes, rects). 배치: 2열 격자, 판 오른쪽에 메모 세로로, before 목업은 그 판 오른쪽."""
-    imgs = prepare(folder, base)
+    imgs = prepare(folder, base, warn=True)
     s = data.get("summary", {})
     main_h = MAIN_H + 30 * max(0, len(s.get("lines", [])) - 6)
     files, boards, notes, sizes = {}, {}, {}, {}
@@ -270,9 +275,15 @@ def render_canvas(data, base, folder):
         rects.append((f"s{i + 1}", x, y, NOTE_W, note_h(n["text"])))
         top = max(top, y + note_h(n["text"]))
     # 판 묶음(unit): before가 있는 목업은 그 판 묶음 오른쪽에 붙는다
-    units, unit_of = [], {}
+    units, unit_of, note_key = [], {}, {}
     for n, b in enumerate(data["boards"], 1):
-        path = f"B{n}-{re.sub(r'[^A-Za-z0-9-]+', '-', b['id']).strip('-') or n}.dc.html"
+        # 판 파일 이름은 id만(판을 끼우거나 빼도 다른 판 이름이 밀리지 않게). 비거나 겹치면 순번을 붙인다
+        path = f"B-{re.sub(r'[^A-Za-z0-9-]+', '-', b['id']).strip('-')}.dc.html"
+        if path == "B-.dc.html":
+            path = f"B{n}.dc.html"
+        elif path in files:
+            path = f"B{n}-{path[2:]}"
+        note_key[path] = f"b{n}"
         w, h, body = canvas_board(b, imgs)
         files[path], sizes[path] = dc_page(b["title"], w, h, body), (w, h)
         boards[path] = {"x": 0, "y": 0, "w": w, "h": h, "title": b["title"]}
@@ -299,7 +310,7 @@ def render_canvas(data, base, folder):
                 rects.append((path, x, y, w, h))
                 ny = y
                 for j, n in enumerate(b.get("notes", []), 1):
-                    nid, nh = f"{path.split('-')[0].lower()}n{j}", note_h(n["text"])
+                    nid, nh = f"{note_key[path]}n{j}", note_h(n["text"])
                     notes[nid] = {"x": x + w + NOTE_GAP, "y": ny, "w": NOTE_W, "fill": TONE_FILL[n["tone"]], "text": n["text"]}
                     rects.append((nid, x + w + NOTE_GAP, ny, NOTE_W, nh))
                     ny += nh + 20
@@ -427,6 +438,15 @@ def main(argv):
 PNG_1PX = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")
 
 
+def png(path, w, h, color):
+    """시험용 RGB PNG. color(x, y) → (r, g, b)."""
+    import struct, zlib
+    raw = b"".join(b"\x00" + b"".join(bytes(color(x, y)) for x in range(w)) for y in range(h))
+    chunk = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
+    with open(path, "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+
+
 def selftest():
     from core import validate as v
     v.selftest()
@@ -443,6 +463,8 @@ def selftest():
         with open(os.path.join(tmp, "m.png"), "wb") as f:
             f.write(PNG_1PX + b"m")  # 다른 바이트 → 다른 data URI
         ex["sections"][-1]["blocks"].append({"type": "image", "src": "p.png", "src_phone": "m.png", "alt": "PC·휴대폰 짝"})
+        # 전후 짝(pair): .cols 안에 라벨과 figure 두 개, after에 label을 주면 그 라벨
+        ex["sections"][-1]["blocks"].append({"type": "pair", "before": {"src": "p.png", "alt": "전"}, "after": {"src": "m.png", "alt": "후", "label": "고친 뒤", "caption": "c"}})
         ex["title"] = "시험 <b>&"
         out = os.path.join(tmp, "r.html")
         r = run("report", j("ex.json", ex), "-o", out)
@@ -454,15 +476,35 @@ def selftest():
                     'class="lead"', 'class="stat danger"', '<details class="more">', 'td data-label="느릴 때"'):
             assert cls in doc, cls
         assert '<li class="rec"><span class="badge">추천</span>각 서버 메모리</li>' in doc
-        pc, phone = (image_uri(n, tmp) for n in ("p.png", "m.png"))  # src_phone: PC 이미지는 pc-only, 휴대폰 이미지는 phone-only
+        with contextlib.redirect_stdout(io.StringIO()):  # 1px 단색이라 나오는 빈 캡처 경고는 숨긴다
+            pc, phone = [image_uri(n, tmp) for n in ("p.png", "m.png")]  # src_phone: PC 이미지는 pc-only, 휴대폰 이미지는 phone-only
         assert f'<div class="pc-only"><img src="{pc}" alt="PC·휴대폰 짝"></div><img class="phone-only" src="{phone}"' in doc
         assert doc.count('class="phone-only"') == 1  # src만 있는 이미지는 그대로 한 장
+        assert (f'<div class="cols"><div><div class="col-label">지금</div><figure><img src="{pc}" alt="전"></figure></div>'
+                f'<div><div class="col-label">고친 뒤</div><figure><img src="{phone}" alt="후"><figcaption>c</figcaption></figure></div></div>') in doc
+        r = run("report", j("pb.json", {"title": "t", "sections": [{"title": "s", "blocks": [{"type": "pair", "before": {"src": "p.png", "alt": "a", "x": 1}}]}]}), "-o", os.path.join(tmp, "pb.html"))
+        assert r.returncode == 2 and "blocks[0].after: 필수" in r.stdout and "before.x: 모르는 칸" in r.stdout, r.stdout
         assert '<article class="decision" id="D1"><div class="q">결과를' in doc and ">D1<" not in doc  # 결정 번호표는 화면에 찍지 않는다
         # 작업 정보(meta·refs)는 첫 화면이 아니라 맨 아래 접힌 「참고」에만
         assert doc.index("<dt>날짜</dt>") > doc.index('id="plan"') and '<details class="more refs">' in doc
         r = run("report", j("st.json", {"title": "t", "sections": [{"title": "s", "blocks": [{"type": "stats", "items": [{"title": "값 없음"}]}]}]}), "-o", os.path.join(tmp, "st.html"))
         assert r.returncode == 2 and "items[0].value: 필수" in r.stdout, r.stdout
         assert not contract(doc) and not check(doc, len(doc))[0]
+        # 빈·잘린 캡처 경고(렌더는 통과): 전부 한 색, 아래 40% 흰색, 오른쪽 60% 흰색 → 경고 / 끝까지 무늬 → 경고 없음
+        from core.canvas import blank_edges
+        if blank_edges(os.path.join(tmp, "p.png")) is not None:  # sips 없는 환경은 검사를 건너뛴다
+            tile = lambda x, y: (40, 90, 200) if (x // 30 + y // 30) % 2 else (230, 230, 230)
+            png(os.path.join(tmp, "ok.png"), 300, 400, tile)
+            png(os.path.join(tmp, "flat.png"), 300, 400, lambda x, y: (255, 255, 255))
+            png(os.path.join(tmp, "cut_b.png"), 300, 400, lambda x, y: tile(x, y) if y < 240 else (255, 255, 255))
+            png(os.path.join(tmp, "cut_r.png"), 300, 400, lambda x, y: tile(x, y) if x < 120 else (255, 255, 255))
+            blocks = [{"type": "image", "src": n + ".png", "alt": n} for n in ("ok", "flat", "cut_b", "cut_r")]
+            r = run("report", j("bl.json", {"title": "t", "sections": [{"title": "s", "blocks": blocks}]}), "-o", os.path.join(tmp, "bl.html"))
+            assert r.returncode == 0, r.stdout + r.stderr
+            assert "ok.png" not in r.stdout and "flat.png: 전부 한 색" in r.stdout, r.stdout
+            assert re.search(r"cut_b\.png: 아래 4\d%가", r.stdout) and re.search(r"cut_r\.png: 오른쪽 [56]\d%가", r.stdout), r.stdout
+            r = run("canvas", j("cvb.json", {"title": "t", "boards": [{"id": "a", "title": "a", "images": [{"src": "flat.png"}, {"src": "ok.png"}]}]}), "--canvas-out", os.path.join(tmp, "cvb"))
+            assert r.returncode == 0 and "flat.png: 전부 한 색" in r.stdout and "ok.png" not in r.stdout, r.stdout
         # 데이터 오류 3가지: 렌더하지 않고 종료 2, 칸 경로를 출력
         bad = [("report", {"title": "t", "sections": [{"blocks": [{"type": "text", "text": "x"}]}]}, "sections[0].title: 필수"),
                ("compare", {"title": "t", "items": [{"id": "a", "title": "x"}, {"id": "a", "title": "y"}]}, "items[1].id: 중복"),
@@ -492,11 +534,21 @@ def selftest():
         # canvas: 예시(목업 2판, before 배치) 렌더 → 판 검사·겹침 없음, before 판은 같은 줄 오른쪽
         cv = os.path.join(tmp, "cv")
         r = run("canvas", os.path.join(HERE, "kinds", "canvas", "example.json"), "--canvas-out", cv)
-        assert r.returncode == 0 and "Main + 판 2개 · 메모 3개" in r.stdout and "게시 2: project/B1-list.dc.html project/B2-list-after.dc.html" in r.stdout, r.stdout
+        assert r.returncode == 0 and "Main + 판 2개 · 메모 3개" in r.stdout and "게시 2: project/B-list.dc.html project/B-list-after.dc.html" in r.stdout, r.stdout
+        assert "지울 것" not in r.stdout
         cj = json.load(open(os.path.join(cv, "project", "canvas.json"), encoding="utf-8"))
-        b1, b2 = cj["boards"]["B1-list.dc.html"], cj["boards"]["B2-list-after.dc.html"]
+        b1, b2 = cj["boards"]["B-list.dc.html"], cj["boards"]["B-list-after.dc.html"]
         assert b1["y"] == b2["y"] and b2["x"] == b1["x"] + 520 + 40 + 380 + 80, (b1, b2)
         assert cj["notes"]["b1n1"]["fill"] == "orange" and "kind" not in cj["notes"]["b1n1"] and cj["v"] == 3
+        # 판을 빼고 같은 폴더에 다시 렌더 → 게시본에서 지울 옛 판을 알린다. 남은 판 이름은 그대로
+        cex = json.load(open(os.path.join(HERE, "kinds", "canvas", "example.json"), encoding="utf-8"))
+        cex["boards"] = [b for b in cex["boards"] if b["id"] != "list-after"]
+        r = run("canvas", j("cex.json", cex), "--canvas-out", cv)
+        assert r.returncode == 0 and "지울 것(게시 files에 null): project/B-list-after.dc.html" in r.stdout and "project/B-list.dc.html" in r.stdout, r.stdout
+        # id가 정리 뒤 겹치면(「a b」·「a-b」) 순번을 붙여 덮어쓰지 않는다
+        mk = lambda i: {"id": i, "title": i, "kind": "mockup", "w": 300, "h": 200, "html": "<b>n</b>"}
+        r = run("canvas", j("dup.json", {"title": "t", "boards": [mk("a b"), mk("a-b")]}), "--canvas-out", os.path.join(tmp, "dup"))
+        assert r.returncode == 0 and "project/B-a-b.dc.html project/B2-a-b.dc.html" in r.stdout, r.stdout
         # 메모 tone done(고친 항목)은 초록 메모
         r = run("canvas", j("cdone.json", {"title": "t", "boards": [{"id": "a", "title": "x", "kind": "mockup", "w": 400, "h": 300, "html": "<b class=\"mk\">n</b>", "notes": [{"tone": "done", "text": "F1 고침"}]}]}), "--canvas-out", os.path.join(tmp, "cdone"))
         assert r.returncode == 0, r.stdout + r.stderr
@@ -515,7 +567,7 @@ def selftest():
         # canvas 목업에 외부 URL·data URI·스크립트: 종료 1, 판 이름과 오류
         for n, h in enumerate(['<img src="https://x.test/a.png">', '<img src="data:image/png;base64,AA">', "<script>alert(1)</script>"]):
             r = run("canvas", j(f"cx{n}.json", {"title": "t", "boards": [{"id": "m", "title": "m", "kind": "mockup", "html": h}]}), "--canvas-out", os.path.join(tmp, f"cx{n}"))
-            assert r.returncode == 1 and "오류(B1-m.dc.html)" in r.stdout, (n, r.stdout)
+            assert r.returncode == 1 and "오류(B-m.dc.html)" in r.stdout, (n, r.stdout)
         r = run("canvas", j("cl.json", {"title": "t", "doc_url": "https://x.test/", "boards": [{"id": "m", "title": "m", "kind": "mockup", "html": "<b>n</b>"}]}), "--canvas-out", os.path.join(tmp, "cl"))
         assert r.returncode == 2 and "doc_url:" in r.stdout, r.stdout
         r = run("compare", "--screens", j("s.json", {"screens": [{"id": "a"}, {"id": "a"}]}))

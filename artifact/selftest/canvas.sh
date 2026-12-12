@@ -8,8 +8,9 @@ cp "$HERE/selftest/canvas.json" "$OUT/data.json"
 python3 - "$OUT" <<'PY'
 import json, os, struct, sys, zlib
 out = sys.argv[1]
-def png(path, w, h, rgb):  # 단색 PNG(합성 캡처)
-    raw = (b"\x00" + bytes(rgb) * w) * h
+def png(path, w, h, rgb):  # 합성 캡처: 120px 바둑판(단색이면 빈 캡처 경고가 난다)
+    row = lambda y: b"\x00" + b"".join(bytes(rgb) * 120 if (x // 120 + y // 120) % 2 else b"\xff\xff\xff" * 120 for x in range(0, w, 120))[:w * 3]
+    raw = b"".join(row(y) for y in range(h))
     chunk = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
     open(path, "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
 for n, b in enumerate(json.load(open(os.path.join(out, "data.json")))["boards"]):
@@ -19,6 +20,7 @@ for n, b in enumerate(json.load(open(os.path.join(out, "data.json")))["boards"])
 PY
 python3 "$HERE/render.py" canvas "$OUT/data.json" --canvas-out "$OUT/cv" > "$OUT/render.log"
 grep -q "Main + 판 13개 · 메모 33개 · 이미지 26개(새로 올릴 것 26개) 통과" "$OUT/render.log" || { cat "$OUT/render.log"; exit 1; }
+! grep -q "^경고: .*캡처 의심" "$OUT/render.log" || { cat "$OUT/render.log"; exit 1; }
 grep -q "^업로드 2: 1장" "$OUT/render.log" && grep -q "^게시 4: " "$OUT/render.log" && ! grep -q "^게시 5" "$OUT/render.log" || { cat "$OUT/render.log"; exit 1; }
 python3 - "$HERE" "$OUT/cv" <<'PY'
 import json, os, sys
@@ -36,7 +38,7 @@ for k, b in cj["boards"].items():
     t = open(os.path.join(cv, "project", k), encoding="utf-8").read()
     assert not check_canvas(t, (b["w"], b["h"])), (k, check_canvas(t, (b["w"], b["h"])))
     assert t.count("<script") == 2 and "{{" not in t
-s1 = cj["boards"]["B1-S01.dc.html"]
+s1 = cj["boards"]["B-S01.dc.html"]
 assert s1["w"] == 48 * 2 + 855 + 40 + 375 and s1["h"] == 150 + 1500, s1  # 휴대폰 crop_h 1500이 가장 높음
 m = json.load(open(os.path.join(cv, "manifest.json")))
 json.dump({k: f"/_blob/{i:032x}" for i, k in enumerate(m)}, open(os.path.join(cv, "uploads.json"), "w"))
@@ -51,4 +53,11 @@ u = json.load(open(sys.argv[1])); [u.pop(k) for k in list(u)[:2]]; json.dump(u, 
 PY
 python3 "$HERE/render.py" canvas "$OUT/data.json" --canvas-out "$OUT/cv" --batch 10 > "$OUT/render2.log"
 grep -q "새로 올릴 것 2개" "$OUT/render2.log" && grep -q "^게시 3: " "$OUT/render2.log" && ! grep -q "^게시 4" "$OUT/render2.log" || { cat "$OUT/render2.log"; exit 1; }
+# 판 하나를 빼고 다시 렌더: 게시본에서 지울 옛 판 파일을 알린다
+python3 - "$OUT/data.json" "$OUT/data2.json" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1])); d["boards"].pop(1); json.dump(d, open(sys.argv[2], "w"), ensure_ascii=False)
+PY
+python3 "$HERE/render.py" canvas "$OUT/data2.json" --canvas-out "$OUT/cv" > "$OUT/render3.log"
+grep -q "^지울 것(게시 files에 null): project/B-S02.dc.html$" "$OUT/render3.log" || { cat "$OUT/render3.log"; exit 1; }
 echo "canvas e2e 통과: Main + 판 13 · 메모 33 · 이미지 26"

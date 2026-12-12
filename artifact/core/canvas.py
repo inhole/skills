@@ -4,7 +4,7 @@
 이미지 축소·복사 Images, 폴더 준비 prepare, canvas.json·판·manifest 쓰기 write_canvas.
 Design 타입 판 형식이 바뀌면 이 파일 한 곳만 고친다.
 """
-import base64, datetime, html, json, os, re, shutil, subprocess, sys
+import base64, datetime, html, json, os, re, shutil, subprocess, sys, tempfile
 
 from core.check import LINK_OK
 
@@ -31,11 +31,55 @@ def resize(path, base, out):
     return out, w, h
 
 
+def blank_edges(path, width=240, tol=12):
+    """캡처 아래·오른쪽 끝에서 오른쪽 아래 픽셀과 같은 색(±tol)인 줄·열 비율 (아래, 오른쪽). 1.0이면 전부 한 색.
+    sips로 줄인 BMP를 읽는다. sips가 없거나 못 읽는 형식이면 None."""
+    with tempfile.TemporaryDirectory() as tmp:
+        bmp = os.path.join(tmp, "s.bmp")
+        try:
+            r = subprocess.run(["sips", "-s", "format", "bmp", "--resampleWidth", str(width), path, "--out", bmp], capture_output=True)
+        except OSError:
+            return None
+        if r.returncode or not os.path.isfile(bmp):
+            return None
+        with open(bmp, "rb") as f:
+            b = f.read()
+    le = lambda i, n, s=False: int.from_bytes(b[i:i + n], "little", signed=s)
+    off, w, h, step = le(10, 4), le(18, 4, True), le(22, 4, True), le(28, 2) // 8
+    if step < 3 or w <= 0 or h == 0:
+        return None
+    stride = (w * step + 3) // 4 * 4
+    rows = [b[off + y * stride: off + y * stride + w * step] for y in range(abs(h))]
+    if h > 0:  # BMP는 보통 아래 줄부터
+        rows.reverse()
+    h = len(rows)
+    px = lambda x, y: rows[y][x * step: x * step + 3]
+    bg = px(w - 1, h - 1)
+    near = lambda p: max(abs(p[i] - bg[i]) for i in range(3)) <= tol
+    bottom = next((k for k in range(h) if not all(near(px(x, h - 1 - k)) for x in range(w))), h)
+    right = next((k for k in range(w) if not all(near(px(w - 1 - k, y)) for y in range(h))), w)
+    return bottom / h, right / w
+
+
+def warn_blank(path, limit=0.25):
+    """빈 캡처·화면 밖 캡처 의심이면 경고 한 줄(렌더는 계속). ego clip이 창 밖 영역을 흰색으로 찍는 경우를 잡는다."""
+    r = blank_edges(path)
+    if not r:
+        return
+    bottom, right = r
+    if bottom >= 1:
+        print(f"경고: 빈 캡처 의심 {path}: 전부 한 색")
+    elif bottom > limit or right > limit:
+        where = " · ".join(f"{k} {v:.0%}" for k, v in (("아래", bottom), ("오른쪽", right)) if v > limit)
+        print(f"경고: 잘린 캡처 의심 {path}: {where}가 한 색(화면 밖을 찍었거나 빈 여백). 요소를 화면 안으로 스크롤하거나 창을 키워 다시 찍으세요")
+
+
 class Images:
     """원본 경로 → 줄인 jpg. 같은 원본은 한 번만 줄인다."""
 
-    def __init__(self, base, folder):
-        self.base, self.folder, self.done = base, folder, {}
+    def __init__(self, base, folder, warn=False):
+        # warn: 손으로 찍은 캡처(canvas kind)만 빈 캡처 검사. compare 자동 캡처는 요소를 스크롤해 찍고 짧은 화면의 여백이 오탐이라 뺀다
+        self.base, self.folder, self.done, self.old, self.warn = base, folder, {}, [], warn
 
     def get(self, src):
         if src not in self.done:
@@ -43,6 +87,8 @@ class Images:
             name, n = stem + ".jpg", 2
             while name in {v[0] for v in self.done.values()}:
                 name, n = f"{stem}-{n}.jpg", n + 1
+            if self.warn:
+                warn_blank(src if os.path.isabs(src) else os.path.join(self.base, src))
             out, w, h = resize(src, self.base, os.path.join(self.folder, name))
             self.done[src] = (name, out, w, h)
         return self.done[src]
@@ -82,13 +128,20 @@ def placeholder(name):
     return f"__ASSET__{name}__"
 
 
-def prepare(folder, base):
-    """project/·assets/를 비우고 만든다 → Images."""
+def prepare(folder, base, warn=False):
+    """project/·assets/를 비우고 만든다 → Images. 지우기 전 판 목록은 imgs.old(다시 렌더 때 게시본에서 지울 판 안내용)."""
     proj, assets = os.path.join(folder, "project"), os.path.join(folder, "assets")
+    try:
+        with open(os.path.join(proj, "canvas.json"), encoding="utf-8") as f:
+            old = json.load(f).get("order", [])
+    except (OSError, ValueError):
+        old = []
     for d in (proj, assets):
         shutil.rmtree(d, ignore_errors=True)
         os.makedirs(d)
-    return Images(base, assets)
+    imgs = Images(base, assets, warn)
+    imgs.old = old
+    return imgs
 
 
 def write_canvas(folder, title, boards, files, imgs, notes=None):
@@ -103,6 +156,9 @@ def write_canvas(folder, title, boards, files, imgs, notes=None):
     for path, text in files.items():
         with open(os.path.join(proj, path), "w", encoding="utf-8") as f:
             f.write(text)
+    stale = [p for p in imgs.old if p not in files]
+    if stale:  # 게시본은 files에서 빠진 파일을 그대로 두므로 null로 지워야 옛 판이 남지 않는다
+        print("지울 것(게시 files에 null): " + " ".join(f"project/{p}" for p in stale))
     manifest = {v[0]: os.path.abspath(v[1]) for v in imgs.done.values()}
     with open(os.path.join(folder, "manifest.json"), "w", encoding="utf-8") as f:
         json.dump(manifest, f, ensure_ascii=False, indent=2)

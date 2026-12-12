@@ -27,9 +27,11 @@
 python3 render.py canvas <data.json> --canvas-out <폴더> [--doc-url <url>] [--batch 5]
 python3 core/bind_assets.py <폴더>/manifest.json <폴더>/uploads.json <폴더>
 ```
-- 폴더: `project/canvas.json`, `project/Main.dc.html`(요약), `project/B<N>-<id>.dc.html`(판마다), `assets/*.jpg`, `manifest.json`(파일이름 → 로컬 경로).
+- 폴더: `project/canvas.json`, `project/Main.dc.html`(요약), `project/B-<id>.dc.html`(판마다, id만이라 판을 끼우거나 빼도 다른 판 이름은 그대로. id가 정리 뒤 겹치면 `B<N>-<id>`), `assets/*.jpg`, `manifest.json`(파일이름 → 로컬 경로).
 - 배치는 자동: Main (0,0), 요약 메모는 Main 오른쪽에 3개씩, 판은 2열 격자(줄 사이 120px), 판 메모는 판 오른쪽 40px에 세로로. 겹치면 종료 1.
 - 출력 마지막 줄들: 판·메모·이미지 수, `업로드 N`(25장씩), `게시 1: canvas.json Main` / `게시 2~: 판 묶음`(기본 5개).
+- 같은 폴더에 다시 렌더해 빠진 판이 있으면 `지울 것(게시 files에 null): project/…`를 출력한다. 게시본은 files에서 빠진 파일을 남기므로 다음 게시에 그 경로를 `null`로 넘겨 지운다.
+- `경고: 잘린 캡처 의심`·`빈 캡처 의심`이면 캡처가 화면 밖을 찍은 것이다. 요소를 화면 안으로 스크롤하거나 창을 키워 다시 찍는다(원래 여백이면 그대로).
 - 이미지는 `src="__ASSET__<파일이름>__"` 자리표시로 들어간다. 다시 렌더하면 자리표시가 되살아나므로 같은 `uploads.json`으로 bind를 다시 한다. 출력의 「새로 올릴 것」은 `<폴더>/uploads.json`에 없는 이미지만 센다.
 
 ## 게시·댓글 흐름
@@ -38,7 +40,7 @@ python3 core/bind_assets.py <폴더>/manifest.json <폴더>/uploads.json <폴더
 3. `root=<폴더>`로 출력의 `게시 1`(`project/canvas.json`+`project/Main.dc.html`)을 한 번에.
 4. 출력의 `게시 2~`를 묶음마다 한 번에. 실패한 묶음만 다시.
 5. owner에게 캔버스 링크와 한 줄: 「메모마다 댓글로 OK 또는 수정 요청, 'Claude에게 보내기'」.
-6. 댓글은 `ArtifactComments`로 읽고 답한다. 수정이면 data.json만 고쳐 다시 렌더 → 새 이미지만 업로드해 `uploads.json`에 더함 → bind → 바뀐 판(과 배치가 바뀌면 canvas.json)만 게시.
+6. 댓글은 `ArtifactComments`로 읽고 답한다. 수정이면 data.json만 고쳐 다시 렌더 → 새 이미지만 업로드해 `uploads.json`에 더함 → bind → 바뀐 판(과 배치가 바뀌면 canvas.json)만 게시. 출력에 `지울 것`이 있으면 그 경로를 `null`로 같이 넘긴다.
 7. 확인이 끝나면 결론을 댓글로 남긴다. 간단 변경은 댓글 OK가 간이 스펙 승인이고, 구현 착수는 따로 지시를 받는다.
 
 ## 규칙
