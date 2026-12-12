@@ -11,7 +11,8 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const fx = f => readFileSync(join(HERE, 'fixtures', f), 'utf8');
 const rules = probs => probs.map(p => p[0]);
 
-// good: :root tokens (also inside @media), ID selector #bad, comments, #anchor, currentColor all pass
+// good: :root tokens (inside @media, :root[attr]), ID selector #bad, url(#id), var(--text-white), comments, #anchor,
+// <a href> to a site, data-state written as text, currentColor all pass
 assert.deepEqual(check(fx('good.html')), []);
 
 // external: <link>, @import, url(), <img src> each caught
@@ -21,6 +22,11 @@ assert.deepEqual(rules(ext), ['external', 'external', 'external', 'external'], J
 // colour: hex and rgba() in CSS, style="" and SVG fill each caught; :root ones not
 const col = check(fx('bad-colour.html'));
 assert.deepEqual(col.map(p => p[1].split(' ')[0]).sort(), ['#333', '#e00', '#fafafa', 'rgba('].sort(), JSON.stringify(col));
+
+// inline: local stylesheet/script; colour: `:root .card` rule, colour name, color(); external: 2nd srcset entry
+const inl = check(fx('bad-inline.html'));
+assert.deepEqual(inl.map(p => p[0] + ' ' + p[1].split(' ')[0]).sort(),
+  ['colour #222', 'colour color(', 'colour white', 'external https://cdn.example.com/b.png', 'inline ./tokens.css', 'inline app.js'], JSON.stringify(inl));
 
 // state, tokens, doctype, viewport
 const st = check(fx('bad-state.html'));
@@ -32,7 +38,10 @@ const cli = (...a) => spawnSync('node', [join(HERE, 'check.mjs'), ...a], { encod
 assert.equal(cli(join(HERE, 'fixtures', 'good.html')).status, 0);
 const dir = cli(join(HERE, 'fixtures'));
 assert.equal(dir.status, 1);
-assert.match(dir.stdout, /checked 4, failed 3/);
+assert.match(dir.stdout, /checked 5, failed 4/);
 assert.equal(cli().status, 2);
+assert.equal(cli(join(HERE, 'fixtures', 'nope.html')).status, 2);
+assert.equal(cli(join(HERE, 'fixtures'), '--states').status, 2);
+assert.equal(cli(join(HERE, 'fixtures', 'bad-state.html'), '--states', 'default', ).status, 1);
 
 console.log('selftest ok');

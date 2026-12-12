@@ -18,23 +18,26 @@
 
 ## 3. 점검과 캡처
 
+`S`는 이 스킬 폴더, `M`은 결과 폴더(`mockup-<slug>`)의 절대 경로. ui-ux-polish·artifact는 이 스킬과 같은 스킬 폴더에 설치돼 있다고 본다(`$S/../ui-ux-polish`). 다른 곳이면 그 경로로 바꾼다.
+
 ```sh
-node scripts/check.mjs mockup-<slug>/                    # 종료 0까지 고침
-cd mockup-<slug> && python3 -m http.server 8765 &        # 캡처용 로컬 서버 (끝나면 끈다)
-UX=~/.claude/skills/ui-ux-polish/scripts
-node $UX/capture.mjs http://127.0.0.1:8765/A.html --out shots/A --viewports 1440x600,390x600
-node $UX/capture.mjs http://127.0.0.1:8765/B.html --out shots/B --viewports 1440x600,390x600
+UX=$S/../ui-ux-polish/scripts
+node $S/scripts/check.mjs $M                                          # 종료 0까지 고침
+python3 -m http.server 8765 --bind 127.0.0.1 --directory $M &         # 캡처용 로컬 서버 (끝나면 끈다)
+node $UX/capture.mjs http://127.0.0.1:8765/A.html --out $M/shots/A --viewports 1440x600,390x600
+node $UX/capture.mjs http://127.0.0.1:8765/B.html --out $M/shots/B --viewports 1440x600,390x600
 ```
 
 - 창 높이는 600으로 둔다. 캡처는 전체 페이지라 내용만큼 길어지고, 내용이 창보다 짧으면 아래가 빈 여백으로 찍혀 canvas가 「잘린 캡처 의심」을 낸다. 그래서 시안에 `vh` 단위를 쓰지 않는다.
-- 통과 기준(capture 출력 한 줄씩): `contrast fails 0`, `page h-scroll false`, `clipped 0`, `console 0`, `broken img 0`. 실패면 시안을 고치고 다시 찍는다. 대비 쌍만 따로 볼 때는 `node $UX/contrast.mjs <글자색> <배경색>`.
+- 통과 기준(capture 출력 한 줄씩): `contrast fails 0`, `page h-scroll false`, `console 0`, `broken img 0`, `clipped`는 `metrics.json`의 `clipped[].kind`가 `ellipsis`·`line-clamp`(의도한 말줄임)인 것만 남아야 한다. `scroll-x`(숨은 가로 스크롤)·`clipped-x`·`clipped-y`·`text-overflows-box`는 고친다. 실패면 시안을 고치고 다시 찍는다.
+- 대비 쌍만 따로 볼 때는 `node $UX/contrast.mjs <글자색> <배경색>`(hex만 받는다. rgb는 hex로 바꿔서).
 - `small targets`는 시안에서는 참고만(구현 때 컴포넌트 크기를 따른다).
 - 종료 3(ego-browser 없음)이면 ego-browser 스킬로 같은 주소를 1440·390에서 전체 화면 캡처하고, 대비는 토큰 쌍을 `contrast.mjs`로 확인한다. 보고에 「측정 없이 캡처만」이라고 적는다.
-- 캡처는 안마다 1440 한 장을 직접 본다. 390은 숫자가 이상하거나 표가 있을 때 본다.
+- `shots/*/w1440.png`는 안마다 한 장 직접 본다. 390은 숫자가 이상하거나 표가 있을 때 본다.
 
 ## 4. 비교판 (artifact canvas)
 
-artifact 스킬의 `kinds/canvas/reference.md` 흐름(렌더 → 업로드 → bind → 게시)을 그대로 쓴다. data.json은 손으로 쓴다:
+artifact 스킬의 `kinds/canvas/reference.md` 흐름(렌더 → 업로드 → bind → 게시)을 그대로 쓴다. data.json은 `$M/canvas/data.json`에 손으로 쓴다(이미지 경로는 data.json 기준이라 `../shots/…`):
 
 ```json
 { "title": "<화면> 시안 비교",
@@ -53,9 +56,10 @@ artifact 스킬의 `kinds/canvas/reference.md` 흐름(렌더 → 업로드 → b
 ```
 
 ```sh
-python3 ~/.claude/skills/artifact/render.py canvas mockup-<slug>/canvas/data.json --canvas-out mockup-<slug>/canvas/out
+python3 $S/../artifact/render.py canvas $M/canvas/data.json --canvas-out $M/canvas/out
 ```
 
 - 경고 「잘린·빈 캡처 의심」은 0이어야 한다. 나오면 그 안을 다시 찍는다.
+- canvas 산출물(`canvas/out`의 `.dc.html`·이미지)은 열지 않고 렌더 출력으로 판단한다.
 - Artifact 도구가 없으면(Codex) 렌더까지 하고, 캡처 경로와 방향 카드 표로 고르게 한다.
 - owner가 고르면 그 결론을 canvas 댓글에 남기고 handoff로 넘어간다.

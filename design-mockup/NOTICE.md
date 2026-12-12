@@ -10,7 +10,7 @@ No third-party text or code is copied into this skill. The projects below inform
 | [oil-oil/oil-ui](https://github.com/oil-oil/oil-ui) | MIT | Direction cards in text before rendering; shared sample data; first screen only; side-by-side comparison |
 | [Nutlope/variate](https://github.com/Nutlope/variate) | MIT | Several real variants of one screen; the one kept becomes the basis for the code |
 | [pbakaus/impeccable](https://github.com/pbakaus/impeccable) | Apache-2.0 | Shaping a design before building and critiquing it afterwards |
-| [W3C Design Tokens Format Module 2025.10](https://www.designtokens.org/tr/2025.10/) | W3C Community Group Final Report | Token format used in the handoff (`$type`, `$value`, `$description`) |
+| [W3C Design Tokens Format Module 2025.10](https://www.designtokens.org/tr/2025.10/) | W3C Community Final Specification Agreement (Community Group Final Report) | Token format used in the handoff (`$type`, `$value`, `$description`) |
 
 ## Optional assets (not bundled)
 

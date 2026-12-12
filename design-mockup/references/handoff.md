@@ -13,7 +13,7 @@
 
 ## 1. 토큰
 
-기존 토큰은 이름만, 새 토큰은 값까지(W3C Design Tokens Format 2025.10).
+기존 토큰은 이름만, 새 토큰은 값까지(W3C Design Tokens Format 2025.10: 색 `$value`는 `colorSpace`·`components`(0~1)·`hex` 객체, 길이는 `{"value": 16, "unit": "px"}`).
 
 | 쓰임 | 토큰 | 새로? |
 |---|---|---|
@@ -21,8 +21,10 @@
 | 선택 행 배경 | `--row-selected` | **새로 (큰 변경)** |
 
 ```json
-{ "color": { "row-selected": { "$type": "color", "$value": "#eef4ff",
-  "$description": "목록에서 선택한 행 배경. --text와 대비 15.2:1" } } }
+{ "color": { "row-selected": { "$type": "color",
+  "$value": { "colorSpace": "srgb", "components": [0.933, 0.957, 1], "hex": "#eef4ff" },
+  "$description": "목록에서 선택한 행 배경. --text와 대비 14.31:1" } },
+  "space": { "panel-gap": { "$type": "dimension", "$value": { "value": 16, "unit": "px" } } } }
 ```
 
 ## 2. 컴포넌트 매핑
@@ -58,7 +60,7 @@
 
 ## 규칙
 
-- 「새로」 칸이 하나라도 있으면 구현 스펙에서 큰 변경으로 따로 승인받는다(ui-ux-polish build §1과 같은 기준).
-- 토큰 대비는 `contrast.mjs`로 잰 값을 `$description`에 적는다.
+- 「새로」 칸이 하나라도 있으면 구현 스펙에서 큰 변경으로 따로 승인받는다(ui-ux-polish `references/design-quality.md` 「Build mode」 1번과 같은 기준).
+- 토큰 대비는 ui-ux-polish `contrast.mjs`(hex만 받음)로 잰 값을 `$description`에 적는다.
 - 문구는 시안에 쓴 실제 문구를 그대로 옮긴다(상태 이름·버튼 동사).
 - handoff를 owner에게 보여 주고 끝낸다. 구현 착수는 따로 지시를 받는다.
