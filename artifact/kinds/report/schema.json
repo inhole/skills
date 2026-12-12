@@ -23,7 +23,7 @@
   "definitions": {
     "block": {"type": "object", "required": ["type"], "additionalProperties": false,
       "properties": {
-        "type": {"enum": ["text", "table", "list", "callout", "image", "steps", "stats", "details"]},
+        "type": {"enum": ["text", "table", "list", "callout", "image", "pair", "steps", "stats", "details"]},
         "text": {"type": "string"}, "title": {"type": "string"},
         "tone": {"enum": ["info", "warn", "danger", "ok"]},
         "columns": {"type": "array", "minItems": 1, "items": {"type": "string"}},
@@ -32,8 +32,8 @@
           "properties": {"title": {"type": "string"}, "text": {"type": "string"}, "value": {"type": ["string", "number"]}, "tone": {"enum": ["info", "warn", "danger", "ok"]}}}},
         "ordered": {"type": "boolean"},
         "src": {"type": "string"}, "src_phone": {"type": "string"}, "alt": {"type": "string"}, "caption": {"type": "string"},
-        "marks": {"type": "array", "items": {"type": "object", "required": ["x", "y", "w", "h", "label"], "additionalProperties": false,
-          "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "w": {"type": "number"}, "h": {"type": "number"}, "label": {"type": "string"}, "tone": {"enum": ["info", "warn", "danger", "ok"]}}}}
+        "marks": {"$ref": "marks"},
+        "before": {"$ref": "image"}, "after": {"$ref": "image"}
       },
       "x-variants": {"key": "type", "schemas": {
         "text": {"required": ["text"]},
@@ -41,9 +41,15 @@
         "list": {"required": ["items"]},
         "callout": {"required": ["text"]},
         "image": {"required": ["src", "alt"]},
+        "pair": {"required": ["before", "after"]},
         "steps": {"required": ["items"]},
         "stats": {"required": ["items"]},
         "details": {"required": ["title"]}
-      }}}
+      }}},
+    "image": {"type": "object", "required": ["src", "alt"], "additionalProperties": false,
+      "properties": {"src": {"type": "string"}, "src_phone": {"type": "string"}, "alt": {"type": "string"}, "caption": {"type": "string"},
+        "label": {"type": "string"}, "marks": {"$ref": "marks"}}},
+    "marks": {"type": "array", "items": {"type": "object", "required": ["x", "y", "w", "h", "label"], "additionalProperties": false,
+      "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "w": {"type": "number"}, "h": {"type": "number"}, "label": {"type": "string"}, "tone": {"enum": ["info", "warn", "danger", "ok"]}}}}
   }
 }
