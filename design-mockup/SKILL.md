@@ -17,7 +17,7 @@ description: 새 화면·새 기능 화면을 코드로 만들기 전에 디자�
 | 비교판·보고 문서 렌더 | artifact (이 스킬은 data.json만 쓴다) |
 
 - 요구가 한 가지로 정해져 있고(참고 화면·기존 패턴 그대로) owner가 「하나만」이라고 하면 방향 카드 없이 1안만 렌더한다.
-- 새 화면은 API·DB·권한·돈이 함께 바뀌는 일이 많다. 그 스펙(`docs/global-rules.md` §6: 새 화면은 report 문서)은 spec-driven-dev를 따르고, 이 스킬의 결과(고른 안·handoff)는 그 스펙의 화면 절로 들어간다.
+- 새 화면은 API·DB·권한·돈이 함께 바뀌는 일이 많다. 그 스펙(`docs/global-rules.md` §6: 고른 안의 구현 기준과 API·DB·권한·돈 변경은 report 문서)은 spec-driven-dev를 따르고, 이 스킬의 결과(고른 안·handoff)는 그 스펙의 화면 절로 들어간다.
 
 ## 2. 흐름
 
