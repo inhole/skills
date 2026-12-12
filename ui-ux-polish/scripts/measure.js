@@ -1,4 +1,4 @@
-// In-page measurements for ui-polish: contrast, target size, overflow, clipping, aria-disabled, broken images, marks.
+// In-page measurements for ui-ux-polish: contrast, target size, overflow, clipping, aria-disabled, broken images, marks.
 // Pure DOM, no imports. The file is one function declaration with no trailing semicolon, so any browser tool can run it:
 //   evaluate(`(${source})()`)  or with marks  evaluate(`(${source})(${JSON.stringify([{ id: 'F1', selector: '#x' }])})`)
 // It returns the per-viewport fields described in references/screen-step.md (everything except console, network and axe).

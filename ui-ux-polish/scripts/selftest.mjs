@@ -14,7 +14,7 @@ import { ratio } from './contrast.mjs';
 import { diff } from './metrics-diff.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const tmp = mkdtempSync(join(tmpdir(), 'ui-polish-'));
+const tmp = mkdtempSync(join(tmpdir(), 'ui-ux-polish-'));
 
 // contrast: known WCAG values
 assert.equal(ratio('#000', '#fff').toFixed(2), '21.00');
@@ -60,8 +60,10 @@ writeFileSync(join(spaced, 'x.json'), '{}');
 assert.equal(spawnSync('node', [join(HERE, 'metrics-diff.mjs'), join(spaced, 'x.json'), join(spaced, 'b.json')]).status, 1);
 
 // capture without ego-browser: exit 3 and one JSON line, so the review goes on code-only
-const noEgo = spawnSync('node', [join(HERE, 'capture.mjs'), 'http://127.0.0.1:9/', '--out', join(tmp, 'none')], { encoding: 'utf8', env: { ...process.env, UI_POLISH_EGO: join(tmp, 'no-such-ego') } });
+const noEgo = spawnSync('node', [join(HERE, 'capture.mjs'), 'http://127.0.0.1:9/', '--out', join(tmp, 'none')], { encoding: 'utf8', env: { ...process.env, UI_UX_POLISH_EGO: join(tmp, 'no-such-ego') } });
 assert.equal(noEgo.status, 3, noEgo.stdout + noEgo.stderr);
+const { UI_UX_POLISH_EGO: _, ...envOld } = process.env; // older name still read
+assert.equal(spawnSync('node', [join(HERE, 'capture.mjs'), 'http://127.0.0.1:9/', '--out', join(tmp, 'none-old')], { env: { ...envOld, UI_POLISH_EGO: join(tmp, 'no-such-ego') } }).status, 3, 'UI_POLISH_EGO fallback');
 assert.ok(JSON.parse(noEgo.stdout).skipped);
 // browser zoom: cancelled zoom is a note and exit 0; zoom still on (scale ≠ 1) is exit 4. A fake ego writes the result file.
 const fakeEgo = join(tmp, 'fake-ego');
@@ -73,7 +75,7 @@ let s = ''; process.stdin.on('data', d => s += d).on('end', () => {
   fs.writeFileSync(C.out + '/.capture-result.json', JSON.stringify({ viewports: [{ ...v, browserZoom: 0.9, scale: Number(process.env.FAKE_SCALE) }] }));
 });
 `, { mode: 0o755 });
-const zoomRun = scale => spawnSync('node', [join(HERE, 'capture.mjs'), 'http://127.0.0.1:9/', '--out', join(tmp, 'zoom' + scale), '--viewports', '1440x900'], { encoding: 'utf8', env: { ...process.env, UI_POLISH_EGO: fakeEgo, FAKE_SCALE: String(scale) } });
+const zoomRun = scale => spawnSync('node', [join(HERE, 'capture.mjs'), 'http://127.0.0.1:9/', '--out', join(tmp, 'zoom' + scale), '--viewports', '1440x900'], { encoding: 'utf8', env: { ...process.env, UI_UX_POLISH_EGO: fakeEgo, FAKE_SCALE: String(scale) } });
 const zoomOk = zoomRun(1.00000002);
 assert.ok(zoomOk.status === 0 && /browser zoom 90% .* cancelled/.test(zoomOk.stdout) && !/could not/.test(zoomOk.stdout), zoomOk.stdout + zoomOk.stderr);
 const zoomOn = zoomRun(0.9);

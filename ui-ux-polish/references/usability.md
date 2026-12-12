@@ -1,6 +1,6 @@
 # Easy to see, easy to learn
 
-A screen can pass every measurement and still be hard to use. This file holds the two judgement axes every mode reports per screen (§1, §3), the task walk that tests them (§2), and six defect types that must be checked on every review (§4).
+A screen can pass every measurement and still be hard to use. UI is how it looks (S); UX is how well people get the task done (L, the task walk, D1–D6). This file holds the two judgement axes every mode reports per screen (§1, §3), the task walk that tests them (§2), and six defect types that must be checked on every review (§4).
 
 ## 1. Criteria
 
@@ -15,8 +15,11 @@ A screen can pass every measurement and still be hard to use. This file holds th
 
 - **L1 Consistency**: the same job has the same name, place and look as on the app's other screens (save button position; not "Delete" here and "Remove" there). Compare with one similar screen of the same app; if none is found, write "L1 not checked".
 - **L2 Names**: buttons, menus and titles say what they do: verb + object ("Issue coupon"). No vague words ("OK", "Process"), internal terms or abbreviations. The user can predict the result before clicking.
-- **L3 Next step**: on arrival one thing to do is visible; after finishing, the next step (back to list, do another) is visible. An empty screen says what fills it.
-- **L4 Mistakes**: irreversible actions ask first or offer undo. Error messages say what, why and how to fix, and keep the input.
+- **L3 Next step**: on arrival one thing to do is visible; after finishing, the next step (back to list, do another) is visible. An empty screen says what fills it, and a first-time user gets the one hint they need (what this screen is for, where to start).
+- **L4 Mistakes**: invalid input is prevented up front (limits, disabled until valid, formats shown); irreversible actions ask first or offer undo. Error messages say what, why and how to fix, and keep the input.
+- **L5 Information structure**: the user finds the screen and the thing they want from the menu or the previous screen without knowing the URL; the current place is visible (title, selected menu, breadcrumb), and the way back is obvious.
+- **L6 Feedback**: every action shows what happened: working (busy state, button disabled while saving), success (message or visible change), failure (message with the next step). A click with no visible change is a defect.
+- **L7 Steps**: the task takes close to the minimum operations; no step that only repeats information, re-asks for known values or makes the user copy something from one screen to another.
 
 ## 2. Task walk
 
@@ -24,8 +27,8 @@ Do this when a URL is available, **before reading the code**, as a first-time us
 
 1. One sentence for the task: "<role> finishes <what>" (an operator refunds one order). If the user gives none, take the job of the screen's primary button and write it in the report.
 2. Start conditions: start URL, account role, data state, width (1440 by default, 390 when phones matter).
-3. Do the task in ego-browser. Screenshot every step (`page.screenshot`) and count operations: clicks, fields filled, selections, scrolls made to search.
-4. Record every hesitation: **blocked** (cannot continue alone), **confused** (wrong click, or more than ~2 s searching), **confusing word** (word → expected meaning → what it did).
+3. Start from the app's first screen or menu, not a deep link, unless the task really starts there (tests L5). Do the task in ego-browser. Screenshot every step (`page.screenshot`) and count operations: clicks, fields filled, selections, scrolls made to search.
+4. After each action, note whether working, success or failure was visible (L6). Record every hesitation: **blocked** (cannot continue alone), **confused** (wrong click, or more than ~2 s searching), **confusing word** (word → expected meaning → what it did).
 5. Mistake test: pick one action that looks irreversible and check for a confirm or undo. Change data only in local or staging test data, never production; if you would rather not change it, stop at the confirm dialog.
 6. Afterwards count the minimum operations (someone who knows the path) and compare with the actual count.
 7. Each blocked or confused point becomes a candidate with source `walk`; triage confirms it with the cause in code (`file:line`).

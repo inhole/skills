@@ -14,7 +14,7 @@ Before changing anything, write a short inventory (5–10 lines, kept in the rep
 
 ## 3. Find and plan
 
-1. Run review steps 1–3 (task walk, code, screen, verify) plus design-quality.md §2 and the D1–D6 check (usability.md §4) on the target. Only confirmed or partial findings go forward. Note the screen verdicts (usability.md §3): they are the "before" of the report.
+1. Run review steps 0b–3 (task walk, code, screen, verify) plus design-quality.md §2 and the D1–D6 check (usability.md §4) on the target. Only confirmed or partial findings go forward. Note the screen verdicts (usability.md §3): they are the "before" of the report.
 2. Write the plan, one row per change, most severe first:
 
 | # | Change | Why (finding / principle) | What the user will see | Files | Size |
@@ -24,11 +24,12 @@ Before changing anything, write a short inventory (5–10 lines, kept in the rep
 
    "Why" may cite a finding, a D type or a verdict item (L2, S4).
 
-3. Approval. If the project has a change process (for example the `spec-driven-dev` skill or a ticket/spec rule), follow it: the plan is the spec's "change" section. Without one:
+3. **Stop at a proposal, always** (with or without a change process): when a row changes the screen flow (a new screen; adding, removing or reordering screens or steps; where a button or menu leads), an API, permissions, stored data or a money calculation, do not edit code. Make the mockup with the `artifact` report kind (problem, walk evidence, proposed flow, what changes where) and hand it over as a proposal; list it under "not fixed: proposal" in the report. A UX fix that only changes how an existing screen looks (a success message, a busy state, a label) goes on through steps 4–5.
+4. Approval. If the project has a change process (for example the `spec-driven-dev` skill or a ticket/spec rule), follow it: the plan is the spec's "change" section. Without one:
    - **Ask first** when any row is *large*: a shared component or token changes, layout structure moves, copy changes (names, status labels: D5), a column or field is removed (D2), a sort order changes (D3), a new component is needed, more than one screen changes, or behaviour changes (what a click does, what is shown to whom).
    - *Small* rows (class, spacing, token swap, missing state, `min-height`, wrap rules inside the target screen) may go ahead; list them in the report.
    - Never mix a large row into a batch of small ones to skip the question.
-4. Mockup before code. When a row changes what the screen looks like beyond small rows, show a mockup before editing, together with the step 3 question (one question, not two): for a change to an existing screen that touches only the web, the `artifact` skill's canvas kind (a board with the current shot plus a `kind: "mockup"` board for after, notes carrying F and D numbers); for a new screen, or a change that involves an API, database, permissions or money calculation, the `artifact` report kind. Without the `artifact` skill, ask with the plan table and the current shots. Small rows alone need no mockup; list them in the report.
+5. Mockup before code. When a row changes what the screen looks like beyond small rows, show a mockup before editing, together with the step 4 question (one question, not two): the `artifact` skill's canvas kind (a board with the current shot plus a `kind: "mockup"` board for after, notes carrying F and D numbers). Rows that need the report kind were stopped at step 3. Without the `artifact` skill, ask with the plan table and the current shots. Small rows alone need no mockup; list them in the report.
 
 ## 4. Before capture
 
@@ -73,4 +74,4 @@ node scripts/metrics-diff.mjs <dir>/before/metrics.json <dir>/after/metrics.json
 4. Changes table: `# | Change | Before → after (number or screenshot) | file:line | Finding`.
 5. Metrics delta (`metrics-diff.mjs` output) and the report path if made.
 6. Lint / test results.
-7. D-check line after the change, then not fixed: findings left for later, with reason (large, needs decision, out of scope).
+7. D-check line after the change, then not fixed: findings left for later, with reason (large, needs decision, proposal: flow/API/permissions/data/money, out of scope).

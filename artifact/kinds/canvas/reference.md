@@ -48,8 +48,8 @@ python3 core/bind_assets.py <폴더>/manifest.json <폴더>/uploads.json <폴더
 - Design 타입 지침은 판을 스크립트로 만들지 말라고 하지만, 이 생성기는 지침의 판 형식 그대로(support.js 줄, `x-dc`·`helmet`, 고정 w×h 루트, `$preview` 스크립트) 손으로 고칠 수 있는 정적 HTML을 쓴다. 게시 뒤 작은 수정은 판 파일을 직접 고쳐도 된다.
 - 판 규칙 검사(`core/canvas.py` `check_canvas`)가 실패하면 Design 타입 지침이 바뀌었을 수 있다. 스킬 피드백에 적는다.
 
-## ui-polish 결과를 옮길 때 (손 변환)
-| ui-polish | canvas data.json |
+## ui-ux-polish 결과를 옮길 때 (손 변환)
+| ui-ux-polish | canvas data.json |
 |---|---|
 | 화면 하나(캡처 1440·390) | 판 하나, `images` 두 개(PC `width` 855, 휴대폰 375, 긴 캡처는 `crop_h`) |
 | finding | 그 화면 판의 메모 한 개(`F<n> 심각도 · 문제\n근거\n고칠 방향`) |

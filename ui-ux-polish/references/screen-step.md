@@ -20,11 +20,11 @@ Each output line starts with `png 1440x900 doc 1440x2200 vp 1440 scale 1`: image
 
 Pages see `prefers-reduced-motion: reduce` and CSS animations are frozen. Charts that animate in JS (recharts and the like) can still be caught half drawn: if a chart looks empty or partial on the screenshot, run again with `--settle-ms 1500`.
 
-Run it from the project root so the optional `axe-core` resolves from the project. `UI_POLISH_EGO` overrides the `ego-browser` command. Exit code 3 prints `{"skipped":true,"reason":…}` (ego-browser missing, not running, or needs an update): tell the user the screen step was skipped and why, then continue with code-only review. Install or upgrade Ego Lite only with the user's approval (see the ego-browser skill).
+Run it from the project root so the optional `axe-core` resolves from the project. `UI_UX_POLISH_EGO` overrides the `ego-browser` command. Exit code 3 prints `{"skipped":true,"reason":…}` (ego-browser missing, not running, or needs an update): tell the user the screen step was skipped and why, then continue with code-only review. Install or upgrade Ego Lite only with the user's approval (see the ego-browser skill).
 
 Hooks get an **ego-browser Page**, not a Playwright page: `goto`, `click`, `fill`, `press`, `waitForSelector`, `waitForURL`, `evaluate`, `cdp` (run `ego-browser skill` for the list). No `locator()`, `getByRole()` or `route()`. Stub data with an init script: `page.cdp('Page.addScriptToEvaluateOnNewDocument', { source: 'window.fetch = …' })`, or with the app's own fixtures.
 
-Logged-in pages: ego uses the user's default Ego Lite profile, so a session the user already has works as is. If the session lives in another profile, pass `--profile <id or name>` (or set `UI_POLISH_EGO_PROFILE`); a wrong value exits 1 with `{"error":"profile not found","profiles":[...]}` listing the choices. If no profile has the session, ask the user to log in in Ego Lite rather than putting credentials in `--setup`.
+Logged-in pages: ego uses the user's default Ego Lite profile, so a session the user already has works as is. If the session lives in another profile, pass `--profile <id or name>` (or set `UI_UX_POLISH_EGO_PROFILE`); a wrong value exits 1 with `{"error":"profile not found","profiles":[...]}` listing the choices. If no profile has the session, ask the user to log in in Ego Lite rather than putting credentials in `--setup`.
 
 If `--setup` throws (a selector times out), the script prints one line `{"error":"setup failed","finalUrl","message","shot"}` and exits 1. Open `setup-error-w<width>.png`: a login page or empty shell at `finalUrl` means the session is missing.
 

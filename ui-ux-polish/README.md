@@ -1,14 +1,14 @@
-# ui-polish
+# ui-ux-polish
 
-Formerly `ui-review`. Project files named `ui-review.local.md` are still read.
+Formerly `ui-polish` and `ui-review`. Project files and environment variables with the old names (`ui-polish.local.md`, `ui-review.local.md`, `UI_POLISH_EGO*`) are still read.
 
-An agent skill that makes a web UI better. Three modes:
+An agent skill that makes a web screen better in both UI (how it looks) and UX (how well people finish their task). Three modes:
 
 - **review**: find and report defects (the four steps below).
 - **improve** (default for unclear requests): review, plan the fixes within the project's own tokens and components, edit the code, prove it with before/after captures, `metrics-diff.mjs` and a regression check (`references/improve.md`).
 - **build**: the design bar for a new screen or component (`references/design-quality.md`).
 
-Every mode judges each screen as easy to see and easy to learn (good / OK / bad, with screenshot evidence), walks the screen's main task as a first-time user, and checks six defect types that kept needing manual fixes: cut-off numbers, unneeded columns, unexpected sort order, off-centre thumbnails, false or confusing status text, inconsistent number formats (D1–D6, `references/usability.md`). Every finding carries its type.
+Every mode judges each screen as easy to see and easy to learn (good / OK / bad, with screenshot evidence), walks the screen's main task as a first-time user (finding the way, feedback after each action, mistake prevention, number of steps), and checks six defect types that kept needing manual fixes: cut-off numbers, unneeded columns, unexpected sort order, off-centre thumbnails, false or confusing status text, inconsistent number formats (D1–D6, `references/usability.md`). Every finding carries its type.
 
 Review runs in four steps:
 
@@ -24,8 +24,8 @@ Why both: code rules find semantics and state bugs precisely but cannot see rend
 Copy this folder to your skills directory, for example:
 
 ```bash
-cp -R ui-polish ~/.claude/skills/            # personal, all projects
-cp -R ui-polish <project>/.claude/skills/    # one project
+cp -R ui-ux-polish ~/.claude/skills/            # personal, all projects
+cp -R ui-ux-polish <project>/.claude/skills/    # one project
 ```
 
 Requirements:
@@ -36,15 +36,15 @@ Requirements:
 
 ## Use
 
-Ask the agent, e.g. "review the checkout page UI", "polish the profile screen on mobile" or "ui-polish src/pages/Profile.tsx at http://localhost:3000/profile". Scripts can also run alone:
+Ask the agent, e.g. "review the checkout page UI", "polish the profile screen on mobile" or "ui-ux-polish src/pages/Profile.tsx at http://localhost:3000/profile". Scripts can also run alone:
 
 ```bash
-node scripts/capture.mjs http://localhost:3000/profile --out ui-polish-out/before --setup open-tab.mjs
-node scripts/capture.mjs http://localhost:3000/profile --out ui-polish-out/after --setup open-tab.mjs
-node scripts/metrics-diff.mjs ui-polish-out/before/metrics.json ui-polish-out/after/metrics.json
+node scripts/capture.mjs http://localhost:3000/profile --out ui-ux-polish-out/before --setup open-tab.mjs
+node scripts/capture.mjs http://localhost:3000/profile --out ui-ux-polish-out/after --setup open-tab.mjs
+node scripts/metrics-diff.mjs ui-ux-polish-out/before/metrics.json ui-ux-polish-out/after/metrics.json
 node scripts/css-dupes.mjs src/styles
 node scripts/contrast.mjs '#868686' '#ffffff'
-node scripts/report.mjs findings.json --metrics ui-polish-out/after/metrics.json --out ui-polish-out/after/report.html
+node scripts/report.mjs findings.json --metrics ui-ux-polish-out/after/metrics.json --out ui-ux-polish-out/after/report.html
 ```
 
 `--setup` takes a module that brings the page to the state to review. `page` is an ego-browser Page (not Playwright; no `process.env` either, ego runs the script in its own process). Log-ins come from the user's Ego Lite profile.
@@ -59,14 +59,14 @@ export default async page => {
 
 ## Project rules
 
-Put `ui-polish.local.md` in the project root (or `.claude/` or `docs/`). Free-form markdown; for example:
+Put `ui-ux-polish.local.md` in the project root (or `.claude/` or `docs/`). Free-form markdown; for example:
 
 ```markdown
-# UI polish: project rules
+# UI/UX polish: project rules
 - Design system: tokens in src/styles/tokens.css. Report hard-coded colours outside it.
 - Language: Korean. English typography rules (… quotes, Title Case) do not apply.
 - Accepted: light theme only (no dark mode findings).
-- URL: http://localhost:3000, open the tab with scripts/ui-polish-setup.mjs, hide `nextjs-portal`.
+- URL: http://localhost:3000, open the tab with scripts/ui-ux-polish-setup.mjs, hide `nextjs-portal`.
 - Skip: src/legacy/**
 ```
 
