@@ -3,7 +3,10 @@
 // Usage: node report.mjs <findings.json> [--metrics <capture-dir>/metrics.json] [--out report.html]
 // Screenshot paths are written relative to the report, so keep the PNGs next to it (or pass paths that resolve from it).
 // findings.json: { title, target, date?, findings: [{ id, severity: high|medium|low, verdict: confirmed|partial|false-positive,
-//   location, problem, rule?, fix?, evidence?, selector?, marks?: [{ shot: "w1440.png", x, y, w, h }] }] }
+//   type?: D1–D6 (references/usability.md §4, shown as "—" when absent), source?: code|metric|screenshot|walk,
+//   location, problem, rule?, fix?, evidence?, selector?, marks?: [{ shot: "w1440.png", x, y, w, h }] }],
+//   verdict?: { screen?, see, learn, overall, shots?: ["w1440.png"], note? } or an array of them (usability.md §3),
+//   dchecks?: { D1: "F2", D2: "none", …, D6: "not checked (login)" } }
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 
@@ -37,8 +40,14 @@ const real = data.findings.filter(f => f.verdict !== 'false-positive');
 const fps = data.findings.filter(f => f.verdict === 'false-positive');
 const count = s => real.filter(f => f.severity === s).length;
 
-const row = f => `<tr id="f-${esc(f.id)}"><td><b>${esc(f.id)}</b></td><td><span class="sev ${esc(f.severity)}">${esc(SEV[f.severity] ?? f.severity)}</span></td><td><code>${esc(f.location)}</code></td><td>${esc(f.problem)}</td><td>${esc(f.rule)}</td><td>${esc(f.fix)}</td><td><span class="v ${esc(f.verdict)}">${esc(f.verdict)}</span> ${esc(f.evidence)}</td></tr>`;
-const table = list => `<div class="tw"><table><thead><tr><th>#</th><th>Severity</th><th>Location</th><th>Problem</th><th>Rule</th><th>Fix</th><th>Verdict · evidence</th></tr></thead><tbody>${list.map(row).join('')}</tbody></table></div>`;
+const row = f => `<tr id="f-${esc(f.id)}"><td><b>${esc(f.id)}</b></td><td><span class="sev ${esc(f.severity)}">${esc(SEV[f.severity] ?? f.severity)}</span></td><td>${esc(f.type ?? '—')}</td><td><code>${esc(f.location)}</code></td><td>${esc(f.problem)}</td><td>${esc(f.rule)}</td><td>${esc(f.fix)}</td><td><span class="v ${esc(f.verdict)}">${esc(f.verdict)}</span> ${esc(f.evidence)}</td></tr>`;
+const table = list => `<div class="tw"><table><thead><tr><th>#</th><th>Severity</th><th>Type</th><th>Location</th><th>Problem</th><th>Rule</th><th>Fix</th><th>Verdict · evidence</th></tr></thead><tbody>${list.map(row).join('')}</tbody></table></div>`;
+
+const verdicts = data.verdict ? [].concat(data.verdict) : [];
+const verdictHtml = verdicts.length ? `<h2>Screen verdict</h2><div class="tw"><table class="vt"><thead><tr><th>Screen</th><th>Easy to see</th><th>Easy to learn</th><th>Overall</th><th>Evidence</th></tr></thead><tbody>${verdicts.map(v =>
+  `<tr><td>${esc(v.screen ?? data.target ?? '')}</td><td>${esc(v.see)}</td><td>${esc(v.learn)}</td><td><b>${esc(v.overall)}</b></td><td>${esc([...(v.shots ?? []), v.note].filter(Boolean).join(' · '))}</td></tr>`).join('')}</tbody></table></div>` : '';
+const D = ['D1', 'D2', 'D3', 'D4', 'D5', 'D6'];
+const dHtml = data.dchecks ? `<p class="dline"><b>D-check</b> ${D.map(k => `${k} ${esc(data.dchecks[k] ?? 'not reported')}`).join(' · ')}</p>` : '';
 
 const shotHtml = s => {
   const marks = real.flatMap(f => (f.marks ?? []).filter(m => m.shot === s.key).map(m => ({ ...m, id: f.id, severity: f.severity })));
@@ -54,7 +63,7 @@ const html = `<!doctype html><html lang="${esc(data.lang ?? 'en')}"><head><meta 
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 system-ui,sans-serif}main{max-width:1200px;margin:0 auto;padding:24px 16px}
 h1{font-size:1.5rem;margin:0 0 4px}h2{font-size:1.15rem;margin:32px 0 8px}.meta{color:var(--muted)}
 .sum{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}.sum span{background:var(--chip);border-radius:8px;padding:6px 12px}
-.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:900px}th,td{border-bottom:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}th{font-size:.85rem;color:var(--muted)}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:900px}table.vt{min-width:600px}.dline{background:var(--chip);border-radius:8px;padding:8px 12px}th,td{border-bottom:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}th{font-size:.85rem;color:var(--muted)}
 code{font-size:.85em;word-break:break-all}.sev{font-weight:700}.sev.high{color:var(--high)}.sev.medium{color:var(--medium)}.sev.low{color:var(--low)}.v{font-weight:600}
 tr:target{outline:2px solid var(--fg)}.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;align-items:start}
 figure{margin:0}figcaption{color:var(--muted);margin-bottom:4px}.shot{position:relative;border:1px solid var(--line)}.shot img{display:block;width:100%;height:auto}
@@ -64,8 +73,10 @@ figure{margin:0}figcaption{color:var(--muted);margin-bottom:4px}.shot{position:r
 <h1>${esc(data.title ?? 'UI review')}</h1><p class="meta">${esc(data.target ?? '')} · ${esc(data.date ?? new Date().toISOString().slice(0, 10))}</p>
 <div class="sum"><span>High ${count('high')}</span><span>Medium ${count('medium')}</span><span>Low ${count('low')}</span><span>False positives ${fps.length}</span></div>
 ${data.summary ? `<p>${esc(data.summary)}</p>` : ''}
+${verdictHtml}
 ${shots.length ? `<h2>Screenshots</h2><div class="shots">${shots.map(shotHtml).join('')}</div>` : ''}
 ${['high', 'medium', 'low'].filter(count).map(s => `<h2>${SEV[s]}</h2>${table(real.filter(f => f.severity === s))}`).join('')}
+${dHtml}
 ${fps.length ? `<h2>False positives (checked and dropped)</h2>${table(fps)}` : ''}
 </main></body></html>`;
 writeFileSync(outPath, html);

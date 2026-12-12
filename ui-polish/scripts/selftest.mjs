@@ -88,6 +88,14 @@ execFileSync('node', [join(HERE, 'report.mjs'), join(tmp, 'findings.json'), '--m
 const html = readFileSync(join(tmp, 'report.html'), 'utf8');
 assert.equal(html.split('href="#f-F2"').length - 1, 2, 'two marks for F2');
 assert.ok(html.includes('href="#f-F1"') && html.includes('False positives (checked and dropped)'), 'report');
+assert.ok(!html.includes('Screen verdict') && !html.includes('D-check') && html.includes('<td>—</td>'), 'no verdict/dchecks: old shape, Type shows —');
+// verdict, finding type and D-check line (usability.md)
+writeFileSync(join(tmp, 'findings-v.json'), JSON.stringify({ title: 'selftest', target: 'list', verdict: { see: 'OK', learn: 'Bad', overall: 'Bad', shots: ['w390.png'], note: 'clawback shows Paid' },
+  dchecks: { D1: 'F1', D2: 'none', D3: 'none', D4: 'none', D5: 'F2' }, findings: [{ id: 'F1', severity: 'high', type: 'D1', verdict: 'confirmed', location: 'a', problem: 'amount cut' }, { id: 'F2', severity: 'high', type: 'D5', source: 'walk', verdict: 'confirmed', location: 'b', problem: 'Paid on clawback' }] }));
+execFileSync('node', [join(HERE, 'report.mjs'), join(tmp, 'findings-v.json'), '--out', join(tmp, 'report-v.html')]);
+const hv = readFileSync(join(tmp, 'report-v.html'), 'utf8');
+assert.ok(hv.includes('<th>Easy to learn</th>') && hv.includes('<td><b>Bad</b></td>') && hv.includes('w390.png · clawback shows Paid'), 'verdict row');
+assert.ok(hv.includes('<td>D5</td>') && hv.includes('D1 F1 · D2 none') && hv.includes('D6 not reported'), 'type column and D-check line');
 
 // --ego: capture a local page with known defects in ego-browser
 if (process.argv.includes('--ego')) {
