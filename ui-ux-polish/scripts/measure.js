@@ -31,7 +31,9 @@ function measure(markList = []) {
     const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) return false;
     const s = getComputedStyle(el); return s.visibility !== 'hidden' && s.display !== 'none' && Number(s.opacity) > 0;
   };
-  const text = el => (el.innerText || el.value || el.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ').slice(0, 60);
+  // Accessible name first (aria-labelledby → aria-label → text → <label>); value last, so a Radix checkbox is not named "on".
+  const ids = el => (el.getAttribute('aria-labelledby') || '').split(/\s+/).map(id => document.getElementById(id)?.innerText || '').join(' ');
+  const text = el => (ids(el).trim() || el.getAttribute('aria-label') || el.innerText || [...(el.labels || [])].map(l => l.innerText).join(' ') || el.value || '').trim().replace(/\s+/g, ' ').slice(0, 60);
 
   // Effective background from DOM ancestors. null = image/gradient underneath (check on the screenshot).
   const background = el => {
