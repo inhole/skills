@@ -105,6 +105,8 @@ if (process.argv.includes('--ego')) {
 <body style="margin:0;font:16px sans-serif">
 <p id="low" style="color:#9e9e9e">Low contrast text</p>
 <button id="tiny" style="width:16px;height:16px;padding:0">x</button>
+<button id="cb" type="button" role="checkbox" aria-checked="false" aria-label="Select row" value="on" style="width:16px;height:16px;padding:0"></button>
+<span id="lb">Row two</span><button id="cb2" type="button" role="checkbox" aria-labelledby="lb" aria-label="ignored" value="on" style="width:16px;height:16px;padding:0"></button>
 <div id="tabs" style="display:flex;overflow-x:auto;scrollbar-width:none;width:200px"><span style="flex:none;width:150px">Tab one long</span><span style="flex:none;width:150px">Tab two</span></div>
 <div id="cut" style="width:80px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">A very long title that is cut</div>
 <span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Screen reader only text</span>
@@ -132,6 +134,8 @@ const ac = new AbortController(); fetch('/slow', { signal: ac.signal }).catch(()
     const v = JSON.parse(readFileSync(join(out, 'metrics.json'), 'utf8')).viewports[0];
     assert.ok(v.contrast.some(c => c.ratio === 2.68 && c.samples[0].selector.includes('#low')), 'contrast');
     assert.ok(v.targets.some(t => t.selector.includes('#tiny')), 'target size');
+    const name = id => v.targets.find(t => t.selector === id)?.text;
+    assert.ok(name('#cb') === 'Select row' && name('#cb2') === 'Row two', 'checkbox named by aria-label / aria-labelledby, not value "on": ' + JSON.stringify(v.targets));
     const tabs = v.clipped.find(c => c.kind === 'scroll-x');
     assert.ok(tabs?.scrollbarHidden && tabs.cutChildren.length === 1, 'hidden scroller with cut item');
     assert.ok(v.clipped.some(c => c.kind === 'ellipsis' && c.selector.includes('#cut')), 'ellipsis');
