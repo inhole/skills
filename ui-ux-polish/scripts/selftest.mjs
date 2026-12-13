@@ -134,7 +134,7 @@ const ac = new AbortController(); fetch('/slow', { signal: ac.signal }).catch(()
     const v = JSON.parse(readFileSync(join(out, 'metrics.json'), 'utf8')).viewports[0];
     assert.ok(v.contrast.some(c => c.ratio === 2.68 && c.samples[0].selector.includes('#low')), 'contrast');
     assert.ok(v.targets.some(t => t.selector.includes('#tiny')), 'target size');
-    const name = id => v.targets.find(t => t.selector.includes(id))?.text;
+    const name = id => v.targets.find(t => t.selector === id)?.text;
     assert.ok(name('#cb') === 'Select row' && name('#cb2') === 'Row two', 'checkbox named by aria-label / aria-labelledby, not value "on": ' + JSON.stringify(v.targets));
     const tabs = v.clipped.find(c => c.kind === 'scroll-x');
     assert.ok(tabs?.scrollbarHidden && tabs.cutChildren.length === 1, 'hidden scroller with cut item');

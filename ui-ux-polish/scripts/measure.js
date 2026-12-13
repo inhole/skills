@@ -31,9 +31,10 @@ function measure(markList = []) {
     const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) return false;
     const s = getComputedStyle(el); return s.visibility !== 'hidden' && s.display !== 'none' && Number(s.opacity) > 0;
   };
-  // Accessible name first (aria-labelledby → aria-label → text → <label>); value last, so a Radix checkbox is not named "on".
+  const text = el => (el.innerText || el.value || el.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ').slice(0, 60);
+  // Controls by accessible name (aria-labelledby → aria-label → text → <label>), value last, so a Radix checkbox is not named "on".
   const ids = el => (el.getAttribute('aria-labelledby') || '').split(/\s+/).map(id => document.getElementById(id)?.innerText || '').join(' ');
-  const text = el => (ids(el).trim() || el.getAttribute('aria-label') || el.innerText || [...(el.labels || [])].map(l => l.innerText).join(' ') || el.value || '').trim().replace(/\s+/g, ' ').slice(0, 60);
+  const name = el => (ids(el).trim() || el.getAttribute('aria-label') || el.innerText || [...(el.labels || [])].map(l => l.innerText).join(' ') || el.value || '').trim().replace(/\s+/g, ' ').slice(0, 60);
 
   // Effective background from DOM ancestors. null = image/gradient underneath (check on the screenshot).
   const background = el => {
@@ -80,7 +81,7 @@ function measure(markList = []) {
     const s = getComputedStyle(el);
     if (el.tagName === 'A' && s.display === 'inline' && (el.parentElement?.innerText.trim().length ?? 0) > (el.innerText.trim().length + 2)) continue;
     const b = box(el);
-    if (b.w < 24 || b.h < 24) { if (targets.length < LIMIT) targets.push({ selector: sel(el), text: text(el), box: b }); }
+    if (b.w < 24 || b.h < 24) { if (targets.length < LIMIT) targets.push({ selector: sel(el), text: name(el), box: b }); }
     else if (innerWidth <= 480 && (b.w < 44 || b.h < 44)) advisory++;
   }
 
@@ -123,7 +124,7 @@ function measure(markList = []) {
   }
 
   // aria-disabled controls stay focusable and clickable; skipped by the contrast check, so list them for a state-clarity look.
-  const ariaDisabled = [...document.querySelectorAll('button[aria-disabled="true"],a[aria-disabled="true"],[role=button][aria-disabled="true"]')].filter(visible).slice(0, 20).map(el => ({ selector: sel(el), text: text(el), box: box(el) }));
+  const ariaDisabled = [...document.querySelectorAll('button[aria-disabled="true"],a[aria-disabled="true"],[role=button][aria-disabled="true"]')].filter(visible).slice(0, 20).map(el => ({ selector: sel(el), text: name(el), box: box(el) }));
   const brokenImages = [...document.images].filter(i => i.complete && i.naturalWidth === 0 && visible(i)).map(i => ({ src: i.currentSrc || i.src, selector: sel(i), box: box(i) }));
 
   const marks = markList.map(({ id, selector }) => {
