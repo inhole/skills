@@ -206,6 +206,14 @@ def canvas_errors(data):
     return errs
 
 
+def thin_after(data):
+    """결정 항목이 있는데 「바뀐 뒤」 판(before가 있거나 제목에 「바뀐 뒤」)이 캡처 없이 데이터 행 10개 미만 목업이면 그 판 id 목록."""
+    if not data.get("decisions"):
+        return []
+    after = [b for b in data["boards"] if b.get("before") or "바뀐 뒤" in b["title"]]
+    return [b["id"] for b in after if not b.get("images") and len(re.findall(r"<(?:tr|li)[\s>]", b.get("html", ""))) < 10]
+
+
 def canvas_board(b, imgs):
     """판 하나 → (w, h, body). 이미지 판은 PC·휴대폰 캡처를 가로로, 목업 판은 html 조각 그대로."""
     head = f'<h1 style="margin: 0; font-size: 28px">{c(b["title"])}</h1>'
@@ -335,6 +343,8 @@ def canvas_cli(data, path, rest):
             print("데이터 오류:", x)
         print(f"렌더하지 않음: {path} 오류 {len(errs)}개")
         return 2
+    for i in thin_after(data):
+        print(f"경고: 판 {i} 「바뀐 뒤」가 뼈대뿐(데이터 행 10개 미만 목업). 실제 구현 로컬 캡처(가짜 데이터 10행 이상, 빈·불러오는 중·연동 없음, 1440·좁은 폭)로 바꾸고 decisions와 하나씩 대조하세요")
     folder = os.path.abspath(a.canvas_out)
     canvas, files, sizes, rects = render_canvas(data, os.path.dirname(os.path.abspath(path)), folder)
     rc = 0
@@ -540,6 +550,16 @@ def selftest():
         b1, b2 = cj["boards"]["B-list.dc.html"], cj["boards"]["B-list-after.dc.html"]
         assert b1["y"] == b2["y"] and b2["x"] == b1["x"] + 520 + 40 + 380 + 80, (b1, b2)
         assert cj["notes"]["b1n1"]["fill"] == "orange" and "kind" not in cj["notes"]["b1n1"] and cj["v"] == 3
+        assert "뼈대뿐" not in r.stdout  # 결정 항목이 없으면 경고 없음
+        # ticket 칸은 받되 화면에는 안 보인다(#52). decisions가 있는데 바뀐 뒤 판이 뼈대뿐이면 경고, 10행 이상이면 경고 없음(#53)
+        cex = json.load(open(os.path.join(HERE, "kinds", "canvas", "example.json"), encoding="utf-8"))
+        cex.update(ticket="TK-9", decisions=["D1 · 총액 줄을 빼고 과정 길이를 적는다"])
+        r = run("canvas", j("ctk.json", cex), "--canvas-out", os.path.join(tmp, "ctk"))
+        assert r.returncode == 0 and "경고: 판 list-after 「바뀐 뒤」가 뼈대뿐" in r.stdout and "판 list " not in r.stdout, r.stdout
+        assert not any("TK-9" in open(os.path.join(tmp, "ctk", "project", f), encoding="utf-8").read() for f in os.listdir(os.path.join(tmp, "ctk", "project")))
+        cex["boards"][1]["html"] = "<table class=\"mk\">" + "<tr><td>행</td></tr>" * 10 + "</table>"
+        r = run("canvas", j("ctk2.json", cex), "--canvas-out", os.path.join(tmp, "ctk2"))
+        assert r.returncode == 0 and "뼈대뿐" not in r.stdout, r.stdout
         # 판을 빼고 같은 폴더에 다시 렌더 → 게시본에서 지울 옛 판을 알린다. 남은 판 이름은 그대로
         cex = json.load(open(os.path.join(HERE, "kinds", "canvas", "example.json"), encoding="utf-8"))
         cex["boards"] = [b for b in cex["boards"] if b["id"] != "list-after"]

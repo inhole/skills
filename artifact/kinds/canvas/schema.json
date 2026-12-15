@@ -5,6 +5,8 @@
   "properties": {
     "title": {"type": "string", "minLength": 1},
     "doc_url": {"type": "string"},
+    "ticket": {"type": "string"},
+    "decisions": {"type": "array", "items": {"type": "string", "minLength": 1}},
     "summary": {"type": "object", "additionalProperties": false,
       "properties": {"lead": {"type": "string"}, "lines": {"type": "array", "items": {"type": "string"}},
         "notes": {"type": "array", "items": {"$ref": "note"}}}},
