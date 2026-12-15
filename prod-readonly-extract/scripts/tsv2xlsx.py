@@ -4,8 +4,10 @@
 python3 tsv2xlsx.py <out.xlsx> <시트이름>=<file.tsv> [...]
 python3 tsv2xlsx.py --selftest
 
-- 첫 줄은 머리글(굵게). mysql -B 출력의 NULL은 빈 칸.
+- 첫 줄은 머리글(굵게·옅은 회색 음영). mysql -B 출력의 NULL은 빈 칸.
 - 숫자처럼 보여도 0으로 시작하거나(전화번호·코드) 15자리를 넘으면 글자로 둔다.
+- 숫자 셀은 천 단위 쉼표(정수 #,##0, 소수 #,##0.00). 머리글이 연도·년·월·일·year·month·id·번호·코드로 끝나는 열은 쉼표 없이 그대로.
+- 어느 칸이 소계·합계·총계·total로 시작하는 행은 통째로 굵게.
 - 결과 파일 권한은 600.
 """
 import os, re, sys, zipfile
@@ -13,6 +15,10 @@ from xml.sax.saxutils import escape
 
 NUM = re.compile(r"-?(0|[1-9]\d{0,14})(\.\d+)?")
 BAD_SHEET = re.compile(r"[:\\/?*\[\]]")
+PLAIN_COL = re.compile(r"(연도|년도|년|월|일|year|month|id|번호|코드)$", re.I)  # 쉼표를 붙이지 않는 열
+TOTAL = re.compile(r"\s*(소계|합계|총계|total|subtotal)", re.I)
+# 스타일 번호(styles.xml cellXfs 순서): 0 기본, 1 머리글, 2 정수, 3 소수, 4 굵게, 5 굵은 정수, 6 굵은 소수
+HEAD, INT, DEC, BOLD = 1, 2, 3, 4
 
 
 def col(i):
@@ -24,11 +30,13 @@ def col(i):
     return s
 
 
-def cell(ref, v, head):
-    style = ' s="1"' if head else ""
+def cell(ref, v, head, plain=False, bold=False):
     if v in ("", "NULL"):
         return ""
-    if not head and NUM.fullmatch(v):
+    num = not head and NUM.fullmatch(v)
+    s = HEAD if head else (DEC if "." in v else INT) + (3 if bold else 0) if num and not plain else BOLD if bold else 0
+    style = f' s="{s}"' if s else ""
+    if num:
         return f'<c r="{ref}"{style}><v>{v}</v></c>'
     v = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", v)
     return f'<c r="{ref}" t="inlineStr"{style}><is><t xml:space="preserve">{escape(v)}</t></is></c>'
@@ -36,8 +44,10 @@ def cell(ref, v, head):
 
 def sheet_xml(rows):
     out = []
+    plain = [bool(PLAIN_COL.search(h.strip())) for h in rows[0]] if rows else []
     for r, row in enumerate(rows):
-        cells = "".join(cell(f"{col(c)}{r + 1}", v, r == 0) for c, v in enumerate(row))
+        bold = r > 0 and any(TOTAL.match(v) for v in row)
+        cells = "".join(cell(f"{col(c)}{r + 1}", v, r == 0, c < len(plain) and plain[c], bold) for c, v in enumerate(row))
         out.append(f'<row r="{r + 1}">{cells}</row>')
     return ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
@@ -73,9 +83,12 @@ def write(out, sheets):
               + f'<Relationship Id="rId{len(sheets) + 1}" Type="{doc}/styles" Target="styles.xml"/></Relationships>')
     styles = (f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet {ns}>'
               '<fonts count="2"><font><sz val="11"/></font><font><b/><sz val="11"/></font></fonts>'
-              '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>'
+              '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'
+              '<fill><patternFill patternType="solid"><fgColor rgb="FFF2F2F2"/><bgColor indexed="64"/></patternFill></fill></fills>'
               '<borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs>'
-              '<cellXfs count="2"><xf/><xf fontId="1" applyFont="1"/></cellXfs>'
+              '<cellXfs count="7"><xf/><xf fontId="1" fillId="2" applyFont="1" applyFill="1"/>'
+              '<xf numFmtId="3" applyNumberFormat="1"/><xf numFmtId="4" applyNumberFormat="1"/><xf fontId="1" applyFont="1"/>'
+              '<xf numFmtId="3" fontId="1" applyNumberFormat="1" applyFont="1"/><xf numFmtId="4" fontId="1" applyNumberFormat="1" applyFont="1"/></cellXfs>'
               '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>')
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("[Content_Types].xml", "".join(ct))
@@ -105,9 +118,21 @@ def selftest():
     with zipfile.ZipFile(out) as z:
         s = z.read("xl/worksheets/sheet1.xml").decode()
         assert z.testzip() is None
-    assert '<c r="C2"><v>12000</v></c>' in s, s
+    assert '<c r="C2" s="2"><v>12000</v></c>' in s, s
     assert "0100000000</t>" in s and "<v>0100000000" not in s
     assert "a&lt;b&amp;c" in s and 'r="C3"' not in s and "<v>1.5</v>" in s
+    # 집계표: 연도·월 열은 쉼표 없음, 금액·건수는 #,##0, 머리글 음영·굵게, 소계·합계 행 굵게
+    agg = os.path.join(d, "agg.xlsx")
+    write(agg, [("집계", [["연도", "월", "구분", "금액", "건수"], ["2026", "11", "카드", "1234567", "12"], ["2026", "11", "소계", "1234567", "12"],
+                          ["2026", "12", "카드", "2500.5", "3"], ["합계", "", "", "3735067.5", "15"]])])
+    with zipfile.ZipFile(agg) as z:
+        s, st = z.read("xl/worksheets/sheet1.xml").decode(), z.read("xl/styles.xml").decode()
+    assert '<c r="A2"><v>2026</v></c><c r="B2"><v>11</v></c>' in s, s
+    assert '<c r="D2" s="2"><v>1234567</v></c><c r="E2" s="2"><v>12</v></c>' in s and '<c r="D4" s="3"><v>2500.5</v></c>' in s, s
+    assert '<c r="A1" t="inlineStr" s="1">' in s and '<c r="C3" t="inlineStr" s="4">' in s and '<c r="D3" s="5">' in s and '<c r="A3" s="4"><v>2026</v>' in s, s
+    assert '<c r="A5" t="inlineStr" s="4">' in s and '<c r="D5" s="6">' in s and '<c r="A4"><v>2026</v>' in s, s
+    xfs = re.findall(r"<xf[ />][^>]*>", st.split("<cellXfs")[1])
+    assert 'fillId="2"' in xfs[HEAD] and 'fontId="1"' in xfs[HEAD] and 'numFmtId="3"' in xfs[INT] and 'numFmtId="3" fontId="1"' in xfs[INT + 3], xfs
     assert oct(os.stat(out).st_mode & 0o777) == "0o600"
     print("selftest 통과")
 
