@@ -19,7 +19,7 @@ python3 scripts/tsv2xlsx.py out.xlsx 명단=list.tsv 조건=cond.tsv
 python3 scripts/tsv2xlsx.py --selftest
 ```
 
-머리글 굵게, 숫자는 숫자 셀, 0으로 시작하는 값(전화·코드)은 글자 셀, `NULL`은 빈 칸, 파일 권한 600.
+머리글 굵게·옅은 음영, 숫자는 숫자 셀(천 단위 쉼표, 연도·월·일·id·번호·코드 열은 쉼표 없음), 소계·합계·총계 행 굵게, 0으로 시작하는 값(전화·코드)은 글자 셀, `NULL`은 빈 칸, 파일 권한 600.
 
 ## 필요한 것
 
