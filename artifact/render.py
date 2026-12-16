@@ -130,6 +130,25 @@ def report_errors(data):
             for n, x in enumerate(b["items"]) if not (isinstance(x, dict) and "value" in x)]
 
 
+GUIDE_MAX = {"절": 3, "단계": 5, "표": 1, "안내 상자": 1}
+
+
+def guide_warnings(data):
+    """guide(비개발자용 따라 하기 안내)면 분량 기준을 넘은 것마다 경고 한 줄. 세부·예외는 details로 접으라고 알린다."""
+    if not data.get("guide"):
+        return []
+    blocks = [b for s in data["sections"] for b in s["blocks"]]
+    steps = [i for b in blocks if b["type"] == "steps" for i in b["items"]]
+    n = {"절": len(data["sections"]), "단계": len(steps),
+         "표": sum(b["type"] == "table" for b in blocks), "안내 상자": sum(b["type"] == "callout" for b in blocks)}
+    out = [f"따라 하기 안내 분량: {k} {n[k]}개(기준 {v}개 이하)" for k, v in GUIDE_MAX.items() if n[k] > v]
+    for k, i in enumerate(steps):
+        text = i.get("text", "") if isinstance(i, dict) else ""
+        if len(re.findall(r"[.!?](?:\s|$)", text)) > 2:
+            out.append(f"따라 하기 안내 분량: 단계 {k + 1} 설명이 세 문장 이상(한두 문장, 나머지는 details)")
+    return out
+
+
 def render_report(data, base):
     """순서: 첫 화면(제목·한 줄 결론·숫자·요점) → 정해 줄 것 → 목차 → 절 → 맨 아래 접힌 참고(meta·refs)."""
     hero = f'<h1>{e(data["title"])}</h1>'
@@ -436,6 +455,8 @@ def main(argv):
         cmd = [sys.executable, os.path.join(HERE, "kinds", "compare", "build.py"), a.data] + (["-o", out] if out else []) + rest
         rc = subprocess.run(cmd).returncode
         return rc or (check_file(out, quiet=True) if out else 0)
+    for w in guide_warnings(data) if a.kind == "report" else []:
+        print("경고:", w)
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     text = render_report(data, os.path.dirname(os.path.abspath(a.data)))
     with open(out, "w", encoding="utf-8") as f:
@@ -497,6 +518,23 @@ def selftest():
         assert '<article class="decision" id="D1"><div class="q">결과를' in doc and ">D1<" not in doc  # 결정 번호표는 화면에 찍지 않는다
         # 작업 정보(meta·refs)는 첫 화면이 아니라 맨 아래 접힌 「참고」에만
         assert doc.index("<dt>날짜</dt>") > doc.index('id="plan"') and '<details class="more refs">' in doc
+        # 따라 하기 안내(guide, #60): 기준 안이면 경고 없음, 절·단계·표·안내 상자·긴 단계 설명이 넘치면 하나씩 경고(렌더는 통과)
+        step = lambda t: {"title": "버튼을 누릅니다", "text": t}
+        g = {"title": "설치 안내", "guide": True, "sections": [{"title": "따라 하기", "blocks": [
+            {"type": "steps", "items": [step("화면 오른쪽 위에 있습니다.")] * 5},
+            {"type": "callout", "tone": "warn", "text": "도중에 창을 닫지 마세요."},
+            {"type": "details", "title": "잘 안 될 때", "items": ["다시 시작합니다"]}]}]}
+        r = run("report", j("g.json", g), "-o", os.path.join(tmp, "g.html"))
+        assert r.returncode == 0 and "따라 하기 안내" not in r.stdout, r.stdout
+        g["sections"][0]["blocks"][0]["items"] = [step("하나. 둘. 셋.")] + [step("한 문장.")] * 5
+        g["sections"][0]["blocks"] += [{"type": "table", "columns": ["a"], "rows": [["1"]]}] * 2 + [{"type": "callout", "text": "또"}]
+        g["sections"] += [{"title": f"절 {k}", "blocks": [{"type": "text", "text": "x"}]} for k in range(3)]
+        r = run("report", j("g2.json", g), "-o", os.path.join(tmp, "g2.html"))
+        assert r.returncode == 0, r.stdout + r.stderr
+        for msg in ("절 4개(기준 3개", "단계 6개(기준 5개", "표 2개(기준 1개", "안내 상자 2개(기준 1개", "단계 1 설명이 세 문장"):
+            assert msg in r.stdout, (msg, r.stdout)
+        g["guide"] = False
+        assert "따라 하기 안내" not in run("report", j("g3.json", g), "-o", os.path.join(tmp, "g3.html")).stdout  # guide가 아니면 분량 경고 없음
         r = run("report", j("st.json", {"title": "t", "sections": [{"title": "s", "blocks": [{"type": "stats", "items": [{"title": "값 없음"}]}]}]}), "-o", os.path.join(tmp, "st.html"))
         assert r.returncode == 2 and "items[0].value: 필수" in r.stdout, r.stdout
         assert not contract(doc) and not check(doc, len(doc))[0]

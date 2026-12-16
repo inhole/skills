@@ -74,10 +74,30 @@ ROLLBACK;
 ## 6. 쓰기가 필요할 때 (적용은 지시 뒤에만)
 
 1. dry-run: 같은 조건의 대상 건수, 바뀔 열의 지금 값 → 바뀔 값 요약, 가린 표본 몇 줄.
-2. 대상 행의 지금 값 백업 파일과 되돌리기 SQL을 만든다(저장 위치는 5절과 같은 규칙).
+2. 대상 행의 지금 값 백업 파일과 되돌리기 SQL을 만든다(저장 위치는 5절과 같은 규칙). 백업은 건마다 폴더 하나: 요청 번호가 있으면 `<요청 번호>/`, 번호 없는 긴급 건이면 `<YYYY-MM-DD>-<짧은 설명>/`(예: `2026-12-16-주문상태-1건`, 개인정보 없이). 나중에 번호가 생기면 폴더 이름은 두고 백업 안 메모에 번호를 적는다.
 3. 보고하고 멈춘다. 사용자가 「적용」이라고 할 때만 실행한다. 「진행」「좋아」는 적용 지시가 아니다.
-4. 적용: 직전에 dry-run을 다시 돌려 건수가 같은지 보고, 한 트랜잭션에서 실행해 바뀐 행 수 = dry-run 건수일 때만 COMMIT, 아니면 ROLLBACK.
+4. 적용: 직전에 dry-run을 다시 돌려 건수가 같은지 보고, 한 트랜잭션에서 실행해 바뀐 행 수 = dry-run 건수일 때만 COMMIT, 아니면 ROLLBACK. 사람이 행 수를 보고 COMMIT을 치지 않고, 아래 가드를 SQL 파일에 넣어 기계가 멈추게 한다(예: 1행). `WHERE`에는 키와 함께 지금 값도 넣어 그사이 바뀐 행은 건드리지 않는다.
 5. 사후 읽기 확인(조건 dry-run 0행 등)과 적용 시각을 기록한다.
+
+```sql
+-- MySQL: 파일로 실행(mysql ... < apply.sql). --force·대화형 입력은 쓰지 않는다(오류 뒤에도 COMMIT까지 감)
+START TRANSACTION;
+UPDATE orders SET status = 'CANCELED' WHERE id = 123 AND status = 'PAID';
+SET @n = ROW_COUNT();
+SELECT IF(@n = 1, 'ok', (SELECT 1 UNION ALL SELECT 1)) AS guard;  -- 1행이 아니면 오류 1242로 멈춤 → COMMIT 안 됨, 연결이 끊기며 ROLLBACK
+COMMIT;
+
+-- PostgreSQL: psql -v ON_ERROR_STOP=1 -f apply.sql
+BEGIN;
+DO $$ DECLARE n int; BEGIN
+  UPDATE orders SET status = 'CANCELED' WHERE id = 123 AND status = 'PAID';
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n <> 1 THEN RAISE EXCEPTION '영향 행 %, 기대 1', n; END IF;
+END $$;
+COMMIT;
+```
+
+- 기대 건수가 1이 아니면 `1`을 dry-run 건수로 바꾼다. 이 가드는 MySQL 8.4·PostgreSQL 16 컨테이너에서 「조건이 2행에 걸림 → 오류로 멈추고 값 그대로」「1행 → COMMIT」으로 확인했다. 처음 쓰는 DB·클라이언트면 같은 확인을 로컬 컨테이너에서 먼저 하고, 운영에서는 실행 결과에 `guard ok`(PostgreSQL은 오류 없음)와 종료 코드 0을 본 뒤 5번으로 간다.
 
 ## 7. 보고 양식
 
