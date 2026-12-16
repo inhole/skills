@@ -6,6 +6,7 @@
     "title": {"type": "string", "minLength": 1},
     "lang": {"type": "string"},
     "slug": {"type": "string"},
+    "guide": {"type": "boolean"},
     "meta": {"type": "array", "items": {"type": "object", "required": ["label", "value"], "additionalProperties": false,
       "properties": {"label": {"type": "string"}, "value": {"type": "string"}}}},
     "lead": {"type": "string"},
