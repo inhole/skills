@@ -1,6 +1,6 @@
 ---
 name: browser-capture-tips
-description: ego-browser로 화면을 캡처·QA할 때 함께 읽는다. 드롭다운·메뉴·툴팁·확인 창 애니메이션 대기, 1440·휴대폰 폭 맞춤(라운드마다 다시)과 캡처 여백, 찍은 뒤 확인(폭·빈 화면·잘림), 확인한 함정 모음. ego-browser 원본 스킬은 고치지 않고 이 스킬에 보충한다.
+description: ego-browser로 화면을 캡처·QA할 때 함께 읽는다. 드롭다운·메뉴·툴팁·확인 창 애니메이션 대기, 1440·휴대폰 폭 맞춤(라운드마다 다시)과 캡처 여백, 배율 100% 아닌 프로필, 휴대폰 긴 캡처(fullPage 대신 창 높이), 찍은 뒤 확인(폭·빈 화면·잘림), 확인한 함정 모음. ego-browser 원본 스킬은 고치지 않고 이 스킬에 보충한다.
 ---
 
 # 브라우저 캡처 보충
@@ -39,7 +39,22 @@ await page.screenshot({ path: "/abs/dialog.png" });
   - 또는 내용 높이를 재서 그만큼만 자른다. `const h = await page.evaluate(() => document.body.getBoundingClientRect().height)` 뒤 `page.screenshot({ path, clip: { x: 0, y: 0, width: 1440, height: Math.ceil(h) } })`.
   - 원래 디자인상 여백(가운데 정렬 고정 폭, 빈 화면)이면 그대로 둔다.
 - **설정은 그 라운드 안에서만 남는다.** 같은 라운드에서는 클릭·페이지 이동 뒤에도 유지되지만, 다음 라운드(`ego-browser nodejs` 한 번 실행)가 시작되면 풀려 원래 폭(예: 1920)으로 돌아간다(3절). 같은 라운드에서 캡처를 마쳤으면 `Emulation.clearDeviceMetricsOverride`로 풀어 사용자 화면을 되돌린다.
-- 확인 필요: 사이트별 확대·축소(브라우저 배율이 100%가 아님)일 때 1440 캡처에 여백이 생기는 경우는 이번에 재현하지 않았다. 자른 캡처의 배율 어긋남은 artifact report `reference.md`의 안내를 따른다(배율 100%로 되돌리거나 요소 기준 clip).
+- 자른 캡처의 배율 어긋남은 artifact report `reference.md`의 안내를 따른다(배율 100%로 되돌리거나 요소 기준 clip).
+
+### 브라우저 배율이 100%가 아닌 프로필
+
+로그인된 실제 프로필(사이트 배율 90%·80%로 저장됨)로 연 관리자 페이지에서 하루에 네 번 보고됐다(2026-12-17 스킬 피드백, 이 절의 수치는 그 보고 기준). 같은 설정이 로컬 페이지에서는 1440으로 맞았다.
+
+- **증상:** 1440 에뮬레이션을 걸어도 `innerWidth`가 1600(90%)·1800(80%)·1614로 남고 `devicePixelRatio`가 0.9·0.8이다. 캡처는 1440이 아니라 약 1/배율 배 넓은 그림(80%에서 2250 폭)이고, 페이지 좌표 `clip`·배율 환산 자르기 모두 엉뚱한 곳을 찍는다. 단축키 `Meta+0`·`ControlOrMeta+0`으로 배율이 안 돌아오고, CDP `Page.captureScreenshot`의 `clip`은 효과가 없거나 시간 초과였다.
+- **먼저 잰다.** 폭을 맞춘 뒤 `page.evaluate(() => [innerWidth, devicePixelRatio])`가 `[1440, 1]`이 아니면 배율이 걸린 프로필이다. 배율 = `devicePixelRatio`(에뮬레이션 `deviceScaleFactor` 1 기준).
+- **대처 1(먼저):** 배율 100%인 프로필(또는 그 사이트 배율을 100%로 되돌린 프로필)에서 찍는다. 로그인이 필요하면 사용자에게 그 사이트 배율을 100%로 되돌려 달라고 한다.
+- **대처 2:** 폭을 `1440×배율`(90%면 1296, 80%면 1152), `deviceScaleFactor`를 `1/배율`로 주면 `innerWidth`가 1440이 되어 배치는 1440으로 나온다. 그래도 그림은 더 넓게(90%에서 1600 폭, 내용은 약 89% 크기로 왼쪽 위에 그려지고 오른쪽·아래는 빈 채) 나오므로, 그림을 열어 내용이 그려진 영역만 픽셀 단위로 잘라 1440 폭으로 줄인다.
+  ```sh
+  magick shot.png -crop <그려진 폭>x<그려진 높이>+0+0 +repage cropped.png   # 그림을 열어 잰 픽셀 값
+  sips -Z 1440 cropped.png --out shot-1440.png                               # 긴 변 기준이라 세로가 길면 --resampleWidth 1440
+  ```
+- **clip 좌표 단위:** `screenshot({ clip })`·CDP `clip`은 CSS px(페이지 좌표)로 받는데, 배율이 걸리면 그림은 장치 px로 그려져 둘이 어긋난다. 배율이 걸린 프로필에서는 `clip`으로 자르지 말고, 찍은 그림을 열어 잰 픽셀 값으로 자른다(위 `magick`).
+- **끝내 폭이 안 맞으면** 폭 고정을 포기하고 화면 그대로 캡처하고, 보고에 「배율 N% 프로필, 1440 아님」이라고 적는다.
 
 ## 3. 휴대폰 폭(예: 390)은 캡처하는 라운드마다 다시 맞춘다
 
@@ -55,6 +70,13 @@ await page.screenshot({ path: "/abs/dialog.png" });
   if (w !== 390) throw new Error(`폭 ${w}, 390 아님`);   // 다시 맞추고 찍기
   await page.screenshot({ path: "/abs/phone.png" });
   ```
+- **긴 페이지 전체는 fullPage 대신 창 높이를 문서 높이로 맞춰 화면 캡처한다.** 390·`mobile: true`에서 `screenshot({ fullPage: true })`는 오류 없이 첫 화면 높이 조각이 반복된 그림을 낸다. 문서 높이를 재서 에뮬레이션 높이를 그만큼 다시 맞춘 뒤 일반 화면 캡처로 찍는다.
+  ```js
+  const h = await page.evaluate(() => document.documentElement.scrollHeight);
+  await page.cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: h, deviceScaleFactor: 1, mobile: true });
+  await page.screenshot({ path: "/abs/phone-full.png" });   // fullPage 쓰지 않음
+  ```
+  높이를 바꾸면 `100vh` 요소가 늘어날 수 있으니 그림을 열어 확인한다(4절). 증상과 이 우회는 2026-12-17 스킬 피드백 보고 기준이다.
 - **캡처가 멈추면 한 번 다시 찍는다.** 에뮬레이션을 건 뒤 `screenshot()`이 가끔 `PageUnresponsiveError`(15초 안에 프레임 없음)로 실패한다(390에서 화면·clip 캡처를 번갈아 찍으면 두 번에 한 번꼴). 같은 라운드에서 같은 옵션으로 한 번 다시 찍으면 찍혔다. 두 번째도 실패하면 페이지 상태를 보고 멈춘다.
 
 ## 4. 찍은 뒤 그림을 열어 확인한다
@@ -62,6 +84,8 @@ await page.screenshot({ path: "/abs/dialog.png" });
 캡처는 오류 없이 엉뚱한 그림을 내기도 한다. 찍은 파일마다 아래를 확인하고, 하나라도 틀리면 원인을 고쳐 다시 찍는다.
 
 - **폭:** 그림 폭이 요청한 폭과 같다(`sips -g pixelWidth <파일>`). 1440 전체 페이지 캡처는 스크롤바 폭만큼 좁은 1425도 정상(2절). 휴대폰 캡처가 데스크톱 폭이면 3절.
+- **배율:** 데스크톱 캡처면 찍기 전에 `devicePixelRatio`가 1인지 본다. 1이 아니거나 그림이 요청 폭보다 크게(1600·2250 등) 나오면 배율이 걸린 프로필이다(2절 「브라우저 배율이 100%가 아닌 프로필」).
+- **반복 조각:** 휴대폰 폭 긴 캡처에서 같은 첫 화면 조각이 세로로 되풀이되면 fullPage 탓이다(3절, 창 높이를 문서 높이로 맞춰 다시 찍기).
 - **크기·빈 화면:** 파일이 아주 작거나(수 KB 이하) 열어 봤을 때 흰 화면이면 빈 캡처다. 화면 밖 요소를 `clip`(페이지 좌표)으로 찍으면 오류 없이 흰 그림(300×120에 약 0.7KB)이 나온다(2026-12-16 재현). `clip` 전에 그 요소를 화면에 들여온다.
 - **대상이 다 들어왔는지:** 그림을 열어(Read) 찍으려던 요소가 잘리지 않고 다 들어왔는지 본다. 다른 화면에서 잰 좌표를 재쓰면 사이드바 접힘 같은 상태 차이로 어긋난다.
 
