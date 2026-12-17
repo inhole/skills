@@ -19,7 +19,7 @@ data.json → 검증 → 렌더 → 검사. 에이전트는 data.json만 쓰고 
 - 큼 → 볼트 스펙 + `report`/`compare`: API·DB·권한·돈 계산이 바뀜, 수용 기준 5개 초과, 새 화면. 하나라도 걸리면 큼.
 - 새 화면의 시안은 `design-mockup` 스킬로 뽑아 고르고, 고른 안의 구현 기준을 이 스펙에 넣는다.
 - 애매하면 큼으로 보고, 스펙 안의 화면 확인만 `canvas`로 덧붙일 수 있다.
-- canvas 게시는 claude.ai 전용(Codex는 렌더까지).
+- canvas 게시는 claude.ai Artifact 도구 또는 Claude Code claude-artifacts MCP(`kinds/canvas/reference.md` 「Claude Code」 절). Codex는 렌더까지.
 
 - 고른 kind의 `reference.md` 하나만 읽는다. 다른 kind 문서는 읽지 않는다.
 - 맞는 kind가 없으면(대시보드·슬라이드·인터랙티브 앱) 이 스킬을 쓰지 않는다.

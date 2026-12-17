@@ -1,7 +1,7 @@
 # canvas: Design 캔버스로 화면 확인받기
 
 기존 화면 수정·간단한 변경, 화면 리뷰 지적을 claude.ai Design 캔버스(판 + 메모)로 보여 주고 댓글로 확인받는다. 판은 정적 그림과 메모만(클릭·상태 전환 없음), 라이트 고정.
-게시는 claude.ai Artifact 도구가 있는 세션(Claude)만 된다. Codex는 렌더까지 하고 게시는 Claude에 넘긴다. Design 타입 url은 `local/local.md`에 있거나 Artifact `list scope:"types"`로 찾는다.
+게시는 claude.ai Artifact 도구가 있는 세션(Claude) 또는 Claude Code의 claude-artifacts MCP(`mcp__claude-artifacts__*`) 세션만 된다. Codex는 렌더까지 하고 게시는 Claude에 넘긴다. Design 타입 url은 `local/local.md`에 있거나 Artifact `list scope:"types"`로 찾는다.
 
 ## data.json
 ```json
@@ -50,6 +50,14 @@ python3 core/bind_assets.py <폴더>/manifest.json <폴더>/uploads.json <폴더
 5. owner에게 캔버스 링크와 한 줄: 「메모마다 댓글로 OK 또는 수정 요청, 'Claude에게 보내기'」.
 6. 댓글은 `ArtifactComments`로 읽고 답한다. 수정이면 data.json만 고쳐 다시 렌더 → 새 이미지만 업로드해 `uploads.json`에 더함 → bind → 바뀐 판(과 배치가 바뀌면 canvas.json)만 게시. 출력에 `지울 것`이 있으면 그 경로를 `null`로 같이 넘긴다.
 7. 확인이 끝나면 결론을 댓글로 남긴다. 간단 변경은 댓글 OK가 간이 스펙 승인이고, 구현 착수는 따로 지시를 받는다.
+
+### Claude Code: claude-artifacts MCP로 게시
+위 1~4의 `type_url`·`action publish`·`root`·`file_paths`는 claude.ai Artifact 도구 문법이라 Claude Code에서는 안 된다. 도구 목록에 `mcp__claude-artifacts__*`가 있으면 아래 순서로 한다(지연 로드면 ToolSearch로 먼저 불러온다. 칸 이름은 도구 스키마를 따른다).
+1. `guide`(intent `design`)를 먼저 읽는다. Design 타입 slug와 판 형식이 여기 나온다.
+2. `create_from_type`(Design 타입 slug, 제목) → 캔버스 slug·버전.
+3. `upload_asset`으로 manifest의 이미지를 올리고 돌려받은 `/_blob/<id>`로 `<폴더>/uploads.json`을 채운 뒤 bind한다(위 2와 같음).
+4. `publish_files`(slug, `base_version`=직전 버전, `mode:"patch"`)로 `project/canvas.json`·`project/Main.dc.html`·`project/B-*.dc.html`을 `as`=`project/<파일이름>`으로 보낸다. 판이 여러 개여도 한 번에 보낼 수 있다(출력의 묶음 나누기는 claude.ai 도구용). 지울 판은 같은 호출에 `null`로 넣는다.
+5. 이후 링크·댓글 흐름은 위 5~7과 같다. 수정 게시는 바뀐 파일만 `mode:"patch"`로, `base_version`은 마지막 게시 버전으로 준다.
 
 ## 규칙
 - 생성한 `.dc.html`·canvas.json·이미지는 열지 않는다. 결과는 렌더 출력(경로·수·묶음·오류)으로 판단한다.
