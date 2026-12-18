@@ -101,7 +101,7 @@ await page.screenshot({ path: "/abs/dialog.png" });
   await page.cdp("Emulation.setDeviceMetricsOverride", { width: W, height: h, deviceScaleFactor: 1, mobile: MOBILE });
   const still = await page.evaluate(() => [...document.querySelectorAll("*")].some((el) =>
     /(auto|scroll)/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 1));
-  if (still) throw new Error("안쪽 칸이 아직 넘침: 높이를 다시 재서 맞춘다");
+  if (still) console.log("아직 넘치는 칸 있음: 본문 칸이면 높이를 다시 재서 맞추고, 작은 목록 칸이면 그대로 둔다");
   await page.screenshot({ path: "/abs/shell-full.png" });   // fullPage 쓰지 않음
   ```
 - **휴대폰 에뮬레이션에서 사용자 제스처가 필요한 탭은 터치 이벤트로 보낸다.** `mobile: true`에서 `page.click`·`mouse.click`으로는 소리 있는 영상 `play()`처럼 사용자 제스처가 필요한 동작이 안 되고, `Input.dispatchTouchEvent` 탭은 됐다(2026-12-18 스킬 피드백 보고 기준). 좌표는 그 라운드에서 잰 화면 좌표(`getBoundingClientRect` 가운데)를 쓴다.
