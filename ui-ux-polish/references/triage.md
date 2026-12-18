@@ -26,7 +26,7 @@ Write one line of evidence per finding ("computed 2.68:1 on #fff at 16px/700", "
 - **Medium**: AA failure on secondary content, visibly broken rendering, clipped content without a cue, state lost on back/reload, missing focus indicator, inconsistent error handling.
 - **Low**: polish and best practice: tabular numbers, balanced headings, hover states, curly quotes, theme-color.
 
-Task walk: blocked, an irreversible mistake possible, or an action with no visible result at all (L6) = **High**; no busy state, the target found only after searching (deep, under an unclear menu name) (L5) = **Medium** (not reachable from the menu or the previous screen at all is blocked: High); confused, wrong click, two or more operations over the minimum, a name that differs from other screens = **Medium**; better wording, more guidance = **Low**.
+Task walk: blocked, an irreversible mistake possible, or an action with no visible result at all (L6) = **High**; no busy state, the target found only after searching (deep, under an unclear menu name) (L5) = **Medium** (not reachable from the menu or the previous screen at all is blocked: High); confused, wrong click, two or more operations over the minimum, a back-track to another screen in a register or create task, a name that differs from other screens = **Medium**; input lost on a back-track (must be typed again) = **High**; better wording, more guidance = **Low**.
 
 D1–D6: the Severity column of usability.md §4 (it is already rated by user impact; use it as is). When a D type and an older rule describe the same defect, keep one finding: `Type` the D number, `Rule` the older rule.
 
@@ -58,7 +58,7 @@ Review and build use this order; improve uses improve.md §8, with verdicts, fin
 
 ### Optional HTML report
 
-1. Write `findings.json` (shape in `scripts/report.mjs` header): `type` on every finding, `verdict` for the screen, `dchecks` for the D-check line. Give screen findings a `selector`.
+1. Write `findings.json` (shape in `scripts/report.mjs` header): `type` on every finding, `verdict` for the screen, `dchecks` for the D-check line. A register or create task adds `walk` (`steps`, `minimum`, `backtracks`). Give screen findings a `selector`.
 2. `node scripts/capture.mjs <url> --out <dir> --marks findings.json …` (same setup as before) to get boxes.
 3. `node scripts/report.mjs findings.json --metrics <dir>/metrics.json --out <dir>/report.html`.
 

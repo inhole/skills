@@ -33,13 +33,13 @@ If the request is ambiguous, default to improve and say so in one line; the plan
 
 ## 0b. Task walk (when a URL is available, before step 1)
 
-Before the code review, do the screen's main task in ego-browser as a first-time user and record it (usability.md §2): operations, blocked and confused points, confusing words, one mistake test. Each blocked or confused point is a candidate with source `walk`.
+Before the code review, do the screen's main task in ego-browser as a first-time user and record it (usability.md §2): operations, blocked and confused points, confusing words, one mistake test (read the button's code for a confirm before pressing; no confirm = do not press, record it). A register or create task also gets its step count and back-tracks (another screen visited mid-task, input lost) with a way to cut them; judge the flow, not only each screen. Each blocked or confused point and each back-track is a candidate with source `walk`.
 
 ## 1. Code review (static)
 
 1. Read [references/web-interface-guidelines.md](references/web-interface-guidelines.md) in full and apply every rule to the target files, except the English-only rules listed in checklist §7 when the page language is not English. Ignore its "Review these files" header and output section; output follows step 4.
 2. Apply [references/checklist.md](references/checklist.md): contrast from token hex (`node scripts/contrast.mjs <fg> <bg>`), targets, typography, narrow layout, state in URL, feedback states, locale, motion, navigation, charts.
-3. Improve mode also applies [references/design-quality.md](references/design-quality.md) §2 (hierarchy, spacing, alignment, states, copy fit).
+3. Improve mode also applies [references/design-quality.md](references/design-quality.md) §2 (hierarchy, spacing, alignment, states, copy fit). Alignment includes table caption vs header, badge vs text centre, horizontal choices vs the grid above and helper-line indents (§2.2, measured in `metrics.json` `align`).
 4. Run `node scripts/css-dupes.mjs <stylesheets of the screen>` and inspect "+adds" lines: two blocks for one selector merge in the browser.
 5. Check D1–D6 in code (usability.md §4: number cells with `nowrap` + `overflow: hidden`, sort comparators, status→label maps, ad-hoc formatters, `object-fit`).
 6. Collect candidates with `file:line`. They are not findings yet.
@@ -54,7 +54,7 @@ node scripts/capture.mjs <url> --out <dir> [--setup login-and-navigate.mjs] [--c
 
 A page behind a login: the session must be in an Ego Lite profile. The default profile is used; pick another with `--profile <id or name>` or `UI_UX_POLISH_EGO_PROFILE` (screen-step.md).
 
-Default widths: 1440×900 and 390×844. Then **open every screenshot and look at it**: rendering breakage (distorted icons, overlaps, cut text) is only found this way. Read `metrics.json` and add each measured problem as a candidate. For a state the script cannot reach, open the page in ego-browser by hand and evaluate `scripts/measure.js` there; see screen-step.md.
+Default widths: 1440×900 and 390×844. Then **open every screenshot and look at it**: rendering breakage (distorted icons, overlaps, cut text) is only found this way. Read `metrics.json` and add each measured problem as a candidate (including `align` and `rowActions`). Exit 1 with `"error":"redirected"` means the page sent you elsewhere (usually login): do not review that page (screen-step.md). For a state the script cannot reach, open the page in ego-browser by hand and evaluate `scripts/measure.js` there; see screen-step.md.
 
 Check D1–D6 on every screenshot (zoom into number cells, thumbnails, status badges, sort order, dates) and against the data shown.
 

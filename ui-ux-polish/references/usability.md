@@ -19,7 +19,7 @@ A screen can pass every measurement and still be hard to use. UI is how it looks
 - **L4 Mistakes**: invalid input is prevented up front (limits, disabled until valid, formats shown); irreversible actions ask first or offer undo. Error messages say what, why and how to fix, and keep the input.
 - **L5 Information structure**: the user finds the screen and the thing they want from the menu or the previous screen without knowing the URL; the current place is visible (title, selected menu, breadcrumb), and the way back is obvious.
 - **L6 Feedback**: every action shows what happened: working (busy state, button disabled while saving), success (message or visible change), failure (message with the next step). A click with no visible change is a defect.
-- **L7 Steps**: the task takes close to the minimum operations; no step that only repeats information, re-asks for known values or makes the user copy something from one screen to another.
+- **L7 Steps**: the task takes close to the minimum operations; no step that only repeats information, re-asks for known values or makes the user copy something from one screen to another. For a register or create task, count the steps a first-time user takes to finish and every **back-track**: a round trip to another screen to look something up or set it up first, or input lost (error, cancel, reload) that must be typed again.
 
 ## 2. Task walk
 
@@ -29,8 +29,8 @@ Do this when a URL is available, **before reading the code**, as a first-time us
 2. Start conditions: start URL, account role, data state, width (1440 by default, 390 when phones matter).
 3. Start from the app's first screen or menu, not a deep link, unless the task really starts there (tests L5). Do the task in ego-browser. Screenshot every step (`page.screenshot`) and count operations: clicks, fields filled, selections, scrolls made to search.
 4. After each action, note whether working, success or failure was visible (L6). Record every hesitation: **blocked** (cannot continue alone), **confused** (wrong click, or more than ~2 s searching), **confusing word** (word → expected meaning → what it did).
-5. Mistake test: pick one action that looks irreversible and check for a confirm or undo. Change data only in local or staging test data, never production; if you would rather not change it, stop at the confirm dialog.
-6. Afterwards count the minimum operations (someone who knows the path) and compare with the actual count.
+5. Mistake test: pick one action that looks irreversible and check for a confirm or undo. Change data only in local or staging test data, never production; if you would rather not change it, stop at the confirm dialog. **Before pressing, read the code** for that button (its handler: a confirm dialog, `window.confirm`, an undo toast). If it has none, do not press it: judge from the code (`file:line`) and record the missing confirm itself as a finding (L4). Pressing a button you expected to stop at a dialog runs it at once.
+6. Afterwards count the minimum operations (someone who knows the path) and compare with the actual count. For a register or create task also count the steps to finish (screens, sections or wizard steps) and the back-tracks (L7); for each back-track write where it happened and why. Many steps or any back-track: propose how to cut them (fill known values, create the missing item inline, keep input after an error, merge steps).
 7. Each blocked or confused point becomes a candidate with source `walk`; triage confirms it with the cause in code (`file:line`).
 
 Record:
@@ -39,13 +39,14 @@ Record:
 Task: <role> finishes <what>
 Start: <URL> · role <…> · data <…> · width <1440>
 Result: done / not done (at step n) · operations <actual> (minimum <n>) · blocked <n> · confused <n>
+Register/create task: steps <n> (minimum <n>) · back-tracks <n>: <step: where and why> · how to cut <…>
 
 | Step | Screen | Did | Ops | Hesitation (blocked / confused) | Shot |
 |---|---|---|---|---|---|
 | 1 | Order list | find "Refund" | 3 | confused: hidden in row menu ⋯ | walk-01.png |
 
 Confusing words: | Word | Expected | What it did | Where |
-Mistake test: <action> → confirm yes/no, undo yes/no (shot)
+Mistake test: <action> → confirm yes/no, undo yes/no (shot, or file:line when not pressed)
 ```
 
 ## 3. Verdict per screen
@@ -66,7 +67,7 @@ These are defects people fixed by hand after earlier UI passes. Measurements cat
 | # | Type | Find (code / screen) | Fix | Severity | Maps to |
 |---|---|---|---|---|---|
 | D1 | **Cut off**: amounts, numbers or text cut at a cell edge | Zoom into the 1440 and 390 shots: does a number end at the cell border? `metrics.json` `clipped`, overflow. Code: fixed-width number cell + `white-space: nowrap` + `overflow: hidden`, ellipsis with no way to see the full value. Re-test with a long value (9,999,999,999) | Short units (12.3억, 3,400만 / 12.3B, 3.4M) with the full value in `title`, tooltip or detail; wrap; ellipsis + a way to see the full value. Never cut an amount | Amount or key number unreadable with no full-value path: High; otherwise Medium | S4. Same root as checklist §3 truncation; adds: short units before ellipsis for numbers, the long-value test |
-| D2 | **Not needed**: columns or fields nobody uses for the task, duplicates | For each column and field answer in one line: "what decision on this screen uses it?" No answer, the same or empty value in every row, or the same fact as another column (a badge column repeating the status column, internal IDs): candidate | Remove, move to detail, merge. Removing is *large* (ask first) | Medium when it pushes primary information off screen or misleads; else Low. If you cannot know the business use, triage verdict `partial` + "owner to confirm" | S1, S2 (noise flattens hierarchy). New: no measurement or older rule |
+| D2 | **Not needed**: columns or fields nobody uses for the task, duplicates | For each column and field answer in one line: "what decision on this screen uses it?" No answer, the same or empty value in every row, or the same fact as another column (a badge column repeating the status column, internal IDs): candidate. A button or link in a row that does the same as clicking the row (row opens the detail, a "View" button opens the same detail): candidate (`metrics.json` `rowActions` lists clickable rows that hold a button; compare the two handlers in code) | Remove, move to detail, merge. Removing is *large* (ask first) | Medium when it pushes primary information off screen or misleads; else Low. If you cannot know the business use, triage verdict `partial` + "owner to confirm" | S1, S2 (noise flattens hierarchy). New: no measurement or older rule |
 | D3 | **Order**: the order people expect | Lists, tables, options, tabs, column order. Generations, rounds, steps: 1, 2, 3 ascending (string sort gives 1, 10, 2: test with more than 10 items). Metric columns in the domain's usual order (views → likes → comments). Default sort fits the screen's purpose (latest first for activity). Code: `sort()` or `localeCompare` without `{ numeric: true }`, API order used as is | Numeric compare (`localeCompare(b, undefined, { numeric: true })`), explicit default sort, reorder columns. Changing a sort is *large* | Medium; High when the order changes the result (a rank, "first" label) | L1 (same order as other screens and convention), L3. New |
 | D4 | **Image position**: thumbnail pushed to one side or badly cropped | Zoom into the shot: is the image centred in its box, are faces or the subject cut? Code: `object-fit`/`object-position`, a fixed `width` with no `aspect-ratio`, default `background-position` | `object-fit: cover` + `object-position: center` (or top centre for people), `aspect-ratio` on the box; test with portrait and landscape sources | Medium; Low when slight | S2, S4. Different from design-quality §2.6 missing image. New |
 | D5 | **Status text is false or confusing** | Compare each status badge and empty-value text with the data: "not counted" while another place on this or another screen shows the value; a "Paid" badge on a clawback (negative, cancelled) row. Does the same fact have different words on different screens (list vs detail)? Code: a status→label map with a missing value falling through to a default label; "no value" and 0 sharing one label | Label each state truthfully ("Recovered"), add the missing map values, one label per fact (shared constant) | False: High (wrong decisions, money). Confusing or worded differently across screens: Medium | L2, L1. A false status is worse than a vague name: the L verdict is Bad |

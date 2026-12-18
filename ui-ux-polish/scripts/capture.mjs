@@ -2,7 +2,7 @@
 // Screen step: open a running page in ego-browser at several widths, measure what code review cannot see, take screenshots.
 // Usage: node capture.mjs <url> --out <dir> [--viewports 1440x900,390x844] [--setup setup.mjs]
 //          [--marks findings.json] [--css "<extra css>"] [--wait 800] [--settle-ms 0] [--before-goto hook.mjs] [--hide-fixed]
-//          [--profile <ego profile id or name>]
+//          [--profile <ego profile id or name>] [--allow-redirect]
 // Pages see prefers-reduced-motion: reduce; --settle-ms waits longer for JS animations (charts) before measuring and shooting.
 // Each line prints png (image px), doc (document CSS px), vp (layout width) and scale (devicePixelRatio) so a mismatch shows.
 // Writes <dir>/w<width>.png (full page, deviceScaleFactor 1 so 1 image px = 1 CSS px) and <dir>/metrics.json.
@@ -10,6 +10,8 @@
 // Exit 3 = ego-browser missing or not reachable: the caller skips the screen step and says so.
 // Per-site browser zoom in the ego profile is cancelled per capture (note line); exit 4 = it could not be, screenshots are not at the asked width.
 // Exit 1 with {"error":"setup failed",finalUrl,message,shot} = --setup threw; look at the shot (often a login page).
+// Exit 1 with {"error":"redirected",url,finalUrl,shot} = without --setup the page landed on another origin or path (often a login page);
+// log in in that ego profile, pass --setup, or --allow-redirect when the move is expected.
 // UI_UX_POLISH_EGO (older UI_POLISH_EGO) overrides the ego-browser command (default: ego-browser on PATH).
 // --profile (or UI_UX_POLISH_EGO_PROFILE, older UI_POLISH_EGO_PROFILE) picks the Ego Lite profile, i.e. its logins; default is ego's default profile.
 // Exit 1 with {"error":"profile not found",profiles} lists the ids and names to choose from.
@@ -24,7 +26,7 @@ const opt = (name, dflt) => { const i = args.indexOf(name); return i < 0 ? dflt 
 const url = args[0];
 const out = opt('--out');
 if (!url || url.startsWith('--') || !out) {
-  console.error('usage: node capture.mjs <url> --out <dir> [--viewports 1440x900,390x844] [--setup f.mjs] [--marks findings.json] [--css "..."] [--wait ms] [--settle-ms ms] [--before-goto f.mjs] [--hide-fixed] [--profile id|name]');
+  console.error('usage: node capture.mjs <url> --out <dir> [--viewports 1440x900,390x844] [--setup f.mjs] [--marks findings.json] [--css "..."] [--wait ms] [--settle-ms ms] [--before-goto f.mjs] [--hide-fixed] [--profile id|name] [--allow-redirect]');
   process.exit(2);
 }
 
@@ -45,6 +47,7 @@ const cfg = {
   setup: hookUrl('--setup'),
   beforeGoto: hookUrl('--before-goto'),
   hideFixed: args.includes('--hide-fixed'),
+  allowRedirect: args.includes('--allow-redirect'),
   marks: marksSrc ? (marksSrc.findings ?? marksSrc).filter(m => m.selector).map(({ id, selector }) => ({ id, selector })) : [],
   css: '*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}' + opt('--css', ''),
   waitMs: Number(opt('--wait', '800')) + Number(opt('--settle-ms', '0')),
@@ -74,6 +77,7 @@ const page = task.page('p1');
 const result = { url: C.url, date: new Date().toISOString(), browser: 'ego-browser', viewports: [] };
 const settle = () => page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
 const hook = async u => u ? (await import(u)).default : null;
+const snap = path => page.screenshot({ path }).catch(() => page.screenshot({ path })).catch(() => {}); // a timed-out shot draws on the next try
 try {
   const setup = await hook(C.setup), beforeGoto = await hook(C.beforeGoto);
   // Console messages are hidden from CDP by default; local review pages need them.
@@ -96,11 +100,17 @@ try {
       await page.goto(C.url, { waitUntil: 'load', timeout: 30000 });
       await settle();
     }
+    const landed = await page.url(), a = new URL(landed), b = new URL(C.url), path = u => u.pathname.replace(/\/$/, '');
+    if (!setup && !C.allowRedirect && (a.origin !== b.origin || path(a) !== path(b))) {
+      const shot = C.out + '/redirect-w' + vp.width + '.png';
+      await snap(shot);
+      throw Object.assign(new Error('redirected'), { report: { error: 'redirected', viewport: vp.width, url: C.url, finalUrl: landed, message: 'the page moved to another URL (often a login page): log in in that ego profile, pass --setup, or --allow-redirect', shot } });
+    }
     if (setup) {
       try { await setup(page, { url: C.url, viewport: vp }); }
       catch (e) {
         const shot = C.out + '/setup-error-w' + vp.width + '.png';
-        await page.screenshot({ path: shot }).catch(() => {});
+        await snap(shot);
         throw Object.assign(new Error(String(e?.message ?? e).split('\n')[0]), { report: { error: 'setup failed', viewport: vp.width, finalUrl: await page.url(), message: String(e?.message ?? e).split('\n')[0], shot } });
       }
       await settle();
@@ -136,11 +146,13 @@ try {
     const shot = 'w' + vp.width + '.png';
     // Fixed/sticky bars repeat or land mid-page in a full-page shot; hide them only for the picture (measured above).
     if (C.hideFixed) await page.evaluate(() => { for (const el of document.querySelectorAll('body *')) if (/fixed|sticky/.test(getComputedStyle(el).position)) el.style.setProperty('visibility', 'hidden', 'important'); });
-    if (Math.abs(zoom - 1) > 0.01) { // page.screenshot scales by the 1/zoom device scale (image px ≠ CSS px); CDP draws 1:1 at scale 1 but sizes the clip ×1/zoom, so pass doc × zoom
-      const doc = await page.evaluate(() => ({ w: document.documentElement.scrollWidth, h: document.documentElement.scrollHeight })); // size now, as page.screenshot would
-      const { data } = await page.cdp('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width: Math.round(doc.w * zoom), height: Math.round(doc.h * zoom), scale: 1 } });
-      fs.writeFileSync(C.out + '/' + shot, Buffer.from(data, 'base64'));
-    } else await page.screenshot({ path: C.out + '/' + shot, fullPage: true });
+    // Raw CDP, not page.screenshot: fullPage under a device-metrics override times out in Ego Lite (2026-12-18), and with browser zoom
+    // page.screenshot scales by the 1/zoom device scale (image px ≠ CSS px). CDP draws 1:1 at scale 1 but sizes the clip ×1/zoom, so pass doc × zoom.
+    const doc = await page.evaluate(() => ({ w: document.documentElement.scrollWidth, h: document.documentElement.scrollHeight }));
+    const req = { format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width: Math.round(doc.w * zoom), height: Math.round(doc.h * zoom), scale: 1 } };
+    // About every other capture under emulation times out once (no frame in 15 s); the next try draws.
+    const { data } = await page.cdp('Page.captureScreenshot', req).catch(() => page.cdp('Page.bringToFront').then(() => page.cdp('Page.captureScreenshot', req)));
+    fs.writeFileSync(C.out + '/' + shot, Buffer.from(data, 'base64'));
     result.viewports.push({ ...vp, shot, finalUrl: await page.url(), browserZoom: zoom, console: consoleLog, network, aborted, ...m });
   }
   await page.cdp('Emulation.clearDeviceMetricsOverride').catch(() => {});
@@ -177,7 +189,7 @@ writeFileSync(join(cfg.out, 'metrics.json'), JSON.stringify(result, null, 2));
 
 for (const v of result.viewports) {
   const png = readFileSync(join(cfg.out, v.shot)); // PNG header: width and height at bytes 16 and 20
-  console.log(`[${v.width}] ${v.shot} png ${png.readUInt32BE(16)}x${png.readUInt32BE(20)} doc ${v.docWidth}x${v.docHeight} vp ${v.layoutWidth} scale ${v.scale} | contrast fails ${v.contrast.length} (unknown bg ${v.contrastUnknown.length}) | small targets ${v.targets.length} (<44: ${v.targetsAdvisory}) | page h-scroll ${v.overflow.page} offenders ${v.overflow.offenders.length} | clipped ${v.clipped.length} | aria-disabled ${v.ariaDisabled.length} | broken img ${v.brokenImages.length} | console ${v.console.length} | network ${v.network.length} (aborted ${v.aborted.length}) | axe ${Array.isArray(v.axe) ? v.axe.length : 'skipped'} | marks ${v.marks.filter(x => x.box).length}/${v.marks.length}`);
+  console.log(`[${v.width}] ${v.shot} png ${png.readUInt32BE(16)}x${png.readUInt32BE(20)} doc ${v.docWidth}x${v.docHeight} vp ${v.layoutWidth} scale ${v.scale} | contrast fails ${v.contrast.length} (unknown bg ${v.contrastUnknown.length}) | small targets ${v.targets.length} (<44: ${v.targetsAdvisory}) | page h-scroll ${v.overflow.page} offenders ${v.overflow.offenders.length} | clipped ${v.clipped.length} | aria-disabled ${v.ariaDisabled.length} | broken img ${v.brokenImages.length} | console ${v.console.length} | align ${(v.align ?? []).length} | row+button ${(v.rowActions ?? []).length} | network ${v.network.length} (aborted ${v.aborted.length}) | axe ${Array.isArray(v.axe) ? v.axe.length : 'skipped'} | marks ${v.marks.filter(x => x.box).length}/${v.marks.length}`);
 }
 const off = x => Math.abs(x - 1) > 0.01;
 for (const v of result.viewports.filter(v => off(v.browserZoom ?? 1) && !off(v.scale)))

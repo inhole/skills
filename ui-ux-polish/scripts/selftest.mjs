@@ -98,6 +98,15 @@ execFileSync('node', [join(HERE, 'report.mjs'), join(tmp, 'findings-v.json'), '-
 const hv = readFileSync(join(tmp, 'report-v.html'), 'utf8');
 assert.ok(hv.includes('<th>Easy to learn</th>') && hv.includes('<td><b>Bad</b></td>') && hv.includes('w390.png · clawback shows Paid'), 'verdict row');
 assert.ok(hv.includes('<td>D5</td>') && hv.includes('D1 F1 · D2 none') && hv.includes('D6 not reported'), 'type column and D-check line');
+assert.ok(!hv.includes('Task walk'), 'no walk: no walk section');
+// multi-step registration walk: steps, minimum and back-tracks show in the report (usability.md §2)
+writeFileSync(join(tmp, 'findings-w.json'), JSON.stringify({ title: 'selftest', walk: { task: 'operator registers a campaign', steps: 14, minimum: 8, backtracks: ['step 5: back to the list to copy the product code', 'step 9: input lost after the error'] }, findings: [] }));
+execFileSync('node', [join(HERE, 'report.mjs'), join(tmp, 'findings-w.json'), '--out', join(tmp, 'report-w.html')]);
+const hw = readFileSync(join(tmp, 'report-w.html'), 'utf8');
+assert.ok(hw.includes('<b>steps 14</b> (minimum 8)') && hw.includes('<b>back-tracks 2</b>') && hw.includes('input lost after the error'), 'walk steps and back-tracks');
+// alignment and row actions count in metrics-diff; older metrics without them still compare
+const dAlign = diff({ viewports: [vp()] }, { viewports: [vp({ align: [{ kind: 'badge-text', selector: '.n' }], rowActions: [{ selector: 'tr.r' }] })] });
+assert.ok(dAlign.worse && dAlign.rows.find(r => r.check === 'align').added[0] === 'badge-text .n' && dAlign.rows.find(r => r.check === 'rowActions').after === 1, 'align and rowActions diffed');
 
 // --ego: capture a local page with known defects in ego-browser
 if (process.argv.includes('--ego')) {
@@ -112,12 +121,21 @@ if (process.argv.includes('--ego')) {
 <span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Screen reader only text</span>
 <button aria-disabled="true" style="background:#ccc">Soon</button>
 <p class="m">one</p><p class="m">two</p><header style="position:fixed;top:0;right:0">bar</header>
+<a class="skip" href="#cap-bad" style="position:absolute;left:-1px;top:-1px;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Skip to content</a>
+<div id="cap-bad">4 campaigns</div><table style="border-collapse:collapse"><thead><tr><th style="padding:4px 12px;text-align:left">Name</th></tr></thead><tbody><tr class="rowlink" style="cursor:pointer" onclick="0"><td style="padding:4px 12px">Spring <button class="view" style="min-width:44px;min-height:44px">View answer</button></td></tr></tbody></table>
+<div style="padding:0 12px"><div id="cap-ok">2 campaigns</div><table style="border-collapse:collapse;margin-left:-12px"><thead><tr><th style="padding:4px 12px;text-align:left">Name</th></tr></thead></table></div>
+<div style="display:flex;align-items:flex-start;gap:8px"><span id="badge-bad" style="display:inline-block;width:28px;height:28px;border-radius:50%;background:#333;color:#fff;text-align:center;line-height:28px">1</span><h3 style="margin:0;font-size:16px;line-height:16px">Basic info</h3></div>
+<div style="display:flex;align-items:center;gap:8px"><span id="badge-ok" style="display:inline-block;width:28px;height:28px;border-radius:50%;background:#333;color:#fff;text-align:center;line-height:28px">2</span><h3 style="margin:0;font-size:16px;line-height:16px">Schedule</h3></div>
+<form><div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;width:360px"><input aria-label="Title"><input aria-label="Code"></div>
+<div id="choices" style="display:flex;gap:16px;padding-left:8px"><label><input type="radio" name="kind"> Online<div style="margin-left:24px">Held on the web</div></label><label><input type="radio" name="kind"> Offline<div style="margin-left:30px">Held at a venue</div></label></div></form>
 <script>console.error('hook ' + window.__hook); fetch('/missing');
 const ac = new AbortController(); fetch('/slow', { signal: ac.signal }).catch(() => {}); setTimeout(() => ac.abort(), 100)</script>
 </body></html>`;
   // A local server, not file://: the page needs real 404 and aborted requests.
   const server = createServer((req, res) => {
     if (req.url === '/slow') return; // never answers; the page aborts it
+    if (req.url === '/private') { res.statusCode = 302; res.setHeader('location', '/login'); return res.end(); }
+    if (req.url === '/login') { res.setHeader('content-type', 'text/html'); return res.end('<form>Sign in</form>'); }
     if (req.url === '/') { res.setHeader('content-type', 'text/html'); return res.end(page); }
     res.statusCode = 404; res.end();
   });
@@ -125,7 +143,7 @@ const ac = new AbortController(); fetch('/slow', { signal: ac.signal }).catch(()
   const url = `http://127.0.0.1:${server.address().port}/`;
   writeFileSync(join(tmp, 'hook.mjs'), "export default page => page.cdp('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__hook = \"ran\"' });");
   writeFileSync(join(tmp, 'setup-fail.mjs'), "export default page => page.waitForSelector('#only-after-login', { timeout: 500 });");
-  const run = async a => { try { const r = await promisify(execFile)('node', [join(HERE, 'capture.mjs'), url, ...a]); return { status: 0, ...r }; } catch (e) { return { status: e.code, stdout: e.stdout, stderr: e.stderr }; } };
+  const run = async (a, target = url) => { try { const r = await promisify(execFile)('node', [join(HERE, 'capture.mjs'), target, ...a]); return { status: 0, ...r }; } catch (e) { return { status: e.code, stdout: e.stdout, stderr: e.stderr }; } };
   const out = join(tmp, 'ego');
   const cap = await run(['--out', out, '--viewports', '390x844', '--marks', join(tmp, 'findings.json'), '--wait', '300', '--before-goto', join(tmp, 'hook.mjs'), '--hide-fixed']);
   if (cap.status === 3) console.log('capture: skipped (ego-browser not reachable)', cap.stdout.trim());
@@ -140,6 +158,13 @@ const ac = new AbortController(); fetch('/slow', { signal: ac.signal }).catch(()
     assert.ok(tabs?.scrollbarHidden && tabs.cutChildren.length === 1, 'hidden scroller with cut item');
     assert.ok(v.clipped.some(c => c.kind === 'ellipsis' && c.selector.includes('#cut')), 'ellipsis');
     assert.ok(!v.clipped.some(c => c.selector.includes('.sr')), 'sr-only ignored');
+    assert.ok(!v.targets.some(t => t.selector.includes('.skip')), 'sr-only skip link is not a small target: ' + JSON.stringify(v.targets));
+    const al = kind => v.align.filter(a => a.kind === kind);
+    assert.ok(al('caption-table').length === 1 && al('caption-table')[0].selector.includes('#cap-bad') && Math.abs(al('caption-table')[0].dx) >= 10, 'caption vs header text x: ' + JSON.stringify(v.align));
+    assert.ok(al('badge-text').length === 1 && al('badge-text')[0].selector.includes('#badge-bad') && Math.abs(al('badge-text')[0].dy) >= 4, 'badge vs title centre: ' + JSON.stringify(v.align));
+    assert.ok(al('choices-grid').length === 1 && al('choices-grid')[0].dx === 8, 'radios vs grid column x: ' + JSON.stringify(v.align));
+    assert.ok(al('helper-indent').length === 1 && al('helper-indent')[0].dx === 6, 'helper-line indent across options: ' + JSON.stringify(v.align));
+    assert.ok(v.rowActions.length === 1 && v.rowActions[0].selector.includes('tr.rowlink') && v.rowActions[0].actions[0] === 'View answer', 'clickable row with a button: ' + JSON.stringify(v.rowActions));
     assert.equal(v.ariaDisabled.length, 1, 'aria-disabled listed');
     assert.ok(v.marks[0].box && v.marks[1].boxes.length === 2, 'marks resolved');
     assert.ok(v.console.some(c => c.text === 'hook ran'), '--before-goto ran before the first load: ' + JSON.stringify(v.console));
@@ -151,6 +176,10 @@ const ac = new AbortController(); fetch('/slow', { signal: ac.signal }).catch(()
     assert.equal(bad.status, 1, bad.stdout + bad.stderr);
     const err = JSON.parse(bad.stdout.trim().split('\n').pop());
     assert.ok(err.error === 'setup failed' && err.finalUrl === url && existsSync(err.shot), bad.stdout);
+    const moved = await run(['--out', join(tmp, 'moved'), '--viewports', '390x844', '--wait', '0'], url + 'private');
+    assert.equal(moved.status, 1, moved.stdout + moved.stderr);
+    const mv = JSON.parse(moved.stdout.trim().split('\n').pop());
+    assert.ok(mv.error === 'redirected' && mv.finalUrl.endsWith('/login') && existsSync(mv.shot), moved.stdout);
     console.log('ego capture: ok');
   }
   server.close();
