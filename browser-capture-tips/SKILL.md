@@ -1,6 +1,6 @@
 ---
 name: browser-capture-tips
-description: ego-browser로 화면을 캡처·QA할 때 함께 읽는다. 드롭다운·메뉴·툴팁·확인 창 애니메이션 대기, 1440·휴대폰 폭 맞춤(라운드마다 다시)과 캡처 여백, 배율 100% 아닌 프로필, 휴대폰 긴 캡처(fullPage 대신 창 높이), 찍은 뒤 확인(폭·빈 화면·잘림), 확인한 함정 모음. ego-browser 원본 스킬은 고치지 않고 이 스킬에 보충한다.
+description: ego-browser로 화면을 캡처·QA할 때 함께 읽는다. 드롭다운·메뉴·툴팁·확인 창 애니메이션 대기, 1440·휴대폰 폭 맞춤(라운드마다 다시)과 캡처 여백, 배율 100% 아닌 프로필, 휴대폰 긴 캡처(fullPage 대신 창 높이), 안쪽 스크롤 영역(앱 셸) 긴 캡처, 휴대폰 터치 탭, 찍은 뒤 확인(폭·빈 화면·흰 영역·잘림), 확인한 함정 모음(네이티브 time 입력 fill). ego-browser 원본 스킬은 고치지 않고 이 스킬에 보충한다.
 ---
 
 # 브라우저 캡처 보충
@@ -54,6 +54,11 @@ await page.screenshot({ path: "/abs/dialog.png" });
   sips -Z 1440 cropped.png --out shot-1440.png                               # 긴 변 기준이라 세로가 길면 --resampleWidth 1440
   ```
 - **clip 좌표 단위:** `screenshot({ clip })`·CDP `clip`은 CSS px(페이지 좌표)로 받는데, 배율이 걸리면 그림은 장치 px로 그려져 둘이 어긋난다. 배율이 걸린 프로필에서는 `clip`으로 자르지 말고, 찍은 그림을 열어 잰 픽셀 값으로 자른다(위 `magick`).
+- **그림이 비거나 일부만 그려지면 raw CDP로 찍는다.** 배율 프로필에서 에뮬레이션 뒤 `page.screenshot`이 오류 없이 빈 그림(90%, 스크롤하며 찍을 때)이나 위 일부만 그리고 나머지가 흰 그림(80%, 위 160px만)을 낸다. 이때 CDP `Page.captureScreenshot`(`fromSurface: true`)은 에뮬레이션 폭(80%면 1152)으로 제대로 찍혔고, 그 그림을 1440 폭으로 키워 썼다. 이 CDP 호출이 시간 초과면 `page.bringToFront()` 뒤 한 번 다시 찍는다. 찍은 뒤 흰 영역 비율을 본다(4절).
+  ```js
+  const { data } = await page.cdp("Page.captureScreenshot", { format: "png", fromSurface: true });
+  require("fs").writeFileSync("/abs/shot.png", Buffer.from(data, "base64"));   // 이어서 sips --resampleWidth 1440
+  ```
 - **끝내 폭이 안 맞으면** 폭 고정을 포기하고 화면 그대로 캡처하고, 보고에 「배율 N% 프로필, 1440 아님」이라고 적는다.
 
 ## 3. 휴대폰 폭(예: 390)은 캡처하는 라운드마다 다시 맞춘다
@@ -77,6 +82,29 @@ await page.screenshot({ path: "/abs/dialog.png" });
   await page.screenshot({ path: "/abs/phone-full.png" });   // fullPage 쓰지 않음
   ```
   높이를 바꾸면 `100vh` 요소가 늘어날 수 있으니 그림을 열어 확인한다(4절). 증상과 이 우회는 2026-12-17 스킬 피드백 보고 기준이다.
+- **안쪽 스크롤 영역(앱 셸)은 문서 높이로 재지 않는다.** 틀이 `100dvh`이고 `main` 같은 안쪽 칸만 스크롤하는 화면(사이드바 + 본문 관리자 셸)은 `document.documentElement.scrollHeight`가 창 높이와 같다. 그래서 `fullPage`는 창 높이만 찍고, 문서 높이로 늘린 캡처는 아래가 잘리고, 페이지 좌표 `clip`은 창 아래를 흰색으로 찍는다(2026-12-18 로컬 앱 셸 페이지로 재현: fullPage 924 높이, 아래 방법 1936 높이로 끝까지). 폭과 관계없이(1440·390) 이렇게 한다.
+  1. `overflow-y`가 `auto|scroll`이고 실제로 넘치는 요소 중 가장 긴 `scrollHeight + top`을 잰다(문서 높이와 큰 쪽). 그 칸은 `scrollTop = 0`으로 맞춘다.
+  2. 에뮬레이션 높이를 그 값으로 키운다(틀이 `100dvh`라 칸이 같이 늘어난다).
+  3. 키운 뒤 다시 재서 칸의 `scrollHeight`와 `clientHeight`가 같은지(더 넘치지 않는지) 보고, 일반 화면 캡처(또는 화면 좌표 `clip`)로 찍는다. `fullPage`는 쓰지 않는다.
+  ```js
+  const h = await page.evaluate(() => {
+    let max = document.documentElement.scrollHeight;
+    for (const el of document.querySelectorAll("*")) {
+      if (!/(auto|scroll)/.test(getComputedStyle(el).overflowY) || el.scrollHeight <= el.clientHeight) continue;
+      el.scrollTop = 0;
+      max = Math.max(max, el.scrollHeight + el.getBoundingClientRect().top + scrollY);
+    }
+    return Math.ceil(max);
+  });
+  await page.cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: h, deviceScaleFactor: 1, mobile: false });
+  await page.screenshot({ path: "/abs/shell-full.png" });   // fullPage 쓰지 않음
+  ```
+- **휴대폰 에뮬레이션에서 사용자 제스처가 필요한 탭은 터치 이벤트로 보낸다.** `mobile: true`에서 `page.click`·`mouse.click`으로는 소리 있는 영상 `play()`처럼 사용자 제스처가 필요한 동작이 안 되고, `Input.dispatchTouchEvent` 탭은 됐다(2026-12-18 스킬 피드백 보고 기준). 좌표는 그 라운드에서 잰 화면 좌표(`getBoundingClientRect` 가운데)를 쓴다.
+  ```js
+  const pt = [{ x: 195, y: 420 }];
+  await page.cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: pt });
+  await page.cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  ```
 - **캡처가 멈추면 한 번 다시 찍는다.** 에뮬레이션을 건 뒤 `screenshot()`이 가끔 `PageUnresponsiveError`(15초 안에 프레임 없음)로 실패한다(390에서 화면·clip 캡처를 번갈아 찍으면 두 번에 한 번꼴). 같은 라운드에서 같은 옵션으로 한 번 다시 찍으면 찍혔다. 두 번째도 실패하면 페이지 상태를 보고 멈춘다.
 
 ## 4. 찍은 뒤 그림을 열어 확인한다
@@ -86,6 +114,8 @@ await page.screenshot({ path: "/abs/dialog.png" });
 - **폭:** 그림 폭이 요청한 폭과 같다(`sips -g pixelWidth <파일>`). 1440 전체 페이지 캡처는 스크롤바 폭만큼 좁은 1425도 정상(2절). 휴대폰 캡처가 데스크톱 폭이면 3절.
 - **배율:** 데스크톱 캡처면 찍기 전에 `devicePixelRatio`가 1인지 본다. 1이 아니거나 그림이 요청 폭보다 크게(1600·2250 등) 나오면 배율이 걸린 프로필이다(2절 「브라우저 배율이 100%가 아닌 프로필」).
 - **반복 조각:** 휴대폰 폭 긴 캡처에서 같은 첫 화면 조각이 세로로 되풀이되면 fullPage 탓이다(3절, 창 높이를 문서 높이로 맞춰 다시 찍기).
+- **아래가 흰색이거나 창 높이에서 끊김:** 긴 캡처가 창 높이(예: 900)에서 끝나거나 아래쪽이 흰색이면 안쪽 스크롤 영역을 의심한다(3절 「안쪽 스크롤 영역」).
+- **흰 영역 비율:** 배율 프로필이나 에뮬레이션 뒤 찍은 그림은 흰 영역 비율을 잰다(예: `magick shot.png -fuzz 2% -fill black +opaque white -format "%[fx:mean]" info:`가 흰 비율, 0.9 넘으면 의심). 내용이 위 일부에만 있고 나머지가 흰색이면 2절 raw CDP로 다시 찍는다.
 - **크기·빈 화면:** 파일이 아주 작거나(수 KB 이하) 열어 봤을 때 흰 화면이면 빈 캡처다. 화면 밖 요소를 `clip`(페이지 좌표)으로 찍으면 오류 없이 흰 그림(300×120에 약 0.7KB)이 나온다(2026-12-16 재현). `clip` 전에 그 요소를 화면에 들여온다.
 - **대상이 다 들어왔는지:** 그림을 열어(Read) 찍으려던 요소가 잘리지 않고 다 들어왔는지 본다. 다른 화면에서 잰 좌표를 재쓰면 사이드바 접힘 같은 상태 차이로 어긋난다.
 
@@ -100,6 +130,18 @@ const clip = await page.evaluate((sel) => {
 }, SEL);
 await page.screenshot({ path: "/abs/target.png", clip });
 ```
+
+## 5. 확인한 함정 모음
+
+- **`fill`이 `input[type=time]`(date 등 네이티브 입력)의 React 상태를 바꾸지 못한다.** 화면 값은 바뀌어도 상태는 그대로라 저장하면 옛 값이 간다(2026-12-18 React 18 제어 입력으로 재현: `fill` 뒤 입력값 14:30, 상태 09:00). `HTMLInputElement.prototype`의 value 네이티브 setter로 넣고 `input`·`change` 이벤트를 bubbles로 보낸 뒤, 화면의 상태 표시(또는 저장 결과)를 다시 읽어 반영됐는지 확인한다.
+  ```js
+  await page.evaluate(([sel, v]) => {
+    const el = document.querySelector(sel);
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, v);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+  }, ["input[type=time]", "14:30"]);
+  ```
 
 ## 스킬 피드백
 
