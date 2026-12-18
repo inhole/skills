@@ -148,6 +148,10 @@ await page.screenshot({ path: "/abs/target.png", clip });
     el.dispatchEvent(new Event("change", { bubbles: true }));
   }, ["input[type=time]", "14:30"]);
   ```
+- **DOM을 고친 뒤 React 동작(클릭 등)을 이어 하면 창이 멈춘다.** 코드 없이 「바뀐 뒤」 시안을 찍으려고 지급 창에서 칸 하나를 `remove()`하고 문구를 바꾼 뒤 「다음」을 누르자, 확인 단계로 넘어가지 않고 그 단계를 기다리는 `waitForFunction`이 5초 시간 초과로 끝났다(2026-12-18 React 관리자 웹 로컬 화면). 동작을 다 끝낸 뒤(「다음」까지 누르고 확인 단계가 뜬 뒤) DOM을 고치자 같은 창이 바로 찍혔다. 원인(React가 지운 노드를 다시 그리다 멈추는지, 클릭이 안 먹는지)은 확인 필요.
+  - 순서: 동작(클릭·입력·이동) 전부 → DOM 고치기 → 바로 캡처. 고친 뒤에는 클릭·입력하지 않는다.
+  - 한 창의 여러 단계를 찍으려면 단계마다 라운드를 새로 열어(페이지 다시 열기) 그 단계까지 동작한 뒤 고쳐 찍는다.
+  - 이 방법 전체는 artifact `kinds/canvas/reference.md` 「「바뀐 뒤」 판」.
 
 ## 스킬 피드백
 
