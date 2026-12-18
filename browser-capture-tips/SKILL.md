@@ -97,7 +97,11 @@ await page.screenshot({ path: "/abs/dialog.png" });
     }
     return Math.ceil(max);
   });
-  await page.cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: h, deviceScaleFactor: 1, mobile: false });
+  const W = 1440, MOBILE = false;                            // 휴대폰이면 390, true
+  await page.cdp("Emulation.setDeviceMetricsOverride", { width: W, height: h, deviceScaleFactor: 1, mobile: MOBILE });
+  const still = await page.evaluate(() => [...document.querySelectorAll("*")].some((el) =>
+    /(auto|scroll)/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 1));
+  if (still) throw new Error("안쪽 칸이 아직 넘침: 높이를 다시 재서 맞춘다");
   await page.screenshot({ path: "/abs/shell-full.png" });   // fullPage 쓰지 않음
   ```
 - **휴대폰 에뮬레이션에서 사용자 제스처가 필요한 탭은 터치 이벤트로 보낸다.** `mobile: true`에서 `page.click`·`mouse.click`으로는 소리 있는 영상 `play()`처럼 사용자 제스처가 필요한 동작이 안 되고, `Input.dispatchTouchEvent` 탭은 됐다(2026-12-18 스킬 피드백 보고 기준). 좌표는 그 라운드에서 잰 화면 좌표(`getBoundingClientRect` 가운데)를 쓴다.
@@ -107,7 +111,7 @@ await page.screenshot({ path: "/abs/dialog.png" });
   await page.cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   ```
 - **캡처가 멈추면 한 번 다시 찍는다.** 에뮬레이션을 건 뒤 `screenshot()`이 가끔 `PageUnresponsiveError`(15초 안에 프레임 없음)로 실패한다(390에서 화면·clip 캡처를 번갈아 찍으면 두 번에 한 번꼴). 같은 라운드에서 같은 옵션으로 한 번 다시 찍으면 찍혔다. 두 번째도 실패하면 페이지 상태를 보고 멈춘다. CDP `Page.captureScreenshot`도 같다(2026-12-18: 실패·성공이 번갈아 나왔고, 실패 뒤 `Page.bringToFront` 하고 다시 찍으면 8번 모두 찍힘).
-- **에뮬레이션 뒤 `fullPage`가 매번 시간 초과면 CDP로 찍는다.** 2026-12-18 Ego Lite에서 폭 에뮬레이션(1440·390) 뒤 `screenshot({ fullPage: true })`가 매번 15초 시간 초과였다(에뮬레이션 없이는 됨). `Page.captureScreenshot`에 `captureBeyondViewport: true`와 문서 크기 `clip`(`scale: 1`)을 주면 전체가 찍혔다(위 재시도 함께).
+- **에뮬레이션 뒤 `fullPage`가 매번 시간 초과면 CDP로 찍는다.** (`fullPage`는 환경에 따라 창 높이만 찍거나, 첫 화면 조각을 반복하거나, 시간 초과로 실패한다. 어느 쪽이든 긴 캡처는 창 높이를 키운 일반 캡처나 아래 CDP로 찍는다.) 2026-12-18 Ego Lite에서 폭 에뮬레이션(1440·390) 뒤 `screenshot({ fullPage: true })`가 매번 15초 시간 초과였다(에뮬레이션 없이는 됨). `Page.captureScreenshot`에 `captureBeyondViewport: true`와 문서 크기 `clip`(`scale: 1`)을 주면 전체가 찍혔다(위 재시도 함께).
 
 ## 4. 찍은 뒤 그림을 열어 확인한다
 
