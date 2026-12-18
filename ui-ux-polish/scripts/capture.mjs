@@ -10,7 +10,7 @@
 // Exit 3 = ego-browser missing or not reachable: the caller skips the screen step and says so.
 // Per-site browser zoom in the ego profile is cancelled per capture (note line); exit 4 = it could not be, screenshots are not at the asked width.
 // Exit 1 with {"error":"setup failed",finalUrl,message,shot} = --setup threw; look at the shot (often a login page).
-// Exit 1 with {"error":"redirected",url,finalUrl,shot} = without --setup the page landed on another origin or path (often a login page);
+// Exit 1 with {"error":"redirected",url,finalUrl,shot} = without --setup the page landed on another origin, path or #/ route (often a login page);
 // log in in that ego profile, pass --setup, or --allow-redirect when the move is expected.
 // UI_UX_POLISH_EGO (older UI_POLISH_EGO) overrides the ego-browser command (default: ego-browser on PATH).
 // --profile (or UI_UX_POLISH_EGO_PROFILE, older UI_POLISH_EGO_PROFILE) picks the Ego Lite profile, i.e. its logins; default is ego's default profile.
@@ -77,7 +77,7 @@ const page = task.page('p1');
 const result = { url: C.url, date: new Date().toISOString(), browser: 'ego-browser', viewports: [] };
 const settle = () => page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
 const hook = async u => u ? (await import(u)).default : null;
-const snap = path => page.screenshot({ path }).catch(() => page.screenshot({ path })).catch(() => {}); // a timed-out shot draws on the next try
+const snap = path => page.screenshot({ path }).catch(() => page.screenshot({ path })).then(() => path, () => null); // a timed-out shot draws on the next try; null = no picture
 try {
   const setup = await hook(C.setup), beforeGoto = await hook(C.beforeGoto);
   // Console messages are hidden from CDP by default; local review pages need them.
@@ -101,16 +101,14 @@ try {
       await settle();
     }
     const landed = await page.url(), a = new URL(landed), b = new URL(C.url), path = u => u.pathname.replace(/\/$/, '');
-    if (!setup && !C.allowRedirect && (a.origin !== b.origin || path(a) !== path(b))) {
-      const shot = C.out + '/redirect-w' + vp.width + '.png';
-      await snap(shot);
+    if (!setup && !C.allowRedirect && (a.origin !== b.origin || path(a) !== path(b) || (b.hash.startsWith('#/') && a.hash.split('?')[0] !== b.hash.split('?')[0]))) { // hash routes too
+      const shot = await snap(C.out + '/redirect-w' + vp.width + '.png');
       throw Object.assign(new Error('redirected'), { report: { error: 'redirected', viewport: vp.width, url: C.url, finalUrl: landed, message: 'the page moved to another URL (often a login page): log in in that ego profile, pass --setup, or --allow-redirect', shot } });
     }
     if (setup) {
       try { await setup(page, { url: C.url, viewport: vp }); }
       catch (e) {
-        const shot = C.out + '/setup-error-w' + vp.width + '.png';
-        await snap(shot);
+        const shot = await snap(C.out + '/setup-error-w' + vp.width + '.png');
         throw Object.assign(new Error(String(e?.message ?? e).split('\n')[0]), { report: { error: 'setup failed', viewport: vp.width, finalUrl: await page.url(), message: String(e?.message ?? e).split('\n')[0], shot } });
       }
       await settle();

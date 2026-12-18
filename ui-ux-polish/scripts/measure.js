@@ -132,12 +132,18 @@ function measure(markList = []) {
 
   // 5. Alignment (design-quality.md §2.2), differences over 2 px: table caption vs header text, badge or icon vs the text beside it,
   // horizontal choices vs the grid columns above, helper-line indent across options of one group.
-  const TOL = 2, align = [];
-  const add = o => { if (align.length < LIMIT) align.push(o); };
+  // Repeated rows give one item per kind + selector with a count; each kind has its own cap so one noisy kind cannot hide the others.
+  const TOL = 2, align = [], perKind = {};
+  const add = o => {
+    const same = align.find(a => a.kind === o.kind && a.selector === o.selector);
+    if (same) same.count++;
+    else if ((perKind[o.kind] = (perKind[o.kind] ?? 0) + 1) <= 15) align.push({ ...o, count: 1 });
+  };
+  const words = e => (e.innerText ?? e.textContent ?? '').trim(); // svg children have no innerText
   const firstText = el => { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, { acceptNode: n => n.nodeValue.trim() && visible(n.parentElement) ? 1 : 2 }); return w.nextNode(); };
   const textRect = node => { const t = node?.nodeType === 3 ? node : node && firstText(node); if (!t) return null; const rg = document.createRange(); rg.selectNodeContents(t); return [...rg.getClientRects()].find(r => r.width > 0) ?? null; };
   for (const t of document.querySelectorAll('table')) {
-    const th = t.querySelector('thead th, tr:first-child > th, tr:first-child > td');
+    const th = [...t.querySelectorAll('thead th, tr:first-child > th, tr:first-child > td')].find(c => words(c)); // skip a checkbox column
     const head = th && visible(t) && textRect(th); if (!head) continue;
     let cap = t.caption && visible(t.caption) ? t.caption : null;
     for (let h = t, i = 0; !cap && h && h !== document.body && i < 4; h = h.parentElement, i++) {
@@ -151,16 +157,18 @@ function measure(markList = []) {
     if (Math.abs(dx) > TOL) add({ kind: 'caption-table', selector: sel(cap), text: text(cap), dx, gap, box: box(cap) });
   }
   for (const el of document.body.querySelectorAll('*')) {
-    if (align.length >= LIMIT) break;
     const b = el.getBoundingClientRect();
     if (b.width < 8 || b.height < 8 || b.width > 48 || b.height > 48 || !visible(el)) continue;
     const s = getComputedStyle(el);
-    const badge = el.localName === 'svg' || el.localName === 'img' || (parseFloat(s.borderTopLeftRadius) >= b.height / 2 - 1 && (rgba(s.backgroundColor)[3] > 0 || parseFloat(s.borderTopWidth) > 0) && el.innerText.trim().length <= 3);
+    const badge = el.localName === 'svg' || el.localName === 'img' || (parseFloat(s.borderTopLeftRadius) >= b.height / 2 - 1 && (rgba(s.backgroundColor)[3] > 0 || parseFloat(s.borderTopWidth) > 0) && words(el).length <= 3);
     if (!badge) continue;
     let n = el.nextSibling; while (n && n.nodeType === 3 && !n.nodeValue.trim()) n = n.nextSibling;
     const line = n && (n.nodeType === 3 || (n.nodeType === 1 && visible(n))) && textRect(n);
     if (!line || line.left < b.right - 1 || line.left - b.right > 24) continue; // the text right after it on the same row
-    const dy = Math.round((line.top + line.bottom) / 2 - (b.top + b.bottom) / 2);
+    // Text of several lines beside it (avatar + name and email): centre on the whole block, not its first line.
+    const nb = n.nodeType === 1 ? n.getBoundingClientRect() : null;
+    const t = nb && nb.height > (line.bottom - line.top) * 1.8 ? nb : line;
+    const dy = Math.round((t.top + t.bottom) / 2 - (b.top + b.bottom) / 2);
     if (Math.abs(dy) > TOL && Math.abs(dy) < b.height) add({ kind: 'badge-text', selector: sel(el), text: text(n.nodeType === 1 ? n : el.parentElement), dy, box: box(el) });
   }
   const RADIO = 'input[type=radio],[role=radio]', choiceGroups = new Map();
@@ -188,7 +196,7 @@ function measure(markList = []) {
     }
     const helpers = opts.map(o => {
       const main = textRect(o); if (!main) return null;
-      const h = [...o.querySelectorAll('*')].find(e => !e.children.length && visible(e) && e.innerText.trim() && e.getBoundingClientRect().top >= main.bottom - 1);
+      const h = [...o.querySelectorAll('*')].find(e => !e.children.length && visible(e) && words(e) && e.getBoundingClientRect().top >= main.bottom - 1);
       const hr = h && textRect(h); return hr ? { el: h, left: Math.round(hr.left - o.getBoundingClientRect().left) } : null;
     }).filter(Boolean);
     if (helpers.length >= 2) {
@@ -204,6 +212,8 @@ function measure(markList = []) {
     if (!visible(row) || getComputedStyle(row).cursor !== 'pointer' || getComputedStyle(row.parentElement ?? row).cursor === 'pointer') continue;
     const inner = [...row.querySelectorAll('a[href],button,[role=button],[role=link]')].filter(visible);
     if (!inner.length) continue;
+    const ib = inner[0].getBoundingClientRect(), rb = row.getBoundingClientRect();
+    if (inner.length === 1 && (words(inner[0]) === words(row) || ib.width * ib.height >= rb.width * rb.height * 0.8)) continue; // the link is the row (menu item, page number)
     const k = sel(row), e = rowMap.get(k);
     if (e) e.rows++; else rowMap.set(k, { selector: k, rows: 1, text: text(row), actions: inner.slice(0, 3).map(name), box: box(inner[0]) });
   }
