@@ -26,9 +26,11 @@ Hooks get an **ego-browser Page**, not a Playwright page: `goto`, `click`, `fill
 
 Logged-in pages: ego uses the user's default Ego Lite profile, so a session the user already has works as is. If the session lives in another profile, pass `--profile <id or name>` (or set `UI_UX_POLISH_EGO_PROFILE`); a wrong value exits 1 with `{"error":"profile not found","profiles":[...]}` listing the choices. If no profile has the session, ask the user to log in in Ego Lite rather than putting credentials in `--setup`.
 
+Without `--setup`, a page that lands on another origin or path (a login redirect) stops with `{"error":"redirected","url","finalUrl","shot"}` and exit 1 instead of measuring the login page: log in in that Ego profile, pass `--setup`, or `--allow-redirect` when the move is expected (a locale prefix).
+
 If `--setup` throws (a selector times out), the script prints one line `{"error":"setup failed","finalUrl","message","shot"}` and exits 1. Open `setup-error-w<width>.png`: a login page or empty shell at `finalUrl` means the session is missing.
 
-**By hand in ego-browser** (a state the script cannot reach, a quick look): the measurements live in `scripts/measure.js`, one function with no imports. Read the file and run `page.evaluate('(' + source + ')()')` (pass `[{ id, selector }]` for marks); it returns the fields below except `console`, `network` and `axe`. Set the width first with `page.cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true })` and screenshot with `page.screenshot({ path, fullPage: true })`.
+**By hand in ego-browser** (a state the script cannot reach, a quick look): the measurements live in `scripts/measure.js`, one function with no imports. Read the file and run `page.evaluate('(' + source + ')()')` (pass `[{ id, selector }]` for marks); it returns the fields below except `console`, `network` and `axe`. Set the width first with `page.cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true })`. For the full page do not use `page.screenshot({ fullPage: true })` under emulation (it times out in Ego Lite, or repeats the first screen at 390): use CDP `Page.captureScreenshot` with `captureBeyondViewport: true` and a document-size `clip`, as `capture.mjs` does, and take it once more if it times out (browser-capture-tips §3).
 
 Only point it at local or staging URLs the user gave. The script only reads; `--setup` runs whatever you write, so keep it to navigation and clicks that change no data.
 
@@ -44,6 +46,8 @@ Only point it at local or staging URLs the user gave. The script only reads; `--
 | `clipped` | `ellipsis`, `line-clamp`, `scroll-x`, `clipped-x/y`, `text-overflows-box` | For `scroll-x`, `scrollbarHidden` and `cutChildren` (items cut at an edge at first paint) show a missing scroll cue |
 | `ariaDisabled` | Buttons/links with `aria-disabled="true"` (skipped by the contrast check) | They stay clickable: check they do not look disabled while still acting, or look enabled while doing nothing |
 | `brokenImages` | `<img>` that failed to load | |
+| `align` | Alignment over 2 px: `caption-table` (`dx` caption vs header text, `gap`), `badge-text` (`dy` centre of a badge or icon vs the text beside it), `choices-grid` (`dx` first horizontal option vs the nearest grid column above), `helper-indent` (`dx` spread of helper-line indents across options) | Confirm on the screenshot and fix in the shared layout (design-quality.md §2.2). Sr-only skip links are left out of `targets` unless focused |
+| `rowActions` | Rows with `cursor: pointer` that also hold a button or link (`rows`, `actions` names) | Candidate for D2: does the button do the same as clicking the row? Compare the handlers in code |
 | `console`, `network` | Errors/warnings, page errors, failed requests, HTTP ≥400 | Separate app errors from dev-server noise (HMR, extensions) |
 | `aborted` | Requests the page cancelled (`net::ERR_ABORTED`), kept out of `network` | Usually noise (React StrictMode double fetch in dev, navigation). Report only if a needed resource never loads |
 | `axe` | axe-core WCAG A/AA violations if `axe-core` resolves, else a skip note | Treat as candidates like everything else |

@@ -1,4 +1,4 @@
-// In-page measurements for ui-ux-polish: contrast, target size, overflow, clipping, aria-disabled, broken images, marks.
+// In-page measurements for ui-ux-polish: contrast, target size, overflow, clipping, aria-disabled, broken images, alignment, row actions, marks.
 // Pure DOM, no imports. The file is one function declaration with no trailing semicolon, so any browser tool can run it:
 //   evaluate(`(${source})()`)  or with marks  evaluate(`(${source})(${JSON.stringify([{ id: 'F1', selector: '#x' }])})`)
 // It returns the per-viewport fields described in references/screen-step.md (everything except console, network and axe).
@@ -78,6 +78,9 @@ function measure(markList = []) {
   const targets = []; let advisory = 0;
   for (const el of document.querySelectorAll(INTERACTIVE)) {
     if (!visible(el) || el.matches(':disabled')) continue;
+    // Visually hidden until focused (sr-only skip link: 1x1 or off screen) is not a target to tap.
+    const r = el.getBoundingClientRect();
+    if (el !== document.activeElement && (r.width <= 1 || r.height <= 1 || r.right <= 0 || r.bottom + scrollY <= 0)) continue;
     const s = getComputedStyle(el);
     if (el.tagName === 'A' && s.display === 'inline' && (el.parentElement?.innerText.trim().length ?? 0) > (el.innerText.trim().length + 2)) continue;
     const b = box(el);
@@ -127,6 +130,97 @@ function measure(markList = []) {
   const ariaDisabled = [...document.querySelectorAll('button[aria-disabled="true"],a[aria-disabled="true"],[role=button][aria-disabled="true"]')].filter(visible).slice(0, 20).map(el => ({ selector: sel(el), text: name(el), box: box(el) }));
   const brokenImages = [...document.images].filter(i => i.complete && i.naturalWidth === 0 && visible(i)).map(i => ({ src: i.currentSrc || i.src, selector: sel(i), box: box(i) }));
 
+  // 5. Alignment (design-quality.md §2.2), differences over 2 px: table caption vs header text, badge or icon vs the text beside it,
+  // horizontal choices vs the grid columns above, helper-line indent across options of one group.
+  // Repeated rows give one item per kind + selector with a count; each kind has its own cap so one noisy kind cannot hide the others.
+  const TOL = 2, align = [], perKind = {};
+  const add = o => {
+    const same = align.find(a => a.kind === o.kind && a.selector === o.selector);
+    if (same) same.count++;
+    else if ((perKind[o.kind] = (perKind[o.kind] ?? 0) + 1) <= 15) align.push({ ...o, count: 1 });
+  };
+  const words = e => (e.innerText ?? e.textContent ?? '').trim(); // svg children have no innerText
+  const firstText = el => { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, { acceptNode: n => n.nodeValue.trim() && visible(n.parentElement) ? 1 : 2 }); return w.nextNode(); };
+  const textRect = node => { const t = node?.nodeType === 3 ? node : node && firstText(node); if (!t) return null; const rg = document.createRange(); rg.selectNodeContents(t); return [...rg.getClientRects()].find(r => r.width > 0) ?? null; };
+  for (const t of document.querySelectorAll('table')) {
+    // Content start of the first header cell: its text, else its first control (a select-all checkbox), else the padding edge.
+    const th = t.querySelector('thead th, tr:first-child > th, tr:first-child > td');
+    if (!th || !visible(t)) continue;
+    const ctl = [...th.querySelectorAll('*')].find(visible);
+    const head = textRect(th) ?? ctl?.getBoundingClientRect() ?? { left: th.getBoundingClientRect().left + parseFloat(getComputedStyle(th).paddingLeft) };
+    let cap = t.caption && visible(t.caption) ? t.caption : null;
+    for (let h = t, i = 0; !cap && h && h !== document.body && i < 4; h = h.parentElement, i++) {
+      let p = h.previousElementSibling; while (p && !visible(p)) p = p.previousElementSibling;
+      if (p) { cap = p; break; }
+    }
+    const c = cap && textRect(cap); if (!c) continue;
+    const gap = Math.round(th.getBoundingClientRect().top - c.bottom);
+    if (gap < 0 || gap > 64) continue; // too far to be this table's caption
+    const dx = Math.round(c.left - head.left);
+    if (Math.abs(dx) > TOL) add({ kind: 'caption-table', selector: sel(cap), text: text(cap), dx, gap, box: box(cap) });
+  }
+  for (const el of document.body.querySelectorAll('*')) {
+    const b = el.getBoundingClientRect();
+    if (b.width < 8 || b.height < 8 || b.width > 48 || b.height > 48 || !visible(el)) continue;
+    const s = getComputedStyle(el);
+    const badge = el.localName === 'svg' || el.localName === 'img' || (parseFloat(s.borderTopLeftRadius) >= b.height / 2 - 1 && (rgba(s.backgroundColor)[3] > 0 || parseFloat(s.borderTopWidth) > 0) && words(el).length <= 3);
+    if (!badge) continue;
+    let n = el.nextSibling; while (n && n.nodeType === 3 && !n.nodeValue.trim()) n = n.nextSibling;
+    const line = n && (n.nodeType === 3 || (n.nodeType === 1 && visible(n))) && textRect(n);
+    if (!line || line.left < b.right - 1 || line.left - b.right > 24) continue; // the text right after it on the same row
+    // Text of several lines beside it (avatar + name and email): centre on the whole block, not its first line.
+    const nb = n.nodeType === 1 ? n.getBoundingClientRect() : null;
+    const t = nb && el.localName === 'img' && nb.height > (line.bottom - line.top) * 1.8 ? nb : line; // an avatar centres on the block, an icon or badge on the first line
+    const dy = Math.round((t.top + t.bottom) / 2 - (b.top + b.bottom) / 2);
+    if (Math.abs(dy) > TOL && Math.abs(dy) < b.height) add({ kind: 'badge-text', selector: sel(el), text: text(n.nodeType === 1 ? n : el.parentElement), dy, box: box(el) });
+  }
+  const RADIO = 'input[type=radio],[role=radio]', choiceGroups = new Map();
+  for (const r of document.querySelectorAll(RADIO)) {
+    const key = r.name ? 'n:' + r.name : r.closest('[role=radiogroup]') ?? r.parentElement?.parentElement;
+    let opt = r; while (opt.parentElement && opt.parentElement !== document.body && opt.parentElement.querySelectorAll(RADIO).length === 1) opt = opt.parentElement;
+    if (visible(opt)) (choiceGroups.get(key) ?? choiceGroups.set(key, []).get(key)).push(opt);
+  }
+  const grid2 = e => visible(e) && getComputedStyle(e).display.includes('grid') && getComputedStyle(e).gridTemplateColumns.split(' ').length >= 2;
+  for (const opts of choiceGroups.values()) {
+    if (opts.length < 2) continue;
+    const rs = opts.map(o => o.getBoundingClientRect());
+    if (rs.every(r => Math.abs(r.top - rs[0].top) <= 4)) { // laid out in a row
+      let g = null;
+      for (let h = opts[0].parentElement, i = 0; !g && h && h !== document.body && i < 4; h = h.parentElement, i++) {
+        let p = h.previousElementSibling; while (p && !visible(p)) p = p.previousElementSibling;
+        if (p) g = grid2(p) ? p : [...p.querySelectorAll('*')].reverse().find(grid2) ?? null;
+      }
+      const gr = g?.getBoundingClientRect();
+      if (gr && rs[0].top - gr.bottom <= 80) {
+        const cols = [...new Set([...g.children].filter(visible).map(c => Math.round(c.getBoundingClientRect().left)))];
+        const dx = Math.round(rs[0].left) - cols.reduce((a, c) => Math.abs(c - rs[0].left) < Math.abs(a - rs[0].left) ? c : a, cols[0]);
+        if (Math.abs(dx) > TOL) add({ kind: 'choices-grid', selector: sel(opts[0].parentElement), text: text(opts[0]), dx, columns: cols, box: box(opts[0]) });
+      }
+    }
+    const helpers = opts.map(o => {
+      const main = textRect(o); if (!main) return null;
+      const h = [...o.querySelectorAll('*')].find(e => !e.children.length && visible(e) && words(e) && e.getBoundingClientRect().top >= main.bottom - 1);
+      const hr = h && textRect(h); return hr ? { el: h, left: Math.round(hr.left - o.getBoundingClientRect().left) } : null;
+    }).filter(Boolean);
+    if (helpers.length >= 2) {
+      const ls = helpers.map(h => h.left), dx = Math.max(...ls) - Math.min(...ls);
+      if (dx > TOL) add({ kind: 'helper-indent', selector: sel(helpers[0].el), text: text(helpers[0].el), dx, indents: ls, box: box(helpers[0].el) });
+    }
+  }
+
+  // Clickable rows (cursor: pointer) that also hold a button or link: often the same action twice (usability.md D2). Candidates, one per row selector.
+  const rowMap = new Map();
+  for (const row of document.querySelectorAll('tr,[role=row],li')) {
+    if (rowMap.size >= 20) break;
+    if (!visible(row) || getComputedStyle(row).cursor !== 'pointer' || getComputedStyle(row.parentElement ?? row).cursor === 'pointer') continue;
+    const inner = [...row.querySelectorAll('a[href],button,[role=button],[role=link]')].filter(visible);
+    if (!inner.length) continue;
+    const ib = inner[0].getBoundingClientRect(), rb = row.getBoundingClientRect();
+    if (inner.length === 1 && (words(inner[0]) === words(row) || ib.width * ib.height >= rb.width * rb.height * 0.8)) continue; // the link is the row (menu item, page number)
+    const k = sel(row), e = rowMap.get(k);
+    if (e) e.rows++; else rowMap.set(k, { selector: k, rows: 1, text: text(row), actions: inner.slice(0, 3).map(name), box: box(inner[0]) });
+  }
+
   const marks = markList.map(({ id, selector }) => {
     let els = []; try { els = [...document.querySelectorAll(selector)].filter(visible).slice(0, 20); } catch {}
     return { id, selector, box: els[0] ? box(els[0]) : null, boxes: els.map(box) };
@@ -137,6 +231,6 @@ function measure(markList = []) {
     lang: document.documentElement.lang || null,
     contrast, contrastUnknown: unknown, targets, targetsAdvisory: advisory,
     overflow: { page: document.documentElement.scrollWidth > docW, offenders: offenders.map(({ el, ...o }) => o) },
-    clipped, ariaDisabled, brokenImages, marks,
+    clipped, ariaDisabled, brokenImages, align, rowActions: [...rowMap.values()], marks,
   };
 }

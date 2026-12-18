@@ -24,6 +24,8 @@ const CHECKS = {
   clipped: v => v.clipped.map(c => `${c.kind} ${c.selector}`),
   ariaDisabled: v => v.ariaDisabled.map(x => x.selector),
   brokenImages: v => v.brokenImages.map(x => x.src),
+  align: v => (v.align ?? []).map(x => `${x.kind} ${x.selector}`),
+  rowActions: v => (v.rowActions ?? []).map(x => x.selector),
   console: v => (v.console ?? []).map(c => `${c.type}: ${c.text}`),
   network: v => (v.network ?? []).map(n => `${n.status ?? n.failure} ${n.url}`),
   axe: v => (Array.isArray(v.axe) ? v.axe.map(x => `${x.id} (${x.nodes})`) : []),

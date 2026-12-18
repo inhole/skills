@@ -24,6 +24,11 @@ Search before building or changing anything:
 - All gaps come from the spacing scale; related items closer than unrelated ones (group by proximity).
 - Same kind of element, same spacing everywhere on the screen (card padding, list row height, form field gap).
 - Left edges line up; numbers right-aligned in tables; labels and inputs aligned the same way across a form.
+- Measure alignment, do not eyeball it (`metrics.json` `align`, differences over 2 px; on a screen the script cannot reach, compare `getBoundingClientRect()` of the text):
+  - **Table caption** ("4 campaigns" above a table): its text starts at the same x as the header text and sits at the same gap above the table as the screen's other captions (`caption-table`, `dx`, `gap`).
+  - **Badge or icon beside text** (a numbered step circle and its title, an icon in a button): their vertical centres match (`badge-text`, `dy`).
+  - **Horizontal choices** (a row of radios or chips under a two-column form grid): the first option starts at a grid column's x (`choices-grid`, `dx`).
+  - **Helper lines under options**: the same indent under every option of the group (`helper-indent`, `dx`).
 
 ### 2.3 Typography
 - Body ≥16px on phones, nothing to read under 12px, line-height 1.4–1.6, lines ≤ ~80 characters (checklist §3).

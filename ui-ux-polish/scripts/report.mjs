@@ -6,7 +6,8 @@
 //   type?: D1–D6 (references/usability.md §4, shown as "—" when absent), source?: code|metric|screenshot|walk,
 //   location, problem, rule?, fix?, evidence?, selector?, marks?: [{ shot: "w1440.png", x, y, w, h }] }],
 //   verdict?: { screen?, see, learn, overall, shots?: ["w1440.png"], note? } or an array of them (usability.md §3),
-//   dchecks?: { D1: "F2", D2: "none", …, D6: "not checked (login)" } }
+//   dchecks?: { D1: "F2", D2: "none", …, D6: "not checked (login)" },
+//   walk?: { task, steps, minimum, backtracks: ["step 4: back to the list to look up the code"] } (usability.md §2) }
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 
@@ -49,6 +50,9 @@ const verdictHtml = verdicts.length ? `<h2>Screen verdict</h2><div class="tw"><t
 const D = ['D1', 'D2', 'D3', 'D4', 'D5', 'D6'];
 const dHtml = data.dchecks ? `<p class="dline"><b>D-check</b> ${D.map(k => `${k} ${esc(data.dchecks[k] ?? 'not reported')}`).join(' · ')}</p>` : '';
 
+const w = data.walk;
+const walkHtml = w ? `<h2>Task walk</h2><p class="dline">${esc(w.task ?? '')} · <b>steps ${esc(w.steps ?? '?')}</b> (minimum ${esc(w.minimum ?? '?')}) · <b>back-tracks ${(w.backtracks ?? []).length}</b>${(w.backtracks ?? []).map(b => ` · ${esc(b)}`).join('')}</p>` : '';
+
 const shotHtml = s => {
   const marks = real.flatMap(f => (f.marks ?? []).filter(m => m.shot === s.key).map(m => ({ ...m, id: f.id, severity: f.severity })));
   const pct = (v, d) => d ? `${(v / d) * 100}%` : `${v}px`;
@@ -74,6 +78,7 @@ figure{margin:0}figcaption{color:var(--muted);margin-bottom:4px}.shot{position:r
 <div class="sum"><span>High ${count('high')}</span><span>Medium ${count('medium')}</span><span>Low ${count('low')}</span><span>False positives ${fps.length}</span></div>
 ${data.summary ? `<p>${esc(data.summary)}</p>` : ''}
 ${verdictHtml}
+${walkHtml}
 ${shots.length ? `<h2>Screenshots</h2><div class="shots">${shots.map(shotHtml).join('')}</div>` : ''}
 ${['high', 'medium', 'low'].filter(count).map(s => `<h2>${SEV[s]}</h2>${table(real.filter(f => f.severity === s))}`).join('')}
 ${dHtml}
