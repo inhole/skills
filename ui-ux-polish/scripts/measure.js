@@ -143,8 +143,11 @@ function measure(markList = []) {
   const firstText = el => { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, { acceptNode: n => n.nodeValue.trim() && visible(n.parentElement) ? 1 : 2 }); return w.nextNode(); };
   const textRect = node => { const t = node?.nodeType === 3 ? node : node && firstText(node); if (!t) return null; const rg = document.createRange(); rg.selectNodeContents(t); return [...rg.getClientRects()].find(r => r.width > 0) ?? null; };
   for (const t of document.querySelectorAll('table')) {
-    const th = [...t.querySelectorAll('thead th, tr:first-child > th, tr:first-child > td')].find(c => words(c)); // skip a checkbox column
-    const head = th && visible(t) && textRect(th); if (!head) continue;
+    // Content start of the first header cell: its text, else its first control (a select-all checkbox), else the padding edge.
+    const th = t.querySelector('thead th, tr:first-child > th, tr:first-child > td');
+    if (!th || !visible(t)) continue;
+    const ctl = [...th.querySelectorAll('*')].find(visible);
+    const head = textRect(th) ?? ctl?.getBoundingClientRect() ?? { left: th.getBoundingClientRect().left + parseFloat(getComputedStyle(th).paddingLeft) };
     let cap = t.caption && visible(t.caption) ? t.caption : null;
     for (let h = t, i = 0; !cap && h && h !== document.body && i < 4; h = h.parentElement, i++) {
       let p = h.previousElementSibling; while (p && !visible(p)) p = p.previousElementSibling;
@@ -167,7 +170,7 @@ function measure(markList = []) {
     if (!line || line.left < b.right - 1 || line.left - b.right > 24) continue; // the text right after it on the same row
     // Text of several lines beside it (avatar + name and email): centre on the whole block, not its first line.
     const nb = n.nodeType === 1 ? n.getBoundingClientRect() : null;
-    const t = nb && nb.height > (line.bottom - line.top) * 1.8 ? nb : line;
+    const t = nb && el.localName === 'img' && nb.height > (line.bottom - line.top) * 1.8 ? nb : line; // an avatar centres on the block, an icon or badge on the first line
     const dy = Math.round((t.top + t.bottom) / 2 - (b.top + b.bottom) / 2);
     if (Math.abs(dy) > TOL && Math.abs(dy) < b.height) add({ kind: 'badge-text', selector: sel(el), text: text(n.nodeType === 1 ? n : el.parentElement), dy, box: box(el) });
   }
