@@ -8,6 +8,8 @@ ego-browser로 화면을 캡처·QA할 때 함께 읽는 보충 스킬이다. eg
 - 1440 폭은 창 크기 조정이 아니라 에뮬레이션(`Emulation.setDeviceMetricsOverride`)으로 맞추고, 찍기 전에 `innerWidth`를 확인한다.
 - 내용이 창보다 짧아 아래가 빈 여백으로 찍히면 높이를 줄이거나 내용 높이만큼 잘라 다시 찍는다. 끝나면 에뮬레이션을 푼다.
 - 브라우저 배율이 100%가 아닌 프로필이면 `devicePixelRatio`로 먼저 재고, 배율 100% 프로필을 쓰거나 폭·`deviceScaleFactor`를 배율로 보정해 찍은 뒤 그려진 영역만 잘라 1440으로 줄인다.
+- 배율 보정 뒤에는 클릭을 DOM `click()`·Enter로 누르고, 폭은 `scrollWidth`·`clientWidth`로 확인하며, 800·1024 폭은 타일 그림인지 본다. 휴대폰 폭(`mobile: true`)은 배율 환산 없이 390·dsf 1로 맞춘다.
+- 에뮬레이션 중 옆 시트·다이얼로그를 연 뒤 캡처가 계속 멈추면 에뮬레이션을 풀고 페이지를 다시 열어 실제 창 폭으로 찍는다.
 - 휴대폰 폭 긴 페이지는 fullPage(첫 화면 조각 반복) 대신 창 높이를 문서 높이로 맞춘 뒤 화면 캡처한다.
 - 틀이 100dvh이고 안쪽 칸(`main`)만 스크롤하는 앱 셸은 문서 높이 대신 가장 긴 안쪽 스크롤 칸의 높이로 창을 키워 찍는다.
 - 배율 프로필에서 `page.screenshot`이 빈·일부 그림이면 CDP `Page.captureScreenshot`(fromSurface)로 찍는다. 휴대폰 에뮬레이션에서 영상 재생처럼 제스처가 필요한 탭은 `Input.dispatchTouchEvent`로 보낸다.
