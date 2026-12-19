@@ -53,6 +53,14 @@ await page.screenshot({ path: "/abs/dialog.png" });
   magick shot.png -crop <그려진 폭>x<그려진 높이>+0+0 +repage cropped.png   # 그림을 열어 잰 픽셀 값
   sips -Z 1440 cropped.png --out shot-1440.png                               # 긴 변 기준이라 세로가 길면 --resampleWidth 1440
   ```
+  - **폭은 수치로 확인한다.** 보정 뒤 그림 폭은 1440이 아니므로 그림 폭 대신 `page.evaluate(() => [innerWidth, document.documentElement.scrollWidth, document.documentElement.clientWidth])`로 배치 폭을 본다(가로 넘침이 없으면 `scrollWidth`와 `clientWidth`가 같다).
+  - **800·1024 폭은 타일 그림을 확인한다.** 보정 뒤 CDP `Page.captureScreenshot`(`fromSurface`)이 800·1024 폭에서 화면을 (폭×배율) 간격으로 되풀이한 타일 그림을 냈다(1440은 정상, 2026-12-19 스킬 피드백 보고 기준). 찍은 뒤 왼쪽 영역과 (폭×배율) 지점에서 시작하는 같은 크기 영역을 비교해 같으면 타일 그림이다. 그때는 대처 1(배율 100% 프로필)로 찍는다.
+    ```sh
+    W=640   # 폭×배율(800×0.8)
+    magick shot.png -crop 200x200+0+0 +repage a.png; magick shot.png -crop 200x200+${W}+0 +repage b.png
+    magick compare -metric AE a.png b.png null: 2>&1   # 0이면 타일 그림
+    ```
+- **클릭은 DOM으로 누른다.** 대처 2로 보정한 뒤 `page.click`·좌표 클릭이 위쪽으로 어긋나 화면 아래쪽에서 위 행을 눌렀다(2026-12-19 스킬 피드백 보고 기준). 배율 프로필에서는 `page.evaluate((sel) => document.querySelector(sel).click(), SEL)`이나 요소에 포커스를 준 뒤 키보드 Enter로 누르고, 누른 뒤 열린 화면을 다시 읽어 맞는 행이 열렸는지 확인한다.
 - **clip 좌표 단위:** `screenshot({ clip })`·CDP `clip`은 CSS px(페이지 좌표)로 받는데, 배율이 걸리면 그림은 장치 px로 그려져 둘이 어긋난다. 배율이 걸린 프로필에서는 `clip`으로 자르지 말고, 찍은 그림을 열어 잰 픽셀 값으로 자른다(위 `magick`).
 - **그림이 비거나 일부만 그려지면 raw CDP로 찍는다.** 배율 프로필에서 에뮬레이션 뒤 `page.screenshot`이 오류 없이 빈 그림(90%, 스크롤하며 찍을 때)이나 위 일부만 그리고 나머지가 흰 그림(80%, 위 160px만)을 낸다. 이때 CDP `Page.captureScreenshot`(`fromSurface: true`)은 에뮬레이션 폭(80%면 1152)으로 제대로 찍혔고, 그 그림을 1440 폭으로 키워 썼다. 이 CDP 호출이 시간 초과면 `page.cdp("Page.bringToFront")` 뒤 한 번 다시 찍는다(ego Page에는 `bringToFront()`가 없다). 찍은 뒤 흰 영역 비율을 본다(4절).
   ```js
@@ -76,6 +84,7 @@ await page.screenshot({ path: "/abs/dialog.png" });
   if (w !== 390) throw new Error(`폭 ${w}, 390 아님`);   // 다시 맞추고 찍기
   await page.screenshot({ path: "/abs/phone.png" });
   ```
+- **배율 프로필이어도 휴대폰 폭은 배율 환산 없이 390·`deviceScaleFactor` 1로 맞춘다.** `mobile: true` 에뮬레이션은 사이트 배율을 받지 않는다. 2절 대처 2(폭×배율, `1/배율`)를 휴대폰 폭에 그대로 쓰면 80% 프로필에서 `innerWidth`가 390이 아니라 312가 된다(2026-12-19 스킬 피드백 보고 기준). 위 코드 그대로 맞추고 `innerWidth`가 390인지 확인한다.
 - **긴 페이지 전체는 fullPage 대신 창 높이를 문서 높이로 맞춰 화면 캡처한다.** 390·`mobile: true`에서 `screenshot({ fullPage: true })`는 오류 없이 첫 화면 높이 조각이 반복된 그림을 낸다. 문서 높이를 재서 에뮬레이션 높이를 그만큼 다시 맞춘 뒤 일반 화면 캡처로 찍는다.
   ```js
   const h = await page.evaluate(() => document.documentElement.scrollHeight);
@@ -111,6 +120,7 @@ await page.screenshot({ path: "/abs/dialog.png" });
   await page.cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   ```
 - **캡처가 멈추면 한 번 다시 찍는다.** 에뮬레이션을 건 뒤 `screenshot()`이 가끔 `PageUnresponsiveError`(15초 안에 프레임 없음)로 실패한다(390에서 화면·clip 캡처를 번갈아 찍으면 두 번에 한 번꼴). 같은 라운드에서 같은 옵션으로 한 번 다시 찍으면 찍혔다. 두 번째도 실패하면 페이지 상태를 보고 멈춘다. CDP `Page.captureScreenshot`도 같다(2026-12-18: 실패·성공이 번갈아 나왔고, 실패 뒤 `Page.bringToFront` 하고 다시 찍으면 8번 모두 찍힘).
+  - **옆 시트·다이얼로그를 연 뒤 멈추면 에뮬레이션을 풀고 찍는다.** 1440 에뮬레이션 중 목록 행을 눌러 옆 시트(상세 패널)를 열자 `screenshot`이 `PageUnresponsiveError`로 멈췄고, `bringToFront` 뒤 재시도·raw CDP `Page.captureScreenshot`도 시간 초과였다(2026-12-19 스킬 피드백 보고 기준). 이때는 `Emulation.clearDeviceMetricsOverride`로 풀고 페이지를 다시 열어(그 시트까지 다시 열고) 실제 창 폭으로 찍는다. 보고에 「에뮬레이션 없이 창 폭 N으로 찍음」이라고 적는다.
 - **에뮬레이션 뒤 `fullPage`가 매번 시간 초과면 CDP로 찍는다.** (`fullPage`는 환경에 따라 창 높이만 찍거나, 첫 화면 조각을 반복하거나, 시간 초과로 실패한다. 어느 쪽이든 긴 캡처는 창 높이를 키운 일반 캡처나 아래 CDP로 찍는다.) 2026-12-18 Ego Lite에서 폭 에뮬레이션(1440·390) 뒤 `screenshot({ fullPage: true })`가 매번 15초 시간 초과였다(에뮬레이션 없이는 됨). `Page.captureScreenshot`에 `captureBeyondViewport: true`와 문서 크기 `clip`(`scale: 1`)을 주면 전체가 찍혔다(위 재시도 함께).
 
 ## 4. 찍은 뒤 그림을 열어 확인한다
@@ -119,6 +129,8 @@ await page.screenshot({ path: "/abs/dialog.png" });
 
 - **폭:** 그림 폭이 요청한 폭과 같다(`sips -g pixelWidth <파일>`). 1440 전체 페이지 캡처는 스크롤바 폭만큼 좁은 1425도 정상(2절). 휴대폰 캡처가 데스크톱 폭이면 3절.
 - **배율:** 데스크톱 캡처면 찍기 전에 `devicePixelRatio`가 1인지 본다. 1이 아니거나 그림이 요청 폭보다 크게(1600·2250 등) 나오면 배율이 걸린 프로필이다(2절 「브라우저 배율이 100%가 아닌 프로필」).
+- **배율 보정 폭:** 2절 대처 2로 보정해 찍었으면 그림 폭 대신 `innerWidth`·`scrollWidth`·`clientWidth`로 배치 폭을 확인하고, 800·1024처럼 1440이 아닌 폭은 타일 그림(왼쪽 영역과 (폭×배율) 지점 영역이 같음)인지 본다(2절). 휴대폰 폭은 보정하지 않았는지(`innerWidth` 390, 312면 보정 탓) 본다(3절).
+- **누른 대상:** 배율 프로필에서 행·단추를 눌러 연 화면이면 열린 내용이 누르려던 행의 것인지 본다(좌표 클릭 어긋남, 2절).
 - **반복 조각:** 휴대폰 폭 긴 캡처에서 같은 첫 화면 조각이 세로로 되풀이되면 fullPage 탓이다(3절, 창 높이를 문서 높이로 맞춰 다시 찍기).
 - **아래가 흰색이거나 창 높이에서 끊김:** 긴 캡처가 창 높이(예: 900)에서 끝나거나 아래쪽이 흰색이면 안쪽 스크롤 영역을 의심한다(3절 「안쪽 스크롤 영역」).
 - **흰 영역 비율:** 배율 프로필이나 에뮬레이션 뒤 찍은 그림은 흰 영역 비율을 잰다(예: `magick shot.png -fuzz 2% -fill black +opaque white -format "%[fx:mean]" info:`가 흰 비율, 0.9 넘으면 의심). 내용이 위 일부에만 있고 나머지가 흰색이면 2절 raw CDP로 다시 찍는다.
