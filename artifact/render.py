@@ -418,13 +418,11 @@ def outline(data):
         out.append(f"결론: {p(data['lead'])}")
     out += [f"숫자: {p(x['value'])} {p(x['title'])}" + (f" ({p(x['text'])})" if x.get("text") else "") for x in data.get("stats", [])]
     s = data.get("summary") or []
-    if isinstance(s, dict):  # compare summary
+    if isinstance(s, dict):  # compare summary(빈 값·「-」은 뺀다)
+        s = {k: v for k, v in s.items() if v not in ("", "-")}
         s = [f"{k} {s[f]}" for k, f in (("범위", "scope"), ("PR", "prs"), ("일정", "schedule")) if s.get(f)] + [f"주의 {n}" for n in s.get("notes", [])]
     out += [f"요점: {p(x)}" for x in s]
     for d in data.get("decisions", []):
-        if isinstance(d, str):  # canvas decisions는 한 줄 글
-            out.append(f"정할 것: {p(d)}")
-            continue
         opts = " / ".join(p(o) + (" (추천)" if o == d.get("recommend") else "") for o in d.get("options", []))
         rec = f" · 추천 {p(d['recommend'])}" if d.get("recommend") and d["recommend"] not in d.get("options", []) else ""
         out.append(f"정할 것: {p(d['question'])} → {opts}{rec}" + (f" · {p(d['why'])}" if d.get("why") else ""))
@@ -466,7 +464,10 @@ def main(argv):
     if a.outline:
         with open(a.outline, encoding="utf-8") as f:
             d = json.load(f)
-        kind = "compare" if "items" in d else "canvas" if "boards" in d else "report"
+        if "boards" in d:
+            print("--outline은 report·compare만(canvas는 판 그림이 첫 화면)")
+            return 2
+        kind = "compare" if "items" in d else "report"
         errs = validate(d, load_schema(kind))
         for x in errs:
             print("데이터 오류:", x)

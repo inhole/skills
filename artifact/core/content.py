@@ -9,8 +9,9 @@ import re
 CONTENT_MAX = {"lead 글자": 120, "lead 문장": 1, "숫자 카드": (2, 4), "요점": 4, "절": (4, 7), "표 행": 8, "표 열": 4,
                "굵게 비율": 0.5, "약어·코드": 6}
 # 「긴 문장 = 생성물 티」 규칙은 넣지 않는다: 한국어 말뭉치 실측(im-not-ai)에서 AI 글은 오히려 긴 문장이 드물었다
-WORK = [("파일 경로", r"(?<![\w./-])(?:[A-Za-z0-9_.-]+/){2,}[A-Za-z0-9_.-]+|[A-Za-z0-9_-]+\.(?:py|ts|tsx|js|kt|java|md|json)(?![A-Za-z0-9])"),
-        ("file:line", r"(?<![A-Za-z0-9_])[A-Za-z_][\w-]*\.[A-Za-z][A-Za-z0-9]*:\d+"),
+# 대문자로 시작하는 X.js(Next.js·Vue.js·Node.js)는 고유명이라 파일 이름으로 보지 않는다
+WORK = [("파일 경로", r"(?<![\w./-])(?:[A-Za-z0-9_.-]+/){2,}[A-Za-z0-9_.-]+|(?<![A-Za-z0-9_-])(?![A-Z][A-Za-z]*\.js(?![A-Za-z0-9]))[A-Za-z0-9_-]+\.(?:py|ts|tsx|js|kt|java|md|json)(?![A-Za-z0-9])"),
+        ("file:line", r"(?<![A-Za-z0-9_])(?![A-Z][A-Za-z]*\.js:)[A-Za-z_][\w-]*\.[A-Za-z][A-Za-z0-9]*:\d+"),
         ("커밋", r"`(?=[0-9a-f]*[a-f])(?=[0-9a-f]*\d)[0-9a-f]{7,40}`"),
         ("브랜치", r"(?<![A-Za-z])(?:feat|fix|hotfix|refactor|chore|test|origin)/[\w.-]+"),
         ("볼트 경로", r"(?<![A-Za-z])tickets/"),
@@ -87,6 +88,7 @@ def content_warnings(data, kind="report"):
     seen = {}
     for p, t, _ in fs:
         hits = [m.group(0).strip("`") for _, rx in WORK for m in re.finditer(rx, t)]
+        hits = [h for h in hits if not any(h != o and h in o for o in hits)]  # 「a.kt」와 「a.kt:3」은 긴 쪽만
         if hits:
             seen.setdefault(p, []).extend(hits)
     for p, hits in seen.items():
@@ -124,7 +126,7 @@ def content_warnings(data, kind="report"):
                     say("표", f"sections[{i}].blocks[{k}]", "「항목 | 설명」 두 칸 표 → 목록이나 글로")
     # 4. 결정
     for i, d in enumerate(data.get("decisions", [])):
-        if re.match(r"\s*(?:[A-Za-z]{1,3}\d+|\d+)\s*[.):·]", d.get("question", "")):
+        if re.match(r"\s*(?:[A-Za-z]{1,3}\d+|\d+)[.)]\s", d.get("question", "")):
             say("결정", f"decisions[{i}].question", "번호표로 시작 → 사람 말로 묻기(id는 화면에 안 보임)")
         if d.get("recommend") and d["recommend"] not in d.get("options", []):
             say("결정", f"decisions[{i}].recommend", f"{d['recommend']!r}가 options에 없음 → 추천 카드로 강조하려면 options와 같은 글자로")
@@ -155,9 +157,19 @@ def selftest():
     t = lambda s: content_warnings(dict(ok, summary=[s]))
     for s in ("`a/b/c.py`", "`Foo.kt:247`", "`abc1234`", "`feat/x` 브랜치", "`tickets/x.md`", "2026-01-15에"):
         assert any("내용(작업 정보) summary[0]:" in x for x in t(s)), s
-    for s in ("0.8초에서 0.1초로", "`ListController`", "1/2 정도", "PC·휴대폰", "읽기/쓰기/지우기 권한"):
+    for s in ("0.8초에서 0.1초로", "`ListController`", "1/2 정도", "PC·휴대폰", "읽기/쓰기/지우기 권한", "Vue.js와 Next.js", "Node.js:18 이상"):
         assert t(s) == [], (s, t(s))
     d = dict(ok, decisions=[{"id": "D1", "question": "D1. 위치", "options": ["a"], "recommend": "b"}])
     assert [x.split(":")[0] for x in content_warnings(d)] == ["내용(결정) decisions[0].question", "내용(결정) decisions[0].recommend"]
+    assert [x for x in t("`src/a.kt:3`") if "a.kt, " in x] == []  # 같은 파일을 두 번 찍지 않는다
+    for q in ("3·4월 중 언제 할까", "10:00에 배포할까"):
+        assert content_warnings(dict(ok, decisions=[{"id": "D1", "question": q, "options": ["a"]}])) == [], q
+    w = lambda **k: [x.split(":")[0] for x in content_warnings(dict(ok, **k))]
+    assert w(stats=ok["stats"] * 3) == ["내용(첫 화면) stats"] and w(summary=["가."] * 5) == ["내용(첫 화면) summary"]
+    tbl = lambda cols, rows: dict(ok, sections=ok["sections"][:3] + [{"title": "표", "blocks": [{"type": "table", "columns": cols, "rows": rows}]}])
+    assert w(**tbl(["a"], [["1"]] * 9)) == w(**tbl(list("abcde"), [list("12345")])) == w(**tbl(["항목", "설명"], [["a", "b"]])) == ["내용(표) sections[3].blocks[0]"]
+    assert w(**tbl(list("abcd"), [list("1234")] * 8)) == []
+    assert w(sections=[dict(s, blocks=[{"type": "text", "text": "**글.**"}]) for s in ok["sections"]]) == ["내용(굵게) $"]
+    assert w(sections=[dict(s, blocks=[{"type": "text", "text": "API DB SQS TTL CSV `a` `b`"}]) for s in ok["sections"]]) == [f"내용(쉬운 말) sections[{i}]" for i in range(4)]
     c = {"title": "t", "items": [{"id": "1", "title": "a", "why": "`x/y/z.ts` 때문"}], "decisions": []}
     assert content_warnings(c, "compare") == ["내용(작업 정보) items[0].why: x/y/z.ts → 본문에서 빼고 맨 아래 meta·refs나 details로"]

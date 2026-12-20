@@ -2,6 +2,8 @@
 
 스킬을 고칠 때마다 옛 판과 새 판을 같은 입력으로 돌려 숫자로 비교한다. 층이 둘이다.
 
+**모든 명령은 저장소 루트(`artifact/`가 보이는 곳)에서 실행한다.** `git archive`의 경로가 현재 폴더 기준이라 `artifact/` 안에서는 스냅숏이 만들어지지 않는다.
+
 | 층 | 무엇을 보나 | 얼마나 | 언제 |
 |---|---|---|---|
 | 기계 층 | 결함 22개를 심은 data.json 8장(`fixtures/`)을 렌더해 경고·데이터 오류가 정답(`expected.json`)을 잡는지 | 몇 초 | `render.py`·`core/`·`kinds/*/schema.json`·`build.py`를 고친 PR마다 |
@@ -14,18 +16,18 @@
 ## 기계 층
 
 ```sh
-python3 evals/score.py                                  # 이 판
-python3 evals/score.py --skill <옛 판>/artifact         # 다른 판의 render.py로 같은 채점
-python3 evals/score.py --save <폴더>                    # 렌더 출력을 <fixture>.log로 남김
-python3 evals/score.py --logs <폴더>                    # 남긴 출력만 다시 채점
-python3 evals/score.py --selftest                       # 채점기 자체 시험
+python3 artifact/evals/score.py                                  # 이 판
+python3 artifact/evals/score.py --skill <옛 판>/artifact         # 다른 판의 render.py로 같은 채점
+python3 artifact/evals/score.py --save <폴더>                    # 렌더 출력을 <fixture>.log로 남김
+python3 artifact/evals/score.py --logs <폴더>                    # 남긴 출력만 다시 채점
+python3 artifact/evals/score.py --selftest                       # 채점기 자체 시험
 ```
 
 옛 판(`origin/main`)과 비교:
 
 ```sh
 mkdir -p /tmp/artifact-old && git archive origin/main artifact | tar -x -C /tmp/artifact-old
-python3 evals/score.py --skill /tmp/artifact-old/artifact
+python3 artifact/evals/score.py --skill /tmp/artifact-old/artifact
 ```
 
 - 잡음: 렌더 출력의 `경고: 내용(<rule>) <path>:` 줄 또는 `데이터 오류: <path>:` 줄(rule 「스키마」)이 정답과 같은 rule이고, 그 path가 정답 칸과 같거나 정답 칸의 조상이다. 줄 하나는 정답 하나만 잡는다.
@@ -37,8 +39,8 @@ python3 evals/score.py --skill /tmp/artifact-old/artifact
 
 ```sh
 npm ci --prefix artifact                                  # 처음 한 번(compare와 같은 Playwright)
-node selftest/render-view.mjs                             # 이 판의 틀
-node selftest/render-view.mjs --skill /tmp/artifact-old/artifact   # 옛 판의 틀(문서 내용은 이 판 것)
+node artifact/selftest/render-view.mjs                             # 이 판의 틀
+node artifact/selftest/render-view.mjs --skill /tmp/artifact-old/artifact   # 옛 판의 틀(문서 내용은 이 판 것)
 ```
 
 ## 에이전트 층
@@ -54,7 +56,7 @@ mkdir -p /tmp/art-new /tmp/art-old
 git archive HEAD artifact | tar -x -C /tmp/art-new          # 이 브랜치
 git archive origin/main artifact | tar -x -C /tmp/art-old   # 이길 판
 rm -rf /tmp/art-new/artifact/evals /tmp/art-old/artifact/evals
-mkdir -p /tmp/art-inputs && cp evals/inputs/*.md /tmp/art-inputs/   # 자료만 중립 폴더로(answers.json은 복사하지 않음)
+mkdir -p /tmp/art-inputs && cp artifact/evals/inputs/*.md /tmp/art-inputs/   # 자료만 중립 폴더로(answers.json은 복사하지 않음)
 ```
 
 ### 2. 글 쓰게 하기
@@ -68,9 +70,9 @@ mkdir -p /tmp/art-inputs && cp evals/inputs/*.md /tmp/art-inputs/   # 자료만 
 ### 3. 기계 채점 (①②③⑤)
 
 ```sh
-python3 evals/score.py --agent <out>/new
-python3 evals/score.py --agent <out>/old
-python3 evals/score.py --agent <out>/new-noreader
+python3 artifact/evals/score.py --agent <out>/new
+python3 artifact/evals/score.py --agent <out>/old
+python3 artifact/evals/score.py --agent <out>/new-noreader
 ```
 
 채점기는 늘 이 브랜치 것을 쓴다(옛 판 결과에도 새 검사기를 적용). 표의 칸:
@@ -101,7 +103,7 @@ python3 evals/score.py --agent <out>/new-noreader
 ## 놓친 결함이 들어오면 (스킬 피드백)
 
 1. 먼저 재현한다: 그 결함을 보이는 가장 작은 data.json(또는 기존 fixture에 결함 한 개)과 `expected.json` 줄을 더한다. 회사·개인 정보 없이 일반화한다.
-2. `python3 evals/score.py`를 돌린다. 지금은 놓쳐야 한다. 이미 잡으면 피드백이 다른 것을 말한 것이다. 다시 본다.
+2. `python3 artifact/evals/score.py`를 돌린다. 지금은 놓쳐야 한다. 이미 잡으면 피드백이 다른 것을 말한 것이다. 다시 본다.
 3. 스킬을 고친다(`core/content.py` 기준값·규칙, 스키마, reference).
 4. 다시 돌린다. 새 항목을 잡고, 다른 것을 잃지 않고, `clean.json` 헛경고 0. 전후 점수를 PR에 적는다.
 
@@ -109,5 +111,5 @@ python3 evals/score.py --agent <out>/new-noreader
 
 | 날짜 | 판 | 기계 층 | 렌더 화면 시험 | 에이전트 층 |
 |---|---|---|---|---|
-| 2026-12-20 | `main` ecaa046(이 묶음 전) | 0/22, 헛경고 0 | 실패 12(목차 가림 2, 탭 키 6, Tab 순서·패널 이름 2, 인쇄 2) | 안 돌림 |
+| 2026-12-20 | `main` ecaa046(이 묶음 전) | 0/22, 헛경고 0 | 실패 14(목차 가림 2, 탭 키 6, Tab 순서·패널 이름 2, 인쇄 항목 2, 인쇄 탭 줄 2) | 안 돌림 |
 | 2026-12-20 | 내용 경고·스키마 조이기·틀 접근성 | 22/22, 헛경고 0 | 통과 | 안 돌림(절차만, 다른 워커가 돌림) |

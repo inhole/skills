@@ -84,6 +84,7 @@ try {
     await page.emulateMedia({ media: 'print' });
     const shown = await page.evaluate(() => [...document.querySelectorAll('.panel')].filter(p => getComputedStyle(p).display !== 'none').length);
     ok(shown === 4, `compare ${width}: 인쇄하면 항목 ${shown}/4개만 보임`);
+    ok(await page.evaluate(() => getComputedStyle(document.querySelector('.tabs')).display === 'none'), `compare ${width}: 인쇄에 탭 줄이 남음`);
     await page.emulateMedia({ media: 'screen' });
     await page.close();
   }
