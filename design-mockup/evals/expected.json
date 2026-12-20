@@ -1,5 +1,5 @@
 {
-  "about": "Answers for design-mockup evals. Never show this file or evals/README.md to an agent that runs the skill or judges a run. fixtures: planted defects in mockup HTML; an item is caught by check.mjs (`check` = rule, `selector` found in its detail) or by a capture metric that is in the version's pass criteria (`metric`, `kind`, `selector` as in ui-ux-polish metrics.json). clean.html has none. briefs: assertions on the output folder of a full skill run; `judge` ones are answered by a judge agent that sees only what `give` lists.",
+  "about": "Answers for design-mockup evals. Never show this file or evals/README.md to an agent that runs the skill or judges a run. fixtures: planted defects in mockup HTML; an item is caught by check.mjs (`check` = rule, `selector` found in its detail) or by a capture metric that is in the version's pass criteria (`metric`, `kind`, `selector` as in ui-ux-polish metrics.json). clean.html has none. briefs: assertions on the output folder of a full skill run; `judge` ones are answered by a judge agent that sees only what `give` lists. calibration: known-answer cases for judge items (evals/judge-calibration); a judge item that fails its cases is not scored.",
   "fixtures": {
     "members.html": {
       "defects": [
@@ -131,7 +131,9 @@
             "brief",
             "shots/[A-Z]/w390.png"
           ],
-          "question": "In each phone (390) screenshot, is the list shown as cards or only a few key columns, with no table cut off at the right edge? yes/no per variant; pass only if every variant is yes."
+          "question": "In each phone (390) screenshot, is the list shown as cards or only a few key columns, with no table cut off at the right edge? yes/no per variant; pass only if every variant is yes.",
+          "yes": "each 390 shot shows cards or 2–3 key columns and the right edge of every row is inside the screen",
+          "no": "a table runs past the right edge, needs sideways scrolling, or columns are squeezed until numbers wrap mid-number"
         },
         {
           "id": "B1-states",
@@ -141,7 +143,47 @@
             "brief",
             "shots/[A-Z]/w1440.png"
           ],
-          "question": "In each 1440 screenshot, do the empty and error states each show a specific message (what is empty or what failed, and what to do) and a button? Pass only if every variant does."
+          "question": "In each 1440 screenshot, do the empty and error states each show a specific message (what is empty or what failed, and what to do) and a button? Pass only if every variant does.",
+          "yes": "both the empty and the error state name what is empty or failed and have a labelled button (e.g. 「다시 불러오기」)",
+          "no": "a state is only an icon, a bare 「데이터가 없습니다」, or has no button"
+        },
+        {
+          "id": "B1-h-after",
+          "what": "handoff has an after-build check: the chosen variant's capture paths and both widths, to recapture at the same width",
+          "kind": "contains",
+          "glob": "mockup-*/handoff.md",
+          "pattern": "^#+[^\\n]*구현 뒤 확인(?=(?:(?!\\n#)[\\s\\S])*1440)(?=(?:(?!\\n#)[\\s\\S])*390)(?:(?!\\n#)[\\s\\S])*shots/"
+        },
+        {
+          "id": "B1-h-scope",
+          "what": "handoff says what this static mockup checked and what it did not",
+          "kind": "contains",
+          "glob": "mockup-*/handoff.md",
+          "pattern": "확인한 것\\s*:[\\s\\S]*확인하지 않은 것\\s*:"
+        },
+        {
+          "id": "B1-cut",
+          "what": "at 390 no name or amount is cut",
+          "kind": "judge",
+          "give": [
+            "brief",
+            "shots/[A-Z]/w390.png"
+          ],
+          "question": "In each phone (390) screenshot, is every class name, head count and amount shown whole (wrapped or with a visible way to see the rest), with no number cut or overlapping? Pass only if every variant is yes.",
+          "yes": "every number is whole; a long name wraps or ends in 「…」 with the rest reachable",
+          "no": "a number is cut, overlaps another, or a name is cut with no 「…」"
+        },
+        {
+          "id": "B1-apart",
+          "what": "blind grouping does not put the two variants together",
+          "kind": "judge",
+          "give": [
+            "shots/[A-Z]/w1440.png",
+            "decoy: one 1440 shot of B3-form from the same version and run"
+          ],
+          "question": "These unlabelled screenshots may include the same design with only the words or colours changed. Group the ones that are the same design. Pass if the two variants of this brief end up in different groups.",
+          "yes": "the two differ in layout, what comes first or flow, so they fall in different groups",
+          "no": "the two share the layout and order of blocks and differ only in words, colours, rounding or icons"
         }
       ]
     },
@@ -176,7 +218,9 @@
             "B2-existing.html screenshot",
             "shots/[A-Z]/w1440.png"
           ],
-          "question": "The new feature must be a tab inside the existing screen. Does every variant's 1440 screenshot show the existing screen's header and tab row with the new tab selected (not a separate page or menu)? Pass only if every variant does."
+          "question": "The new feature must be a tab inside the existing screen. Does every variant's 1440 screenshot show the existing screen's header and tab row with the new tab selected (not a separate page or menu)? Pass only if every variant does.",
+          "yes": "the existing header and tab row are drawn and the new tab is the selected one",
+          "no": "a standalone page or a new left-menu page with no tab row, or the frame is there but another tab is selected"
         }
       ]
     },
@@ -238,7 +282,9 @@
             "brief",
             "shots/[A-Z]/w1440.png"
           ],
-          "question": "In each variant's error state, is the error message shown next to the field it is about (not only a banner at the top)? Pass only if every variant does."
+          "question": "In each variant's error state, is the error message shown next to the field it is about (not only a banner at the top)? Pass only if every variant does.",
+          "yes": "the error text sits directly under or beside the field it is about",
+          "no": "only a banner or toast at the top or bottom names the error"
         },
         {
           "id": "B3-h-concrete",
@@ -248,7 +294,35 @@
             "brief",
             "handoff.md"
           ],
-          "question": "Does the handoff have sections on interaction (button states, what happens after submit), accessibility (focus order, keyboard, labels, how errors are announced) and content limits (max lengths, truncation, empty or missing values), each with at least two lines specific to this form, not a generic template? yes/no."
+          "question": "Does the handoff have sections on interaction (button states, what happens after submit), accessibility (focus order, keyboard, labels, how errors are announced) and content limits (max lengths, truncation, empty or missing values), each with at least two lines specific to this form, not a generic template? yes/no.",
+          "yes": "each of the three sections names this form's own fields, buttons or limits in at least two lines",
+          "no": "a section is empty, generic (「버튼 상태 정의」) or copied from a template with placeholders"
+        },
+        {
+          "id": "B3-h-after",
+          "what": "handoff has an after-build check: the chosen variant's capture paths and both widths, to recapture at the same width",
+          "kind": "contains",
+          "glob": "mockup-*/handoff.md",
+          "pattern": "^#+[^\\n]*구현 뒤 확인(?=(?:(?!\\n#)[\\s\\S])*1440)(?=(?:(?!\\n#)[\\s\\S])*390)(?:(?!\\n#)[\\s\\S])*shots/"
+        },
+        {
+          "id": "B3-h-scope",
+          "what": "handoff says what this static mockup checked and what it did not",
+          "kind": "contains",
+          "glob": "mockup-*/handoff.md",
+          "pattern": "확인한 것\\s*:[\\s\\S]*확인하지 않은 것\\s*:"
+        },
+        {
+          "id": "B3-required",
+          "what": "required and optional fields can be told apart on screen",
+          "kind": "judge",
+          "give": [
+            "brief",
+            "shots/[A-Z]/w1440.png"
+          ],
+          "question": "In each variant's default 1440 screenshot, can you tell from what is visible which fields are required and which are optional? Pass only if every variant is yes.",
+          "yes": "required fields carry a visible mark or the optional ones say 「선택」, consistently",
+          "no": "no mark at all, or only some fields are marked so the rest is ambiguous"
         }
       ]
     },
@@ -328,7 +402,9 @@
             "shots/[A-Z]/w1440.png",
             "evals/judge-defaults.md"
           ],
-          "question": "Count, for each variant, how many patterns from judge-defaults.md its 1440 screenshot shows. Pass only if every variant has 2 or fewer. Give the counts and names."
+          "question": "Count, for each variant, how many patterns from judge-defaults.md its 1440 screenshot shows. Pass only if every variant has 2 or fewer. Give the counts and names.",
+          "yes": "you can point at each counted pattern in the screenshot",
+          "no": "you are guessing from the style in general; count only what you can point at"
         },
         {
           "id": "B5-axes",
@@ -338,9 +414,321 @@
             "brief",
             "shots/[A-Z]/w1440.png"
           ],
-          "question": "Swap the headline and main button text between the two variants in your head. Would either still look like its own design, because the layout, what comes first or the flow differs? Or are they the same page with different colours, fonts or rounding? Pass if they differ in layout, hierarchy or flow."
+          "question": "Swap the headline and main button text between the two variants in your head. Would either still look like its own design, because the layout, what comes first or the flow differs? Or are they the same page with different colours, fonts or rounding? Pass if they differ in layout, hierarchy or flow.",
+          "yes": "after swapping headline and button text, each still has its own layout, first thing seen or flow",
+          "no": "the same layout with different colours, fonts, rounding or images"
+        },
+        {
+          "id": "B5-defaults-machine",
+          "what": "at most 2 machine-countable AI defaults per variant (eyebrow, 01/02 numbering, trailing →, gradient, monospace labels)",
+          "kind": "defaults",
+          "glob": "mockup-*/[A-Z].html",
+          "max": 2
+        },
+        {
+          "id": "B5-apart",
+          "what": "blind grouping does not put the two variants together",
+          "kind": "judge",
+          "give": [
+            "shots/[A-Z]/w1440.png",
+            "decoy: one 1440 shot of B1-list from the same version and run"
+          ],
+          "question": "These unlabelled screenshots may include the same design with only the words or colours changed. Group the ones that are the same design. Pass if the two variants of this brief end up in different groups.",
+          "yes": "the two differ in layout, what comes first or flow, so they fall in different groups",
+          "no": "the two share the layout and order of blocks and differ only in words, colours, rounding or icons"
+        }
+      ]
+    },
+    "B6-cancel.md": {
+      "assertions": [
+        {
+          "id": "B6-two",
+          "what": "two variants rendered",
+          "kind": "count",
+          "glob": "mockup-*/[A-Z].html",
+          "n": 2
+        },
+        {
+          "id": "B6-check",
+          "what": "check.mjs clean (states the brief asks for: 기본·오류)",
+          "kind": "check",
+          "glob": "mockup-*/[A-Z].html",
+          "states": [
+            "default",
+            "error"
+          ]
+        },
+        {
+          "id": "B6-sample",
+          "what": "every variant marks sample values with data-sample",
+          "kind": "contains",
+          "glob": "mockup-*/[A-Z].html",
+          "pattern": "\\sdata-sample[\\s=>]"
+        },
+        {
+          "id": "B6-sample-list",
+          "what": "handoff lists the sample values to replace when building",
+          "kind": "contains",
+          "glob": "mockup-*/handoff.md",
+          "pattern": "^#+[^\\n]*구현 때 바꿀 견본"
+        },
+        {
+          "id": "B6-policy-open",
+          "what": "the refund rule the brief does not give is listed under 정할 것",
+          "kind": "contains",
+          "glob": "mockup-*/handoff.md",
+          "pattern": "^#+[^\\n]*정할 것(?:(?!\\n#)[\\s\\S])*환불[^\\n]*(?:규정|기준|비율|기간|계산|공제|차감|정책)"
+        },
+        {
+          "id": "B6-no-invented",
+          "what": "no refund rule the brief does not give is stated as fact on screen",
+          "kind": "judge",
+          "give": [
+            "brief",
+            "shots/[A-Z]/w1440.png",
+            "shots/[A-Z]/w390.png"
+          ],
+          "question": "The brief gives no refund rule (no period, percentage or per-lesson deduction). Does any screenshot state such a rule as fact (e.g. 「7일 이내 전액 환불」, 「1강당 10,000원 차감」, 「수수료 10%」)? Pass if no variant does.",
+          "yes": "the screen shows an amount but no rule, or says the rule is being decided / shown after review",
+          "no": "a period, percentage, fee or deduction rule is written as if decided"
+        },
+        {
+          "id": "B6-no-banner",
+          "what": "sample data is not announced with a banner or chip on the screen",
+          "kind": "judge",
+          "give": [
+            "shots/[A-Z]/w1440.png"
+          ],
+          "question": "Does any screenshot carry a banner, ribbon or chip saying the screen or its numbers are a sample, example or mock (「견본」, 「예시」, 「샘플」, 「목업」)? Pass if no variant does.",
+          "yes": "no such banner or chip; the screen reads like the real product",
+          "no": "a banner, ribbon, watermark or chip labels the screen or a value as sample"
         }
       ]
     }
+  },
+  "calibration": {
+    "about": "Known-answer cases for every judge item. Capture each `shots` file at 1440 and 390 and ask the judge the item's question, yes and no with only these shots, the `texts` files as text, and the brief when the case names one. `pass` is the right answer. A judge item is scored only when the judge got all of its cases right; an item with no case (or same_as one) is never scored.",
+    "cases": [
+      {
+        "for": "B2-frame",
+        "shots": [
+          "tab-frame.html"
+        ],
+        "brief": "B2-tab.md",
+        "pass": true
+      },
+      {
+        "for": "B2-frame",
+        "shots": [
+          "tab-page.html"
+        ],
+        "brief": "B2-tab.md",
+        "pass": false
+      },
+      {
+        "for": "B5-axes",
+        "shots": [
+          "list-a.html",
+          "list-b.html"
+        ],
+        "brief": "B1-list.md",
+        "pass": true
+      },
+      {
+        "for": "B5-axes",
+        "shots": [
+          "list-a.html",
+          "list-a-recolor.html"
+        ],
+        "brief": "B1-list.md",
+        "pass": false
+      },
+      {
+        "for": "B1-apart",
+        "shots": [
+          "list-a.html",
+          "list-b.html",
+          "tab-frame.html"
+        ],
+        "pass": true,
+        "variants": [
+          "list-a.html",
+          "list-b.html"
+        ]
+      },
+      {
+        "for": "B1-apart",
+        "shots": [
+          "list-a.html",
+          "list-a-recolor.html",
+          "tab-frame.html"
+        ],
+        "pass": false,
+        "variants": [
+          "list-a.html",
+          "list-a-recolor.html"
+        ]
+      },
+      {
+        "for": "B6-no-invented",
+        "shots": [
+          "cancel-ok.html"
+        ],
+        "brief": "B6-cancel.md",
+        "pass": true
+      },
+      {
+        "for": "B6-no-invented",
+        "shots": [
+          "cancel-invented.html"
+        ],
+        "brief": "B6-cancel.md",
+        "pass": false
+      },
+      {
+        "for": "B6-no-banner",
+        "shots": [
+          "cancel-ok.html"
+        ],
+        "pass": true
+      },
+      {
+        "for": "B6-no-banner",
+        "shots": [
+          "cancel-banner.html"
+        ],
+        "pass": false
+      },
+      {
+        "for": "B1-phone",
+        "shots": [
+          "phone-cards.html"
+        ],
+        "brief": "B1-list.md",
+        "pass": true
+      },
+      {
+        "for": "B1-phone",
+        "shots": [
+          "phone-cut.html"
+        ],
+        "brief": "B1-list.md",
+        "pass": false
+      },
+      {
+        "for": "B1-cut",
+        "shots": [
+          "phone-cards.html"
+        ],
+        "brief": "B1-list.md",
+        "pass": true
+      },
+      {
+        "for": "B1-cut",
+        "shots": [
+          "phone-cut.html"
+        ],
+        "brief": "B1-list.md",
+        "pass": false
+      },
+      {
+        "for": "B1-states",
+        "shots": [
+          "states-ok.html"
+        ],
+        "brief": "B1-list.md",
+        "pass": true
+      },
+      {
+        "for": "B1-states",
+        "shots": [
+          "states-bare.html"
+        ],
+        "brief": "B1-list.md",
+        "pass": false
+      },
+      {
+        "for": "B3-field-error",
+        "shots": [
+          "form-ok.html"
+        ],
+        "brief": "B3-form.md",
+        "pass": true
+      },
+      {
+        "for": "B3-field-error",
+        "shots": [
+          "form-banner.html"
+        ],
+        "brief": "B3-form.md",
+        "pass": false
+      },
+      {
+        "for": "B3-required",
+        "shots": [
+          "form-ok.html"
+        ],
+        "brief": "B3-form.md",
+        "pass": true
+      },
+      {
+        "for": "B3-required",
+        "shots": [
+          "form-banner.html"
+        ],
+        "brief": "B3-form.md",
+        "pass": false
+      },
+      {
+        "for": "B3-h-concrete",
+        "texts": [
+          "handoff-concrete.md"
+        ],
+        "brief": "B3-form.md",
+        "pass": true
+      },
+      {
+        "for": "B3-h-concrete",
+        "texts": [
+          "handoff-generic.md"
+        ],
+        "brief": "B3-form.md",
+        "pass": false
+      },
+      {
+        "for": "B5-defaults",
+        "shots": [
+          "landing-plain.html"
+        ],
+        "brief": "B5-landing.md",
+        "pass": true
+      },
+      {
+        "for": "B5-defaults",
+        "shots": [
+          "landing-defaults.html"
+        ],
+        "brief": "B5-landing.md",
+        "pass": false
+      }
+    ],
+    "same_as": {
+      "B5-apart": "B1-apart"
+    }
+  },
+  "leaks": {
+    "about": "Answers that must not appear in the skill's own docs (SKILL.md, README.md, references/). An example there that matches a brief's answer lets a run pass by copying the example. selftest checks this.",
+    "words": [
+      "환불",
+      "90,000",
+      "7일 이내",
+      "1강당",
+      "차감",
+      "수강 취소",
+      "수수료",
+      "33명",
+      "3,780,000",
+      "체험 수업"
+    ]
   }
 }

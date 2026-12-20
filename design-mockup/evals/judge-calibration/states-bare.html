@@ -1,0 +1,17 @@
+<!doctype html>
+<!-- states-bare.html -->
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>신청 현황</title>
+<style>
+:root { --bg: #ffffff; --surface: #f6f8fa; --text: #1f2328; --muted: #59636e; --line: #d1d9e0; --accent: #0969da; --on-accent: #ffffff; --warn-bg: #fff8c5; --warn: #7d4e00; --danger: #c42b2b; --danger-bg: #fdecec; --radius: 6px; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.5 -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; color: var(--text); background: var(--bg); }
+h1 { font-size: 20px; margin: 0 0 16px; }
+.btn { background: var(--accent); color: var(--on-accent); border: 0; border-radius: var(--radius); padding: 8px 16px; font-size: 15px; }
+.muted { color: var(--muted); font-size: 13px; }
+table { width: 100%; border-collapse: collapse; } th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); }
+.badge { background: var(--warn-bg); color: var(--warn); border-radius: var(--radius); padding: 2px 8px; font-size: 13px; }
+.wrap { padding: 24px; } .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+.states { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 24px; } .state { border: 1px dashed var(--line); border-radius: var(--radius); padding: 16px; display: grid; gap: 8px; justify-items: start; }
+</style></head><body>
+<main class="wrap"><h1>신청 현황</h1><div class="states"><section class="state" data-state="empty"><span class="muted">데이터가 없습니다</span></section><section class="state" data-state="error"><span class="muted">⚠ 오류</span></section></div></main>
+</body></html>

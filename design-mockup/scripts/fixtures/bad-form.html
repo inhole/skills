@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- bad: one input and one textarea labelled only by placeholder. label for, wrapping label, aria-label, aria-labelledby and no placeholder pass. -->
+<!-- bad: one input, one textarea and one search field labelled only by placeholder. label for, wrapping label, aria-label, aria-labelledby, type="hidden" and no placeholder pass. -->
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <style>:root { --text: #1f2328; } label { color: var(--text); }</style></head>
 <body><main data-state="default"><form>
@@ -10,4 +10,6 @@
 <input id="email" placeholder="이메일">
 <textarea placeholder="남길 말"></textarea>
 <input id="plain" type="text">
+<input type="search" placeholder="반 이름">
+<input type="hidden" name="page" placeholder="1">
 </form></main><section data-state="empty error">상태</section></body></html>

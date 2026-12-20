@@ -1,0 +1,16 @@
+<!doctype html>
+<!-- list-a-recolor.html -->
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>신청 현황</title>
+<style>
+:root { --bg: #fbfaf7; --surface: #efece6; --text: #1f2328; --muted: #59636e; --line: #d1d9e0; --accent: #7a4bd1; --on-accent: #ffffff; --warn-bg: #fff8c5; --warn: #7d4e00; --danger: #c42b2b; --danger-bg: #fdecec; --radius: 14px; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.5 -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; color: var(--text); background: var(--bg); }
+h1 { font-size: 20px; margin: 0 0 16px; }
+.btn { background: var(--accent); color: var(--on-accent); border: 0; border-radius: var(--radius); padding: 8px 16px; font-size: 15px; }
+.muted { color: var(--muted); font-size: 13px; }
+table { width: 100%; border-collapse: collapse; } th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); }
+.badge { background: var(--warn-bg); color: var(--warn); border-radius: var(--radius); padding: 2px 8px; font-size: 13px; }
+.wrap { padding: 24px; } .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+</style></head><body>
+<main class="wrap" data-state="default"><div class="top"><h1>신청 현황 · 12월</h1><button class="btn">엑셀 받기</button></div>
+<p class="muted">26명 · 3,120,000원 · 결제 대기 4건</p><table><thead><tr><th>반</th><th>신청 인원</th><th>결제 금액</th><th>결제 대기</th><th>담당</th></tr></thead><tbody><tr><td>기초 회화 오전반</td><td>5명</td><td>600,000원</td><td><span class=badge>대기 1</span></td><td>가람</td></tr><tr><td>기초 회화 저녁반</td><td>3명</td><td>360,000원</td><td>0</td><td>나래</td></tr><tr><td>발음 교정</td><td>12명</td><td>1,440,000원</td><td><span class=badge>대기 2</span></td><td>라온</td></tr><tr><td>시험 대비 A</td><td>4명</td><td>480,000원</td><td>0</td><td>가람</td></tr><tr><td>시험 대비 B</td><td>2명</td><td>240,000원</td><td><span class=badge>대기 1</span></td><td>—</td></tr></tbody></table></main></body></html>

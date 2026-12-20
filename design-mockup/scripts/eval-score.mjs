@@ -6,9 +6,12 @@
 //     --check scores another copy of check.mjs (an older version). The capture step serves evals/fixtures, runs ui-ux-polish capture.mjs
 //     at 1440x600,390x600 plus --capture-flags, and counts a metric only when it is in --gate (the version's pass criteria, variants.md §3).
 //   node eval-score.mjs --metrics <dir> [...]   rescore <dir>/<fixture>/metrics.json from an earlier --out, no browser.
-// Agent layer (outputs of a full skill run per brief):
-//   node eval-score.mjs --runs <dir> [--gate …] [--json]   scores <dir>/<brief>/ against the brief's assertions;
-//     `judge` assertions are read from <dir>/<brief>/judge.json ({ "<id>": { "pass": true, "why": "…" } }).
+// Agent layer (outputs of a full skill run per brief). Every version is scored with this version's check.mjs and --gate (one ruler):
+//   node eval-score.mjs --runs <dir>[,<dir>…] [--vs <dir>[,<dir>…]] [--calibration <file>] [--json]
+//     scores <dir>/<brief>/ against the brief's assertions; `judge` assertions are read from <dir>/<brief>/judge.json
+//     ({ "<id>": { "pass": true, "why": "…" } }). --calibration: the judge's answers to expected.json calibration cases
+//     ([{ "for": "<id>", "pass": true }, …] in case order). Only judge items it got all right are scored; without it no judge item is.
+//     --vs: the old version's runs; prints per assertion new/old pass counts and marks 변별·변별 못 함·퇴보 (exit 1 on 퇴보).
 // Exit 1: an item or assertion missed, a false positive on clean.html, or a missing result. Exit 3: ego-browser not reachable. Exit 2: usage.
 import { execFile } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -32,6 +35,31 @@ const loadUx = async () => {
   return import(pathToFileURL(join(UX, 'eval-score.mjs')).href); // LISTS: where each metric keeps its items in metrics.json
 };
 const metricItems = (LISTS, v, metric) => LISTS[metric](v).filter(x => metric !== 'clipped' || !INTENDED.has(x.kind));
+
+// AI defaults a script can count in mockup HTML (judge-defaults.md 3, 4, 5, 6, 13). Each counts once per variant.
+export const DEFAULTS = {
+  eyebrow: h => /\{[^{}]*text-transform\s*:\s*uppercase[^{}]*letter-spacing\s*:\s*(?!0[^.]|normal|-)[^{}]*\}|\{[^{}]*letter-spacing\s*:\s*(?!0[^.]|normal|-)[^{}]*text-transform\s*:\s*uppercase[^{}]*\}/i.test(h),
+  numbering: h => new Set([...h.matchAll(/>\s*0([1-9])\s*(?=[<.\/·—-])/g)].map(m => m[1])).size >= 2,
+  arrow: h => /(?:→|&rarr;|⟶|➜|➝)\s*</.test(h),
+  gradient: h => /(?:linear|radial|conic)-gradient\(/i.test(h),
+  monospace: h => { // a mono font named in font-family or the font shorthand, directly or through a var(--token) defined as one
+    const mono = /monospace|SF ?Mono|Menlo|Consolas|Courier|\bMono\b/i;
+    const tokens = new Set([...h.matchAll(/(--[\w-]+)\s*:\s*([^;}]+)/g)].filter(m => mono.test(m[2])).map(m => m[1]));
+    return [...h.matchAll(/(?<![\w-])font(?:-family)?\s*:\s*([^;}]+)/gi)].some(([, v]) => mono.test(v) || [...v.matchAll(/var\(\s*(--[\w-]+)/g)].some(m => tokens.has(m[1])));
+  },
+};
+export const countDefaults = html => Object.keys(DEFAULTS).filter(k => DEFAULTS[k](html.replace(/<!--[\s\S]*?-->/g, '')));
+
+// Judge items not to score: wrong on a known-answer case (expected.calibration), no case at all, or every judge item when there are no answers.
+// answers: [{ for, pass }] in case order, or null.
+export function calibrationFails(expected, answers) {
+  const judges = Object.values(expected.briefs ?? {}).flatMap(b => b.assertions).filter(a => a.kind === 'judge').map(a => a.id);
+  if (!answers) return new Set(judges);
+  const cases = expected.calibration?.cases ?? [], sameAs = expected.calibration?.same_as ?? {}, fails = new Set();
+  cases.forEach((c, i) => { const a = answers[i]; if (!a || a.for !== c.for || a.pass !== c.pass) fails.add(c.for); });
+  for (const id of judges) if (!cases.some(c => c.for === (sameAs[id] ?? id)) || fails.has(sameAs[id])) fails.add(id);
+  return fails;
+}
 
 // checks: { fixture: [[rule, detail], …] }, metrics: { fixture: metrics.json | null } or null when capture was skipped.
 export function scoreMachine(expected, checks, metrics, LISTS, gate = GATE) {
@@ -77,13 +105,19 @@ export function assert1(a, root, LISTS, gate = GATE) {
       const probs = files.flatMap(f => checkNow(read(f), a.states).filter(([r]) => !a.rule || r === a.rule).map(([r, d]) => `${relative(root, f)} ${r}: ${d}`));
       return { pass: files.length > 0 && !probs.length, why: files.length ? (probs.slice(0, 3).join(' | ') || `${files.length} files clean`) : `nothing matches ${a.glob}` };
     }
-    case 'capture': { // each metrics.json passes the gate: nothing in the gated lists, no console errors, no page h-scroll
+    case 'capture': { // every rendered variant has a metrics.json, and each passes the gate: nothing in the gated lists, no console errors, no page h-scroll
       if (!LISTS) return { pass: false, why: 'ui-ux-polish scripts not found' };
+      const uncaptured = glob(root, 'mockup-*/[A-Z].html').filter(f => !existsSync(join(dirname(f), 'shots', f.slice(-6, -5), 'metrics.json')));
+      if (uncaptured.length) return { pass: false, why: `no shots/<variant>/metrics.json for ${uncaptured.map(f => relative(root, f)).join(', ')}` };
       const bad = files.flatMap(f => JSON.parse(read(f)).viewports.flatMap(v => [
         ...gate.flatMap(m => metricItems(LISTS, v, m).map(x => `${m} ${x.kind ?? ''} ${x.selector}`)),
         ...(v.console?.length ? [`console ${v.console.length}`] : []), ...(v.overflow?.page ? ['page h-scroll'] : []),
       ].map(x => `${relative(root, f)} [${v.width}] ${x}`)));
       return { pass: files.length > 0 && !bad.length, why: files.length ? (bad.slice(0, 3).join(' | ') || `${files.length} captures pass`) : `nothing matches ${a.glob}` };
+    }
+    case 'defaults': { // machine-countable AI defaults per variant, at most a.max
+      const counts = files.map(f => [relative(root, f), countDefaults(read(f))]), over = counts.filter(([, c]) => c.length > a.max);
+      return { pass: files.length > 0 && !over.length, why: files.length ? counts.map(([f, c]) => `${f} ${c.length}${c.length ? ` (${c.join(', ')})` : ''}`).join(' | ') : `nothing matches ${a.glob}` };
     }
     case 'judge': {
       const j = existsSync(join(root, 'judge.json')) ? JSON.parse(read(join(root, 'judge.json')))[a.id] : undefined;
@@ -93,15 +127,26 @@ export function assert1(a, root, LISTS, gate = GATE) {
   }
 }
 
-export function scoreRuns(expected, dir, LISTS, gate = GATE) {
-  const rows = [], missing = [];
+export function scoreRuns(expected, dir, LISTS, gate = GATE, skip = new Set()) {
+  const rows = [], missing = [], skipped = [];
   for (const [brief, { assertions }] of Object.entries(expected.briefs)) {
     const root = join(dir, brief.replace(/\.md$/, ''));
-    if (!existsSync(root)) { missing.push(brief); rows.push(...assertions.map(a => ({ fixture: brief, id: a.id, what: a.what, caught: false, by: 'NO RESULT FOLDER' }))); continue; }
-    for (const a of assertions) { const r = assert1(a, root, LISTS, gate); rows.push({ fixture: brief, id: a.id, what: a.what, caught: r.pass, by: r.why }); }
+    const scored = assertions.filter(a => !skip.has(a.id)); skipped.push(...assertions.filter(a => skip.has(a.id)).map(a => a.id));
+    if (!existsSync(root)) { missing.push(brief); rows.push(...scored.map(a => ({ fixture: brief, id: a.id, what: a.what, caught: false, by: 'NO RESULT FOLDER' }))); continue; }
+    for (const a of scored) { const r = assert1(a, root, LISTS, gate); rows.push({ fixture: brief, id: a.id, what: a.what, caught: r.pass, by: r.why }); }
   }
   const caught = rows.filter(r => r.caught).length;
-  return { layer: 'agent', caught, total: rows.length, falsePositives: [], missing, rows };
+  return { layer: 'agent', dir, caught, total: rows.length, falsePositives: [], missing, skipped, rows };
+}
+
+// Per assertion: how many runs passed on each side. 변별 = new passes more often; 변별 못 함 = both always pass or both always fail; 퇴보 = old passes more often.
+export function compare(news, olds) {
+  const ids = news[0].rows.map(r => r.id), pass = (rs, id) => rs.filter(r => r.rows.find(x => x.id === id)?.caught).length;
+  return ids.map(id => {
+    const n = pass(news, id), o = pass(olds, id), nr = n / news.length, or = o / olds.length;
+    const mark = nr > or ? '변별' : nr < or ? '퇴보' : (nr === 1 || nr === 0) ? '변별 못 함' : '같음';
+    return { id, brief: news[0].rows.find(x => x.id === id).fixture, new: `${n}/${news.length}`, old: `${o}/${olds.length}`, mark };
+  });
 }
 
 const serve = () => new Promise(ok => {
@@ -115,7 +160,8 @@ const serve = () => new Promise(ok => {
 });
 
 const print = r => {
-  console.log(`${r.layer} layer: ${r.caught}/${r.total}${r.layer === 'machine' ? `, false positives on clean.html ${r.falsePositives.length}` : ''}`);
+  console.log(`${r.layer} layer${r.dir ? ` ${r.dir}` : ''}: ${r.caught}/${r.total}${r.layer === 'machine' ? `, false positives on clean.html ${r.falsePositives.length}` : ''}`);
+  if (r.skipped?.length) console.log(`  NOT SCORED (judge not calibrated or wrong on a known case): ${r.skipped.join(', ')}`);
   if (r.missing.length) console.log(`  NO RESULT (counted as failed): ${r.missing.join(', ')}`);
   for (const x of r.rows) console.log(`  ${x.caught ? 'ok  ' : 'MISS'} ${x.fixture} ${x.id} ${x.what ?? ''}${x.by ? ` (${x.by})` : ''}`);
   for (const p of r.falsePositives) console.log(`  FALSE POSITIVE ${p.fixture} ${p.by}: ${p.what}`);
@@ -130,8 +176,26 @@ if (isCli) {
   const unknown = ux && gate.filter(m => !ux.LISTS[m]);
   if (unknown?.length) { console.error(`eval-score: unknown --gate ${unknown.join(',')}; use metrics.json list names: ${Object.keys(ux.LISTS).join(', ')}`); process.exit(2); }
   let r;
-  if (opt('--runs')) r = scoreRuns(expected, resolve(opt('--runs')), ux?.LISTS, gate);
-  else {
+  if (opt('--runs')) {
+    const skip = calibrationFails(expected, opt('--calibration') ? JSON.parse(readFileSync(resolve(opt('--calibration')), 'utf8')) : null);
+    if (!opt('--calibration')) console.error('eval-score: no --calibration answers, so no judge item is scored (evals/README.md §4)');
+    const score = list => list.split(',').filter(Boolean).map(d => scoreRuns(expected, resolve(d), ux?.LISTS, gate, skip));
+    const news = score(opt('--runs')), olds = opt('--vs') ? score(opt('--vs')) : [];
+    if (olds.length) {
+      const table = compare(news, olds);
+      if (args.includes('--json')) console.log(JSON.stringify({ news, olds, table }, null, 2));
+      else {
+        for (const x of [...news, ...olds]) print(x);
+        console.log('\nper assertion (new / old):');
+        for (const t of table) console.log(`  ${t.mark.padEnd(6)} ${t.brief} ${t.id} ${t.new} / ${t.old}`);
+        const tally = m => table.filter(t => t.mark === m).length;
+        console.log(`변별 ${tally('변별')}, 변별 못 함 ${tally('변별 못 함')}, 같음 ${tally('같음')}, 퇴보 ${tally('퇴보')}`);
+      }
+      process.exit([...news, ...olds].some(x => x.missing.length) || table.some(t => t.mark === '퇴보') ? 1 : 0);
+    }
+    r = news.length === 1 ? news[0] : null;
+    if (!r) { for (const x of news) print(x); process.exit(news.some(x => x.missing.length || x.caught < x.total) ? 1 : 0); }
+  } else {
     const checkPath = resolve(opt('--check') ?? join(HERE, 'check.mjs'));
     if (!existsSync(checkPath)) { console.error(`eval-score: no ${checkPath}`); process.exit(2); }
     const { check } = await import(pathToFileURL(checkPath).href);

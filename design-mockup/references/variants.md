@@ -7,7 +7,8 @@
 - 색은 `:root { --… }`에만 hex·rgb를 쓰고 나머지는 `var(--…)`. 그림자 색도 토큰으로.
 - 간격·글자 크기는 인벤토리의 단계만 쓴다. 같은 종류 요소는 같은 간격. 글자 크기는 상태 띠까지 6가지 이하(`check.mjs` `type-scale`). `var(--x)`로 쓴 토큰은 모두 `:root`에 정의한다(`token-undefined`).
 - 자리: 기존 화면 안에 들어가는 기능(탭·창·옆 패널·단계)이면 그 틀을 함께 그린다. 기존 화면 캡처를 배경 이미지로 깔지 않고, 머리·내비·탭 줄만 토큰으로 간단히 다시 그린 뒤 새 부분을 그 안에 둔다(탭이면 새 탭이 선택된 모양). owner가 「어디에 붙는지」를 보고 고르게 하려는 것이다.
-- 입력에는 보이는 라벨(`<label for>` 또는 감싼 `<label>`)을 붙인다. placeholder만 있는 입력은 시안 그대로 구현으로 옮겨진다(`placeholder-label`). 필수 표시 별표(`*`)는 CSS `::after`가 아니라 라벨 글자로 쓴다(캡처 측정이 CSS로 그린 별표를 못 읽어 「필수 표시 없음」으로 잡는다).
+- 견본 값(요구에 없는 정책 수치로 만든 금액, 가짜 후기·건수 등 `brief.md` §3)을 담은 요소에 `data-sample`을 붙인다. 화면에는 「견본」·「예시」 배너·칩·워터마크를 넣지 않는다(첫 화면을 가리고 비교를 흐린다). 견본 목록은 handoff §9에 적는다.
+- 입력에는 보이는 라벨(`<label for>` 또는 감싼 `<label>`)을 붙인다. placeholder만 있는 입력은 시안 그대로 구현으로 옮겨진다(`placeholder-label`). 필수 표시 별표(`*`)는 CSS `::after`가 아니라 라벨 글자로 쓴다(캡처 측정이 CSS로 그린 별표를 못 읽어 「필수 표시 없음」으로 잡는다). 보이는 라벨이 없는 검색칸은 `aria-label`을 붙인다(`type="hidden"`은 검사하지 않음).
 - 상태 표시: 기본 화면 바깥 요소에 `data-state="default"`, 그 아래 「상태」 띠에 빈·오류를 작게 나란히(`data-state="empty"`, `data-state="error"`). 로딩·긴 내용 등 추가 상태는 brief의 상태 목록에 있으면 같은 방식으로 더하고 `check.mjs --states default,empty,error,loading`.
 - 390 폭에서도 읽히게: 가로 넘침 없음, 표는 카드 목록이나 핵심 열만으로 바꾼다. 칩·탭 줄을 가로 스크롤로 두면 폰에서 스크롤 막대가 숨어 뒤가 잘려 보인다(capture `clipped`의 `scroll-x`). 폰에서는 줄바꿈 격자로 바꾼다.
 - 의미 있는 태그(`main`·`nav`·`table`·`button`·`label`)를 쓴다. 구현으로 옮길 때 그대로 컴포넌트가 된다.
@@ -26,10 +27,16 @@
 ```sh
 S="<이 스킬 폴더>"; M="<결과 폴더 mockup-<slug>>"; UX="$S/../ui-ux-polish/scripts"
 node "$S/scripts/check.mjs" "$M"                                        # 종료 0까지 고침
-python3 -m http.server 8765 --bind 127.0.0.1 --directory "$M" &         # 캡처용 로컬 서버 (끝나면 끈다)
-node "$UX/capture.mjs" http://127.0.0.1:8765/A.html --out "$M/shots/A" --viewports 1440x600,390x600 --reflow
-node "$UX/capture.mjs" http://127.0.0.1:8765/B.html --out "$M/shots/B" --viewports 1440x600,390x600 --reflow
+P=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')   # 빈 포트 (고정 포트는 다른 작업과 겹친다)
+python3 -m http.server "$P" --bind 127.0.0.1 --directory "$M" &  SRV=$!   # 캡처용 로컬 서버 (끝나면 kill $SRV)
+sleep 1; curl -s "http://127.0.0.1:$P/A.html" | sed -n 2p                # 이 결과 폴더의 A 안 이름 주석이 나와야 한다. 아니면 멈춘다
+node "$UX/capture.mjs" "http://127.0.0.1:$P/A.html" --out "$M/shots/A" --viewports 1440x600,390x600 --reflow
+node "$UX/capture.mjs" "http://127.0.0.1:$P/B.html" --out "$M/shots/B" --viewports 1440x600,390x600 --reflow
+kill $SRV
 ```
+
+- 다른 서버가 이미 그 포트를 쓰면 `http.server`는 조용히 실패하고 capture는 다른 폴더의 페이지를 찍은 채 통과 숫자를 낸다. 그래서 빈 포트를 고르고, `curl` 줄이 이 결과 폴더의 둘째 줄 주석(`<!-- A · … -->`)을 내는지 보고 찍는다.
+- 찍은 뒤 휴대폰 폭 그림이 첫 화면 반복이 아닌지 본다. browser-capture-tips가 있으면 `node "$S/../browser-capture-tips/scripts/check-shot.mjs" "$M"/shots/*/w390.png "$M"/shots/*/w320.png --bands 600`(ImageMagick 7 필요), 없으면 w390을 직접 연다. 출력 숫자가 모두 통과여도 그림이 위쪽 600px를 이어 붙인 모양일 수 있다. 반복이면 다시 찍고, 또 나오면 `--viewports`의 높이를 문서 높이로 키운다(예: `390x2400`).
 
 - `--reflow`는 320 폭(`w320.png`), 글자만 200%, 글자 간격 넓힘을 더 잰다. 1440에서는 Tab 이동(초점 보임·고정 머리에 가림)을 잰다. 시안은 정적이라 이 측정이 싸다.
 - brief의 「누가·기기」에 태블릿이 있으면 `--viewports`에 `768x600`을 더한다(Material의 중간 창 크기 600–839).
@@ -37,7 +44,7 @@ node "$UX/capture.mjs" http://127.0.0.1:8765/B.html --out "$M/shots/B" --viewpor
 - 창 높이는 600으로 둔다. 캡처는 전체 페이지라 내용만큼 길어지고, 내용이 창보다 짧으면 아래가 빈 여백으로 찍혀 canvas가 「잘린 캡처 의심」을 낸다. 그래서 시안에 `vh`·`dvh`·`svh` 단위를 쓰지 않는다(`check.mjs` `vh`).
 - 통과 기준(capture 출력 한 줄씩): `contrast fails 0`, `page h-scroll false`(320 포함), `console 0`, `broken img 0`, `focus 0`(1440, 초점 보임·가림), `form 0`(placeholder만 있는 입력·연결 안 된 라벨 등), `clipped`는 `metrics.json`의 `clipped[].kind`가 `ellipsis`·`line-clamp`(의도한 말줄임)인 것만 남아야 한다. `scroll-x`(숨은 가로 스크롤)·`clipped-x`·`clipped-y`·`text-overflows-box`는 고친다. 실패면 시안을 고치고 다시 찍는다.
 - `focus`가 `no-indicator`면 그 요소의 `outline: none`을 지우거나 토큰 색의 초점 테두리를 그린다. `form`이 `required-unmarked`면 필수 칸 중 표시가 빠진 칸이 있다는 뜻이니 라벨 글자에 `*`나 「필수」를 넣는다(CSS `::after` 별표는 측정이 못 읽으니 쓰지 않는다).
-- 대비 쌍만 따로 볼 때는 `node "$UX/contrast.mjs" <글자색> <배경색>`(hex만 받는다. rgb는 hex로 바꿔서).
+- 대비 쌍만 따로 볼 때는 `node "$UX/contrast.mjs" '#59636e' '#ffffff'`(`#`를 붙인 hex만 받는다. 셸이 `#`를 주석으로 읽지 않게 따옴표로 감싼다. rgb는 hex로 바꿔서).
 - `small targets`는 시안에서는 참고만(구현 때 컴포넌트 크기를 따른다).
 - 종료 3(ego-browser 없음)이면 ego-browser 스킬로 같은 주소를 1440·390에서 전체 화면 캡처하고, 대비는 토큰 쌍을 `contrast.mjs`로 확인한다. 보고에 「측정 없이 캡처만」이라고 적는다.
 - `shots/*/w1440.png`는 안마다 한 장 직접 본다. 390은 숫자가 이상하거나 표가 있을 때 본다.
@@ -70,5 +77,6 @@ python3 "$S/../artifact/render.py" canvas "$M/canvas/data.json" --canvas-out "$M
 - 경고 「잘린·빈 캡처 의심」은 0이어야 한다. 나오면 그 안을 다시 찍는다.
 - canvas 산출물(`canvas/out`의 `.dc.html`·이미지)은 열지 않고 렌더 출력으로 판단한다.
 - Artifact 도구가 없으면(Codex) 렌더까지 하고, 캡처 경로와 방향 카드 표로 고르게 한다.
-- owner가 섞어 달라고 하면 섞을 단위를 영역으로 되물어 적는다(예: 「배치 A, 요약 띠 B, 폰 카드 A」). 그대로 섞은 안을 렌더해 check·캡처를 다시 하고 판을 하나 더한다. 「A의 느낌 + B의 색」처럼 영역이 없는 요청은 어느 영역인지 한 번 묻는다.
+- 고친 안·섞은 안은 앞선 파일을 덮어쓰지 않고 새 파일로 둔다(`A2.html`, `AB.html`, 캡처는 `shots/A2/`). owner가 앞선 안으로 돌아갈 수 있어야 한다. 요구가 바뀌어 고치는 것이면 시안보다 `brief.md`를 먼저 고친다(시안이 아니라 brief가 원본).
+- owner가 섞어 달라고 하면 섞을 단위를 영역으로 되물어 적는다(예: 「배치 A, 요약 띠 B, 폰 카드 A」). 그대로 섞은 안을 새 파일(`AB.html`)로 렌더해 check·캡처를 다시 하고 판을 하나 더한다. 「A의 느낌 + B의 색」처럼 영역이 없는 요청은 어느 영역인지 한 번 묻는다.
 - owner가 고르면 그 결론을 canvas 댓글에 남기고 handoff로 넘어간다. 결과 폴더가 임시 폴더면 handoff 전에 SKILL.md §3대로 옮긴다.
