@@ -120,9 +120,11 @@ async function growToContent(page, width) {
     const height = Math.min(MAX_HEIGHT, page.viewportSize().height + extra);
     if (extra <= 1 || height === page.viewportSize().height) break;
     await page.setViewportSize({ width, height });
-    await page.evaluate(() => new Promise(requestAnimationFrame));
+    await steady(page);
   }
   await top();
+  // 키운 창의 새 프레임이 나오기 전에 찍으면 아래 끝에 페이지 맨 위가 이어 찍혔다(#106-4, 6회 중 1회). rAF 두 번 기다린다.
+  await steady(page);
 }
 
 const browser = await launch();

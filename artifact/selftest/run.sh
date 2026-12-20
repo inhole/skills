@@ -5,12 +5,14 @@ set -eu
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 T="$HERE/selftest"; OUT="$T/out"
 rm -rf "$OUT"; mkdir -p "$OUT"
-free() { python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1])'; }
-PB=$(free); PA=$(free)
-python3 -m http.server "$PB" --bind 127.0.0.1 -d "$T/before" >/dev/null 2>&1 & SB=$!
-python3 -m http.server "$PA" --bind 127.0.0.1 -d "$T/after" >/dev/null 2>&1 & SA=$!
+# 시험 서버는 포트 0으로 띄워 실제 포트를 로그에서 읽는다. 미리 빈 포트를 골라 넘기면 그사이 다른 작업이 그 포트를 잡아
+# 서버가 조용히 죽고 뒤 단계가 ERR_CONNECTION_REFUSED로 실패했다(#106-4). 단계마다 서버가 살아 있는지 먼저 본다.
+python3 -u -m http.server 0 --bind 127.0.0.1 -d "$T/before" >"$OUT/server-before.log" 2>&1 & SB=$!
+python3 -u -m http.server 0 --bind 127.0.0.1 -d "$T/after" >"$OUT/server-after.log" 2>&1 & SA=$!
 trap 'kill $SB $SA 2>/dev/null' EXIT
-sleep 1
+port() { for _ in $(seq 100); do p=$(sed -n 's/.* port \([0-9][0-9]*\).*/\1/p; s/^PORT \([0-9][0-9]*\)$/\1/p' "$1" | head -1); [ -n "$p" ] && { echo "$p"; return 0; }; sleep 0.1; done; echo "시험 서버가 포트를 못 열었다: $1" >&2; cat "$1" >&2; return 1; }
+alive() { for pid in "$@"; do kill -0 "$pid" 2>/dev/null || { echo "시험 서버(pid $pid)가 죽었다:" >&2; tail -5 "$OUT"/server-*.log >&2; exit 1; }; done; }
+PB=$(port "$OUT/server-before.log"); PA=$(port "$OUT/server-after.log")
 export CAPTURE_HOST_RULES="MAP selftest-dev.example 127.0.0.1" CAPTURE_REMOTES="$OUT/remotes.json"
 printf '{"remotes":{"http://selftest-dev.example:%s":{"auth":"selftest","login_start":"/"}}}' "$PB" > "$CAPTURE_REMOTES"
 sed "s/__BEFORE__/$PB/; s/__AFTER__/$PA/" "$T/screens.json" > "$OUT/screens.json"
@@ -26,15 +28,18 @@ printf '{"base_url_before":"http://selftest-dev.example:%s","screens":[{"id":"x"
 R=$CAPTURE_REMOTES; CAPTURE_REMOTES="$OUT/none.json"; must_fail "$OUT/neg3.json" before "remotes.json 주소만"; CAPTURE_REMOTES=$R
 # 원격 쪽은 GET 외 요청을 막는다(mask.html이 POST를 보내 결과를 #r에 적는다)
 printf '{"base_url_before":"http://selftest-dev.example:%s","screens":[{"id":"post","url":"/mask.html","wait":"#r:has-text(\\"blocked\\")"}]}' "$PB" > "$OUT/post.json"
+alive $SB $SA
 node "$HERE/kinds/compare/capture.mjs" "$OUT/post.json" --out "$OUT/neg" --only before
 
 # routes: 로컬 출처 /api/data 요청만 파일로 답하고(쿼리 무시), 다음 화면(같은 창)에서는 풀려 404가 된다
+alive $SB $SA
 printf '{"msg":"stub ok"}' > "$OUT/route.json"
 printf '{"base_url_after":"http://127.0.0.1:%s","screens":[{"id":"route","url":"/route.html","routes":{"/api/data":"route.json"},"wait":"#s:has-text(\\"stub ok\\")"},{"id":"unroute","url":"/route.html","wait":"#s:has-text(\\"404\\")"}]}' "$PA" > "$OUT/route-screens.json"
 python3 "$HERE/render.py" compare --screens "$OUT/route-screens.json" >/dev/null
 node "$HERE/kinds/compare/capture.mjs" "$OUT/route-screens.json" --out "$OUT/route" --only after
 echo "routes 통과"
 
+alive $SB $SA
 # wait 선택자·click 대상이 없는 화면은 경고 뒤 그대로 찍고 다음 화면으로 간다. cookies는 goto 전에 들어가 페이지가 읽는다.
 printf '{"base_url_after":"http://127.0.0.1:%s","screens":[{"id":"nowait","url":"/route.html","actions":[{"click":"#no-button"}],"wait":"#none-here"},{"id":"cookie","url":"/cookie.html","cookies":[{"name":"signed_in","value":"1"}],"wait":"#c:has-text(\\"signed_in=1\\")"}]}' "$PA" > "$OUT/cookie-screens.json"
 python3 "$HERE/render.py" compare --screens "$OUT/cookie-screens.json" >/dev/null
@@ -43,6 +48,7 @@ grep -q 'after nowait click "#no-button"' "$OUT/cookie.log" && grep -q 'after no
 test -s "$OUT/cookie/after/nowait.png" && test -s "$OUT/cookie/after/cookie.png"
 echo "click 실패·wait 시간 초과·cookies 통과"
 
+alive $SB $SA
 # warmup: 첫 진입만 빈 화면인 앱(자동 로그인 흉내 warm.html)도 첫 화면부터 그려져야 한다
 printf '{"base_url_after":"http://127.0.0.1:%s","warmup":"/warm.html","screens":[{"id":"warm","url":"/warm.html","wait":"#s:has-text(\\"ready\\")"}]}' "$PA" > "$OUT/warm-screens.json"
 python3 "$HERE/render.py" compare --screens "$OUT/warm-screens.json" >/dev/null
@@ -51,8 +57,7 @@ node "$HERE/kinds/compare/capture.mjs" "$OUT/warm-screens.json" --out "$OUT/warm
 echo "warmup 통과"
 
 # 본문을 끝까지 안 보내는 401(세션 조회 흉내)이 있어도 캡처가 끝나야 한다: 기본(load)은 그냥, "networkidle"은 상한 뒤 경고하고 찍는다.
-PH=$(free)
-python3 - "$PH" >/dev/null 2>&1 <<'PY2' & SH=$!
+python3 -u - >"$OUT/server-hang.log" 2>&1 <<'PY2' & SH=$!
 import sys, time, http.server
 class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
@@ -61,16 +66,19 @@ class H(http.server.BaseHTTPRequestHandler):
             self.wfile.write(b"{"); self.wfile.flush(); time.sleep(3600); return
         body = b'<p id="s">...</p><script>fetch("/session").then(r => { s.textContent = r.status; })</script>'
         self.send_response(200); self.send_header("Content-Type", "text/html"); self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
-http.server.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()
+s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+print("PORT", s.server_address[1], flush=True)
+s.serve_forever()
 PY2
 trap 'kill $SB $SA $SH 2>/dev/null' EXIT
-sleep 1
+PH=$(port "$OUT/server-hang.log")
 printf '{"base_url_after":"http://127.0.0.1:%s","screens":[{"id":"hang","url":"/","wait":"text=401"},{"id":"idle","url":"/","wait":"networkidle"}]}' "$PH" > "$OUT/hang.json"
 node "$HERE/kinds/compare/capture.mjs" "$OUT/hang.json" --out "$OUT/hang" --only after >"$OUT/hang.log" 2>&1 || { cat "$OUT/hang.log"; exit 1; }
 grep -q "after idle networkidle" "$OUT/hang.log" || { cat "$OUT/hang.log"; exit 1; }
 test -s "$OUT/hang/after/hang.png" && test -s "$OUT/hang/after/idle.png"
 kill $SH 2>/dev/null
 
+alive $SB $SA
 node "$HERE/kinds/compare/capture.mjs" "$OUT/screens.json" --out "$OUT"
 # 기본은 reg-cli HTML 리포트를 만들지 않고 부록도 없다
 node "$HERE/kinds/compare/compare.mjs" "$OUT"

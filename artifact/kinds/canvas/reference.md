@@ -19,7 +19,7 @@
 ```
 - 필수: `title`, `boards`(1개 이상), 판마다 `id`(겹치면 오류)·`title`, 그리고 `images` 1개 이상 또는 `kind:"mockup"`+`html`. 모르는 칸은 오류(종료 2, 칸 경로 출력, 폴더를 만들지 않음).
 - `ticket`·`decisions`는 기록·점검용이라 판에 그리지 않는다(아티팩트에 작업 이야기를 넣지 않음). `decisions`는 이 캔버스가 확인받을 결정 항목(한 줄씩)이다.
-- 이미지 경로는 data.json 기준. 가로 1200 이하 JPEG로 줄여 `assets/`에 복사한다(macOS `sips`). `width`는 판에 보일 폭(기본 원본 폭), `crop_h`는 위쪽만 보일 높이. `marks`(report `image.marks`와 같은 원본 PNG 좌표)는 `width` 비율로 줄여 번호 상자로 그린다.
+- 이미지 경로는 data.json 기준. 렌더가 가로 1200 이하 JPEG로 줄여 `assets/`에 복사한다(macOS `sips`). `width`는 판에 보일 폭(기본 원본 폭), `crop_h`는 위쪽만 보일 높이. `marks`(report `image.marks`와 같음, PNG·JPEG 원본 좌표)는 `width` 비율로 줄여 번호 상자로 그린다.
 - 판 크기: 이미지 폭 합 + 여백, 높이는 가장 높은 이미지 + 머리. `w`·`h`로 덮어쓴다. 4000px 넘으면 경고.
 - 메모 `tone`: `high` 빨강, `mid` 주황, `low` 파랑, `info` 회색, `done` 초록(수정 결과 캔버스에서 고친 항목). 한 메모는 3~4줄(무엇·근거·고칠 방향).
 - `mockup` 판: compare 목업 조각 클래스(`mk`·`mk-big`·`mk-sub`·`mk-btn`·`mk-new`·`mk-tbd`·`mk-del`). `before`는 앞에 있는 판 id, 그 판 바로 오른쪽에 놓인다. 스크립트·외부 URL·data URI는 검사에서 막힌다(종료 1).
@@ -36,11 +36,9 @@
 python3 render.py canvas <data.json> --canvas-out <폴더> [--doc-url <url>] [--batch 5]
 python3 core/bind_assets.py <폴더>/manifest.json <폴더>/uploads.json <폴더>
 ```
-- 폴더: `project/canvas.json`·`Main.dc.html`·`B-<id>.dc.html`(판마다), `assets/*.jpg`, `manifest.json`. 배치는 자동이고 겹치면 종료 1(자세히는 `kinds/canvas/more.md` 「폴더·배치」).
+- 폴더: `project/canvas.json`·`Main.dc.html`·`B-<id>.dc.html`(판마다), `assets/*.jpg`, `manifest.json`. 배치는 자동이고 겹치면 종료 1. 다시 렌더했을 때(`지울 것`·bind 다시)는 `kinds/canvas/more.md` 「폴더·배치」.
 - 출력 마지막 줄들: 판·메모·이미지 수, `업로드 N`(25장씩), `게시 1: canvas.json Main` / `게시 2~: 판 묶음`(기본 5개).
-- 다시 렌더해 빠진 판이 있으면 `지울 것(게시 files에 null): project/…`가 나온다. 다음 게시에 그 경로를 `null`로 넘긴다(게시본은 빠진 파일을 남긴다). 바로 전 렌더와만 비교하므로 여러 번 렌더했으면 게시본 파일 목록(`list scope:"files"`)에 있고 `project/`에 없는 판을 `null`로.
 - `경고: 잘린 캡처 의심`·`빈 캡처 의심`이면 요소를 화면 안으로 스크롤하거나 창을 키워 다시 찍는다(원래 여백이면 그대로).
-- 다시 렌더하면 이미지 자리표시가 되살아나므로 같은 `uploads.json`으로 bind를 다시 한다(「새로 올릴 것」은 거기 없는 이미지만 센다).
 
 ## 게시·댓글 흐름
 1. Design 타입으로 캔버스 생성: `{type_url:<Design 타입 url>, title:<제목>, auto_open:"after_first_write"}` → `url`.

@@ -17,7 +17,9 @@
     ]},
     {"id": "impact", "title": "얼마나 영향이 있나", "blocks": [
       {"type": "table", "columns": ["기간", "환불 건수", "더 나간 금액"], "rows": [["지난달", "139건", "410만 원"], ["그 전 달", "0건", "0원"]]},
-      {"type": "callout", "tone": "warn", "text": "2026-11-03 배포 뒤부터 생긴 문제다."}
+      {"type": "callout", "tone": "warn", "text": "2026-11-03 배포 뒤부터 생긴 문제다."},
+      {"type": "text", "text": "목록 화면은 `OrderList.js` 한 파일에서 그린다."},
+      {"type": "list", "items": ["같은 화면의 휴대폰 판은 src/OrderList.js를 고친다.", "다른 화면은 그대로 둔다."]}
     ]},
     {"id": "fix", "title": "어떻게 고치나", "blocks": [
       {"type": "steps", "items": [{"title": "계산 고치기", "text": "시간 단위를 초로 맞춘다."}, {"title": "다시 계산", "text": "지난달 환불을 다시 계산해 차액을 본다."}]},

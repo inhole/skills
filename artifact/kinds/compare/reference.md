@@ -30,14 +30,11 @@
 - `css` 찍기 전 넣을 스타일. `fullPage: true` 창을 내용 높이까지 키움(안쪽 스크롤 상자 포함). `height` 창 높이 직접(창을 처음부터 그 높이로 연다).
 - `actions` 순서대로: `{"fill":[선택자,값]}`·`{"click":선택자}`·`{"text":[선택자,예시 값]}`·`{"wait":ms}`.
 - `mask` 비교에서 뺄 영역. 두 쪽 상자를 합쳐 자홍색으로 칠한다.
-- `routes` 가짜 API 응답: `{"/api/orders": "fixtures/orders.json"}`(파일 경로는 screens.json 기준). 그 화면에서 로컬 앱 출처의 같은 경로(쿼리 무시) 요청에 파일 내용을 JSON(200)으로 돌려주고, 찍은 뒤 푼다. 개발 프록시를 거치는 같은 출처 `/api` 요청도 잡는다. 원격 before에는 쓰지 않는다(경고 후 무시).
 - 화면 한 장의 순서: `goto`(load) → `css` → `click` → `actions` → `wait` → `--settle-ms` → `fullPage` → 찍기(`clip`). `height`는 창을 열 때 정해진다. `wait`는 `click`·`actions` **뒤에** 보므로 동작이 바꾼 **뒤**의 상태(새 패널 글자 등)를 기다리게 쓴다. 동작 전에 기다려야 하면 `actions` 맨 앞에 `{"wait": ms}`를 둔다.
+- 로그인(`login`·`logins`)·가짜 API 응답(`routes`)·`cookies`·`warmup`은 `kinds/compare/more.md` 「로그인·가짜 응답」.
 - 안쪽 스크롤 상자·`height` 900 넘김·외부 도메인 막기(`CAPTURE_HOST_RULES`)·코드 수정 전 「바뀐 뒤」 시제품은 `kinds/compare/more.md`.
-- `login`: 로컬은 `start`로 가서 `?fixture_account=<account>` 링크를 누르는 시험 로그인. 원격은 `local/.auth/<이름>.json` 세션으로 `login_start`에 가서 돌아오는지 본다(`--save-auth <주소>`로 저장, 권한 600, 복사·게시 금지).
 - `freeze_time`: 브라우저 시각 고정. 애니메이션·커서는 늘 끄고, 창은 `prefers-reduced-motion: reduce`로 연다. 차트 진입 애니메이션처럼 JS로 도는 것이 덜 그려진 채 찍히면 `--settle-ms 1500`(모든 화면에 찍기 직전 기다림)을 준다.
-- `warmup`(전역): 첫 진입에 자동 로그인을 확인하며 빈 화면을 그리는 앱용. `true`(또는 경로)면 창마다 첫 화면 전에 기준 주소를 열고 네트워크가 잠잠해질 때까지(최대 5초) 기다린다.
 - `wait` 선택자가 30초 안에 안 나오거나 `click`(`actions` 안 포함) 대상이 30초 안에 없거나 누를 수 없으면 경고를 남기고 그대로 진행해 찍은 뒤 다음 화면으로 간다. 보고에 경고 줄을 적는다.
-- `cookies` 화면 열기(`goto`) 전에 넣을 쿠키: `[{"name": "signed_in", "value": "1"}]`. 쿠키 없으면 SSO로 넘기는 앱용. `domain`·`url`이 없으면 그 쪽 앱 주소, 다른 칸은 Playwright `addCookies` 형식. 같은 창 뒤 화면에도 남는다. 실제 세션 값 금지.
 
 ## data.json
 ```json
@@ -51,7 +48,7 @@
 ```
 - 문서는 report와 같은 틀이다. `ticket`·`date`·`spec`은 맨 아래 「참고」.
 - `title`은 문서의 `<title>`과 머리 제목이 된다. 게시 때 title 인자는 쓰이지 않으니 원하는 제목은 data.json `title`에.
-- 필수: `title`, `items`, 항목마다 `id`·`title`. `id` 중복·모르는 `severity`·모르는 칸(항목·screens 안도)은 오류(종료 2). 작업 정보·결정·굵게·약어 경고는 report와 같다.
+- 필수: `title`, `items`, 항목마다 `id`·`title`. `id` 중복·모르는 `severity`·모르는 칸(항목·screens 안도)은 오류(종료 2). 내용 경고(작업 정보·결정·굵게·약어·글투)는 report와 같다.
 - asis·tobe는 `image` 또는 `html`, 둘 다 없으면 「캡처 없음」. `highlight`는 이미지 대비 퍼센트, 객체 또는 배열.
 - 목업 조각 클래스: `mk` 카드, `mk-big` 큰 금액, `mk-sub` 회색 작은 글, `mk-btn` 버튼, `mk-new` 새로 생김(파랑 점선), `mk-tbd` 문구 미정(노랑 점선), `mk-del` 빠짐(빨강 취소선). 색은 클래스로만, 인라인 style은 크기·여백만. 요소를 모두 닫고 `{{`를 쓰지 않는다(안 닫힘·인라인 색은 경고).
 - 캡처는 가로 1200 JPEG로 자동 축소(macOS `sips`). 1440 이하 창으로 찍는다.

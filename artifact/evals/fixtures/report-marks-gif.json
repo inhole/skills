@@ -1,0 +1,20 @@
+{
+  "title": "버튼 위치 지적",
+  "lead": "결제 버튼이 화면 아래로 밀려 있어 위로 올리자.",
+  "stats": [{"value": "2곳", "title": "가려진 버튼"}, {"value": "390px", "title": "휴대폰 폭"}],
+  "summary": ["휴대폰에서 결제 버튼이 첫 화면 밖에 있다."],
+  "sections": [
+    {"title": "어디가 가려지나", "blocks": [
+      {"type": "image", "src": "assets/shot.gif", "alt": "결제 화면", "marks": [{"x": 10, "y": 20, "w": 100, "h": 40, "label": "F1"}]}
+    ]},
+    {"title": "왜 문제인가", "blocks": [
+      {"type": "text", "text": "버튼을 찾으려면 아래로 내려야 한다."}
+    ]},
+    {"title": "어떻게 고치나", "blocks": [
+      {"type": "text", "text": "버튼을 금액 바로 아래로 올린다."}
+    ]},
+    {"title": "언제 고치나", "blocks": [
+      {"type": "text", "text": "이번 주 안에 고친다."}
+    ]}
+  ]
+}
