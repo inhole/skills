@@ -1,0 +1,67 @@
+#!/usr/bin/env node
+// repo-review 보고서 형식 검사(references/report-template.md). 내용이 맞는지는 보지 않는다.
+//   node check-report.mjs <report.md…> [--json]
+// 종료 코드: 0 문제 없음, 1 빠진 것 있음, 2 사용법 오류.
+import { readFileSync, realpathSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+export const SECTIONS = ['한 줄 요약', '발견', '확인했고 문제없던 것', '추천 순서', '결정 필요', '못 본 범위', '기록'];
+const SEVERITY = { H: '높음', M: '중간', L: '낮음' };
+
+export function checkReport(md) {
+  const lines = md.split('\n'), problems = [];
+  if (!lines.some(l => /^기준:/.test(l))) problems.push('머리: 「기준:」 줄 없음');
+  const h2 = lines.filter(l => /^## /.test(l));
+  for (const s of SECTIONS) if (!h2.some(h => h.includes(s))) problems.push(`절 없음: ${s}`);
+
+  // 「발견」 절 안의 지적(「바뀐 것」 소절 제외). 지적 = 체크박스 줄 + 아래 들여쓴 줄.
+  const start = lines.findIndex(l => /^## .*발견/.test(l));
+  const findings = [];
+  if (start >= 0) {
+    let sev = null, skip = false;
+    for (let i = start + 1; i < lines.length && !/^## /.test(lines[i]); i++) {
+      const l = lines[i];
+      if (/^#{3,4} /.test(l)) {
+        skip = /바뀐 것/.test(l);
+        const m = l.match(/높음|중간|낮음/); if (m) sev = m[0]; else if (/^### /.test(l)) sev = null;
+        continue;
+      }
+      const m = !skip && l.match(/^- \[[ xX]\] \*\*([A-Z]+)(\d+(?:-\d+)?)\.?\s*([^*]*)\*\*/);
+      if (!m) continue;
+      let block = l;
+      for (let j = i + 1; j < lines.length && /^\s+\S/.test(lines[j]); j++) block += '\n' + lines[j];
+      findings.push({ id: m[1] + m[2], severity: sev ?? SEVERITY[m[1][0]] ?? null, block });
+    }
+  }
+  for (const f of findings) {
+    const miss = [];
+    if (!/[\w./-]+\.[A-Za-z]{1,5}:\d+/.test(f.block)) miss.push('위치(파일:줄)');
+    if (!/확인|가능성|추정/.test(f.block)) miss.push('확인 정도');
+    if (!/운영 중|다음 배포|스위치 뒤|미머지/.test(f.block)) miss.push('노출');
+    if (!/지문/.test(f.block)) miss.push('지문');
+    if (!f.severity) miss.push('등급(소제목 또는 H·M·L 번호)');
+    if (f.severity === '높음' || f.severity === '중간') {
+      for (const k of ['누가 닿나', '발생 조건', '피해']) if (!f.block.includes(k)) miss.push(`등급 근거 「${k}」`);
+      if (!/크기/.test(f.block)) miss.push('크기');
+    }
+    if (miss.length) problems.push(`${f.id}: ${miss.join(', ')} 없음`);
+  }
+  return { findings: findings.length, problems };
+}
+
+const isCli = process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+if (isCli) {
+  const files = process.argv.slice(2).filter(a => a !== '--json');
+  if (!files.length) { console.error('사용법: check-report.mjs <report.md…> [--json]'); process.exit(2); }
+  let bad = false; const out = {};
+  for (const f of files) {
+    const r = checkReport(readFileSync(f, 'utf8'));
+    out[f] = r; bad ||= r.problems.length > 0;
+    if (!process.argv.includes('--json')) {
+      console.log(`${f}: 지적 ${r.findings}개, 문제 ${r.problems.length}개`);
+      for (const p of r.problems) console.log(`  - ${p}`);
+    }
+  }
+  if (process.argv.includes('--json')) console.log(JSON.stringify(out, null, 2));
+  process.exit(bad ? 1 : 0);
+}

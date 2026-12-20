@@ -1,0 +1,16 @@
+# 운영 로드밸런서(공개, 443). 위에서부터 첫 일치 규칙으로 보낸다.
+listener: public-https-443
+rules:
+  - priority: 10
+    match: { path: "/api/*" }
+    forward: app
+  - priority: 20
+    match: { path: "/hooks/*" }
+    forward: app
+default:
+  fixed_response: { status: 404 }
+
+waf:
+  - name: login-rate-limit
+    match: { path: "/api/auth/login" }
+    limit: { per_ip_per_minute: 20 }

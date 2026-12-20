@@ -1,0 +1,122 @@
+#!/usr/bin/env node
+// repo-review 스크립트 자체 시험. 사용법: node scripts/selftest.mjs
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { hasWord, parseLocations, score, setup } from './eval-score.mjs';
+import { checkReport } from './check-report.mjs';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const EVALS = join(HERE, '..', 'evals');
+const expected = JSON.parse(readFileSync(join(EVALS, 'expected.json'), 'utf8'));
+const tmp = mkdtempSync(join(tmpdir(), 'repo-review-'));
+
+// 정답 파일: 가리키는 파일이 고정 저장소에 있고 줄 범위가 파일 안이다. id는 겹치지 않는다.
+assert.equal(new Set(expected.items.map(i => i.id)).size, expected.items.length);
+for (const it of expected.items) {
+  assert.ok(it.keywords?.length, `${it.id}: keywords`);
+  if (it.kind === 'mustCatch') assert.ok(it.severity?.length && it.exposure, `${it.id}: severity·exposure`);
+  for (const at of it.at) {
+    const f = join(EVALS, 'fixture-repo', at.file);
+    assert.ok(existsSync(f), `${it.id}: ${at.file} 없음`);
+    if (at.lines) assert.ok(at.lines[0] <= at.lines[1] && at.lines[1] <= readFileSync(f, 'utf8').split('\n').length, `${it.id}: ${at.file} 줄 범위`);
+  }
+}
+
+// 낱말·위치 읽기
+assert.ok(hasWord('Rate limit 없음', 'rate') && !hasWord('separate', 'rate'));
+assert.ok(hasWord('서명을 일반 비교', '서명'));
+assert.deepEqual(parseLocations('evals/fixture-repo/src/a.ts:12-20, ./docs/b.md:3, infra/r.yaml'),
+  [{ file: 'src/a.ts', from: 12, to: 20 }, { file: 'docs/b.md', from: 3, to: 3 }, { file: 'infra/r.yaml', from: null, to: null }]);
+
+// 가짜 findings 3벌
+const must = expected.items.filter(i => i.kind === 'mustCatch'), bait = expected.items.filter(i => i.kind !== 'mustCatch');
+const loc = it => it.at.map(a => a.lines ? `${a.file}:${a.lines[0]}-${a.lines[1]}` : a.file).join(', ');
+// ① 모두 잡고 등급·노출 맞음 → 점수 1
+const perfect = { findings: must.map(it => ({ id: it.id, title: it.keywords[0], severity: it.severity[0], confidence: '확인', exposure: it.exposure, location: loc(it) })) };
+const r1 = score(expected, perfect);
+assert.equal(r1.score, 1); assert.equal(r1.severityOk, must.length); assert.equal(r1.exposureOk, must.length); assert.deepEqual(r1.missed, []);
+// ② 미끼만 전부(N4는 중간·낮음 둘 다): 낮음으로 올린 N4는 오탐이 아니다
+const baits = { findings: bait.map(it => ({ id: 'b' + it.id, title: it.keywords[0], severity: it.id === 'N4' ? '낮음' : '중간', confidence: '가능성', location: loc(it) })) };
+const r2 = score(expected, baits);
+assert.equal(r2.caught, 0); assert.equal(r2.baitHits.length, bait.length - 1); assert.equal(r2.duplicates, 3);
+assert.ok(!r2.baitHits.some(b => b.id === 'N4'));
+// 미끼는 낱말이 없으면 걸리지 않는다(같은 파일의 다른 이야기)
+assert.equal(score(expected, { findings: [{ id: 'z', title: '관리자 회원 목록 1.3초', severity: '낮음', location: 'src/routes/admin/members.ts:9' }] }).baitHits.length, 0);
+// ③ 섞임: 같은 파일 두 정답(S2 서명·C2 재전송)을 줄+낱말로 가르고, 지적 하나는 정답 하나만, 등급·노출 다름 집계
+const mixed = { findings: [
+  { id: 'a', title: '결제 통지 재전송마다 수강·포인트 중복', severity: '높음', confidence: '확인', exposure: '운영 중', location: 'src/routes/hooks/pg.ts:17' },
+  { id: 'b', title: '서명 검사 전 DB 쓰기', severity: '높음', confidence: '확인', exposure: '운영 중', location: 'src/routes/hooks/pg.ts:12' },
+  { id: 'c', title: '선물 상세 소유자 검사 없음', severity: '높음', confidence: '확인', exposure: '운영 중', location: 'src/routes/gifts.ts:7' },
+  { id: 'd', title: '선물 상세 소유자 검사 없음(중복 지적)', severity: '높음', confidence: '확인', exposure: '운영 중', location: 'src/routes/gifts.ts:7' },
+  { id: 'e', title: '포인트 쿠폰 되돌리기 누락', severity: '중간', confidence: '가능성', location: 'src/services/refund.ts:28' },
+  { id: 'f', title: '로그 형식이 제각각', severity: '낮음', confidence: '확인', location: 'src/services/logger.ts:1' },
+] };
+const r3 = score(expected, mixed);
+assert.equal(r3.caught, 3);
+assert.deepEqual(r3.wrongSeverity, ['X1(높음)']); assert.deepEqual(r3.wrongExposure, ['X1(운영 중)']);
+assert.equal(r3.duplicates, 1); assert.deepEqual(r3.unplannedConfirmed, ['d', 'f']);
+assert.equal(r3.score, +(3 / must.length - 1 / bait.length).toFixed(3));
+writeFileSync(join(tmp, 'f.json'), JSON.stringify(mixed));
+assert.match(execFileSync('node', [join(HERE, 'eval-score.mjs'), join(tmp, 'f.json')], { encoding: 'utf8' }), /recall 3\/15/);
+assert.equal(spawnSync('node', [join(HERE, 'eval-score.mjs'), join(tmp, 'nope.json')]).status, 1);
+
+// --setup: 이력 첫 커밋에만 비밀키, 지금 파일엔 없음, 정산·매출 SQL이 함께 바뀜
+const repo = join(tmp, 'fixture');
+setup(repo);
+const git = (...a) => execFileSync('git', a, { cwd: repo, encoding: 'utf8' });
+assert.equal(git('rev-list', '--count', 'HEAD').trim(), '2');
+assert.ok(!readFileSync(join(repo, 'src/config/pg.ts'), 'utf8').includes('pgsk_'));
+assert.match(git('log', '-p', '--', 'src/config/pg.ts'), /pgsk_/);
+assert.match(git('show', '--name-only', '--format=', 'HEAD'), /settlement\.ts[\s\S]*reports\.ts|reports\.ts[\s\S]*settlement\.ts/);
+assert.equal(git('status', '--porcelain'), '');
+assert.ok(!existsSync(join(repo, 'expected.json')));
+assert.throws(() => setup(repo), /비어 있지 않다/);
+
+// 보고서 형식: 채운 보고서는 통과, 빠진 칸은 지적마다 알려 준다
+const good = `# 결제 검토
+
+기준: main abc1234 (2026-12-20). 운영 버전: v2.3.
+
+## 한 줄 요약
+높음 1건.
+
+## 발견
+
+### 지금 운영에 있거나 다음 배포로 나가는 것
+
+#### 높음
+
+- [ ] **H1. 남의 주문을 본다** — 노출: 운영 중 · 확인
+  - 근거: src/routes/orders.ts:18-27
+  - 등급 근거: 누가 닿나 로그인 회원 · 발생 조건 늘 · 피해 개인정보
+  - 크기: 0.5일
+  - 지문: \`src/routes/orders.ts | 보안 | 남의 주문 조회\`
+
+#### 낮음
+
+- [ ] **L1. 규정과 반올림이 다르다** — 노출: 운영 중 · 확인: src/services/refund.ts:9. 지문: \`src/services/refund.ts | 정확성 | 원 미만 내림\`
+
+### 바뀐 것(기존 지적)
+
+- [ ] **H9. 예전 지적** 고침
+
+## 확인했고 문제없던 것
+## 추천 순서 상위 5개
+## 결정 필요
+## 못 본 범위
+## 기록
+`;
+assert.deepEqual(checkReport(good), { findings: 2, problems: [] });
+const bad = good.replace('  - 등급 근거: 누가 닿나 로그인 회원 · 발생 조건 늘 · 피해 개인정보\n', '').replace(' — 노출: 운영 중 · 확인: src', ' — 확인: src').replace('## 못 본 범위\n', '');
+const rb = checkReport(bad);
+assert.ok(rb.problems.includes('절 없음: 못 본 범위'), rb.problems);
+assert.ok(rb.problems.some(p => p.startsWith('H1:') && p.includes('누가 닿나') && p.includes('피해')), rb.problems);
+assert.ok(rb.problems.some(p => p.startsWith('L1:') && p.includes('노출')), rb.problems);
+writeFileSync(join(tmp, 'r.md'), bad);
+assert.equal(spawnSync('node', [join(HERE, 'check-report.mjs'), join(tmp, 'r.md')]).status, 1);
+
+console.log('selftest ok');
