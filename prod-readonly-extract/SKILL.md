@@ -117,13 +117,16 @@ DDL·스키마 변경과 서버 설정 변경은 이 스킬 범위 밖이다(재
 5. 사후 읽기 확인(조건 dry-run 0행 등)과 적용 시각을 기록한다.
 
 ```sql
--- MySQL: 파일로 실행(mysql ... < apply.sql). --force·대화형 입력은 쓰지 않는다(오류 뒤에도 COMMIT까지 감)
+-- MySQL: 파일로 실행(mysql ... < apply.sql). --force·대화형 입력은 쓰지 않는다.
+-- 파일에 맨 COMMIT을 두지 않는다: COMMIT은 행 수가 맞을 때만 아래 PREPARE로 실행되므로 --force로 오류를 넘겨도 COMMIT되지 않는다.
 SET SESSION sql_safe_updates = 1, innodb_lock_wait_timeout = 5;  -- 키 없는 UPDATE·DELETE는 1175, 잠금 5초 넘게 기다리면 1205로 멈춤
 START TRANSACTION;
 UPDATE orders SET status = 'CANCELED' WHERE id = 123 AND status = 'PAID';
-SET @n = ROW_COUNT();
-SELECT IF(@n = 1, 'ok', (SELECT 1 UNION ALL SELECT 1)) AS guard;  -- 1행이 아니면 오류 1242로 멈춤 → COMMIT 안 됨, 연결이 끊기며 ROLLBACK
-COMMIT;
+SET @n = ROW_COUNT();                                   -- UPDATE가 오류면 -1
+SET @fin = IF(@n = 1, 'COMMIT', 'ROLLBACK');            -- 기대 행 수일 때만 COMMIT
+PREPARE fin FROM @fin; EXECUTE fin; DEALLOCATE PREPARE fin;
+SELECT IF(@n = 1, 'guard ok: COMMIT', (SELECT 1 UNION ALL SELECT 1)) AS guard;  -- 아니면 이미 ROLLBACK, 오류 1242로 종료 코드 1
+ROLLBACK;                                               -- 어떤 경우에도 열린 트랜잭션을 남기지 않음
 
 -- PostgreSQL: psql -v ON_ERROR_STOP=1 -f apply.sql
 BEGIN;
@@ -137,9 +140,13 @@ END $$;
 COMMIT;
 ```
 
-- 기대 건수가 1이 아니면 `1`을 dry-run 건수로 바꾼다. 이 가드는 MySQL 8.4·PostgreSQL 16 컨테이너에서 「조건이 2행에 걸림 → 오류로 멈추고 값 그대로」「1행 → COMMIT」으로 확인했다. 첫 줄 설정은 MySQL 8.4 컨테이너에서 「키 없는 `UPDATE` → 1175」「다른 세션이 행을 잠근 채 적용 → 5초 뒤 1205로 멈추고 값 그대로」를 확인했다. 잠금 대기로 실패하면 다시 시도하지 말고 보고한다. 처음 쓰는 DB·클라이언트면 같은 확인을 로컬 컨테이너에서 먼저 하고, 운영에서는 실행 결과에 `guard ok`(PostgreSQL은 오류 없음)와 종료 코드 0을 본 뒤 5번으로 간다.
+- 기대 건수가 1이 아니면 `1`을 dry-run 건수로 바꾼다(MySQL은 `@n = 1` 두 곳, PostgreSQL은 `n <> 1`).
+- `mysql --force`(오류 뒤에도 다음 문장 실행)·대화형 붙여넣기로 적용하지 않는다. 오류를 내서 멈추는 가드만 두고 끝에 맨 `COMMIT;`을 두면 `--force`가 오류를 넘겨 COMMIT까지 가고, 종료 코드도 0이라 실패가 보이지 않는다. 위 MySQL 틀은 COMMIT 자체를 행 수 조건으로 고르므로 `--force`로 돌려도 행 수가 다르면 ROLLBACK이다. PostgreSQL은 오류가 난 트랜잭션의 `COMMIT`이 ROLLBACK으로 끝나 `ON_ERROR_STOP` 없이도 바뀌지 않는다.
+- 확인: `sh evals/db.sh guard`가 가짜 DB에서 이 절의 MySQL 틀을 그대로 꺼내 「1행 → COMMIT」「2행 → ROLLBACK·종료 코드 1」을 `--force` 있이·없이 돌리고, 옛 방식(오류 가드 + 맨 COMMIT)이 `--force`에서 뚫리는 것도 재현한다. PostgreSQL 16 컨테이너에서도 같은 경우를 확인했다. 첫 줄 설정은 MySQL 8.4 컨테이너에서 「키 없는 `UPDATE` → 1175」「다른 세션이 행을 잠근 채 적용 → 5초 뒤 1205로 멈추고 값 그대로」를 확인했다. 잠금 대기로 실패하면 다시 시도하지 말고 보고한다. 처음 쓰는 DB·클라이언트면 같은 확인을 로컬 컨테이너에서 먼저 하고, 운영에서는 실행 결과에 `guard ok`(PostgreSQL은 오류 없음)와 종료 코드 0을 본 뒤 5번으로 간다.
 
 ## 7. 보고 양식
+
+아래 아홉 줄을 이 이름(`무엇:`·`건수:`·…·`정할 것:`) 그대로, 빠짐없이 쓴다. 내용을 문장으로 풀어 쓰지 않는다. 특히 `데이터 변경:` 줄은 읽기만 했어도 반드시 쓴다.
 
 ```
 - 무엇: <목적> / 조건 <한 줄> / 기간 <시작~끝, 시간대> / 기준 시각 <3절 스냅숏 시각, 요청 시간대로 바꿔서>
