@@ -1,0 +1,6 @@
+{
+ "service": "app",
+ "env": "dev",
+ "revision": "@app:main",
+ "status": "VERIFIED"
+}
