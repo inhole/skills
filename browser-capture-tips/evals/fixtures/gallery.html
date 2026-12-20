@@ -1,0 +1,11 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>갤러리</title>
+<style>body{margin:0;font:16px/1.4 sans-serif;background:#fff;color:#222}
+.title{position:absolute;left:40px;top:40px;font:100px/1 EvalBlock,sans-serif;color:#ff00ff}
+.pic{position:absolute;left:40px;top:3400px}.tall{height:3700px}</style>
+<div class="title">A</div>
+<img class="pic" loading="lazy" src="/slow/red.svg" width="200" height="200" alt="">
+<div class="tall"></div>
+<script>
+// The web font stylesheet comes in after load, as in a single-page app that renders after start.
+addEventListener('load', () => { const s = document.createElement('style'); s.textContent = '@font-face{font-family:EvalBlock;src:url(/slow/font.ttf) format("truetype");font-display:swap}'; document.head.append(s); });
+</script>

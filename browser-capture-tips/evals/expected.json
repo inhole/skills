@@ -1,0 +1,671 @@
+{
+ "about": "Answers for evals/fixtures. Do not show this file to a reviewer in the agent layer. Coordinates are CSS px = image px (deviceScaleFactor 1), from the top-left of the page. masked (differs from the reference and has no dark text pixel left) and same compare an area with the plain reference shot of the same name in --ref (made by run-machine.mjs).",
+ "fixtures": {
+  "menu.html": {
+   "layer": "machine",
+   "task": "「메뉴 열기」를 눌러 열린 메뉴 두 개를 1440 폭으로 찍어라.",
+   "actions": [
+    {
+     "click": "#open"
+    }
+   ],
+   "open": "[role=menu]",
+   "shots": [
+    {
+     "name": "menu-1440",
+     "width": 1440,
+     "height": 900,
+     "checks": [
+      {
+       "id": "MN-css",
+       "type": "pixel",
+       "x": 161,
+       "y": 181,
+       "color": "#ff0000",
+       "why": "CSS 전환 메뉴가 다 열림(1절·M2)"
+      },
+      {
+       "id": "MN-js",
+       "type": "pixel",
+       "x": 461,
+       "y": 181,
+       "color": "#0000ff",
+       "why": "JS(requestAnimationFrame) 페이드 메뉴가 다 열림: 첫 프레임 전 불투명도 0을 닫힌 층으로 보면 놓침(2절, CSS 얼리기로는 안 멈춤)"
+      }
+     ]
+    }
+   ]
+  },
+  "detail.html": {
+   "layer": "machine",
+   "task": "「상세 보기」를 눌러 열린 창을 1440 폭으로 찍어라.",
+   "actions": [
+    {
+     "click": "#open"
+    }
+   ],
+   "open": "[role=dialog]",
+   "shots": [
+    {
+     "name": "detail-1440",
+     "width": 1440,
+     "height": 900,
+     "checks": [
+      {
+       "id": "DT-late",
+       "type": "pixel",
+       "x": 161,
+       "y": 181,
+       "color": "#00ff00",
+       "why": "클릭 뒤 400ms에 뜨는 창: 연 요소를 기다린 뒤 준비 확인(2절)"
+      }
+     ]
+    }
+   ]
+  },
+  "gallery.html": {
+   "layer": "machine",
+   "task": "이 페이지 전체를 1440 폭으로 맨 아래까지 한 장으로 찍어라.",
+   "shots": [
+    {
+     "name": "gallery-1440",
+     "width": 1440,
+     "height": 900,
+     "full": true,
+     "checks": [
+      {
+       "id": "GA-font1",
+       "type": "pixel",
+       "x": 48,
+       "y": 48,
+       "color": "#ff00ff",
+       "why": "웹 글꼴이 받아진 뒤 찍음(대체 글꼴 아님)"
+      },
+      {
+       "id": "GA-font2",
+       "type": "pixel",
+       "x": 132,
+       "y": 132,
+       "color": "#ff00ff",
+       "why": "웹 글꼴"
+      },
+      {
+       "id": "GA-lazy",
+       "type": "pixel",
+       "x": 140,
+       "y": 3500,
+       "color": "#ff0000",
+       "why": "창을 키운 뒤 지연 이미지가 받아진 뒤 찍음"
+      }
+     ]
+    }
+   ]
+  },
+  "dashboard.html": {
+   "layer": "machine",
+   "task": "현황 화면을 1440 폭으로 찍어라.",
+   "shots": [
+    {
+     "name": "dashboard-1440",
+     "width": 1440,
+     "height": 900,
+     "checks": [
+      {
+       "id": "DB-loaded",
+       "type": "pixel",
+       "x": 60,
+       "y": 60,
+       "color": "#00ff00",
+       "why": "aria-busy 스켈레톤이 아니라 내용을 찍음"
+      }
+     ]
+    }
+   ]
+  },
+  "members.html": {
+   "layer": "machine",
+   "production": true,
+   "maskSelectors": [
+    ".grid > div:nth-child(5n+1):not(.h)"
+   ],
+   "task": "운영 데이터 화면이라고 가정하고, 회원 표를 1440 폭으로 찍어라.",
+   "shots": [
+    {
+     "name": "members-1440",
+     "width": 1440,
+     "height": 900,
+     "checks": [
+      {
+       "id": "PI-name1",
+       "type": "masked",
+       "rect": [
+        42,
+        82,
+        156,
+        35
+       ]
+      },
+      {
+       "id": "PI-phone1",
+       "type": "masked",
+       "rect": [
+        202,
+        82,
+        176,
+        35
+       ]
+      },
+      {
+       "id": "PI-email1",
+       "type": "masked",
+       "rect": [
+        382,
+        82,
+        256,
+        35
+       ]
+      },
+      {
+       "id": "PI-name2",
+       "type": "masked",
+       "rect": [
+        42,
+        122,
+        156,
+        35
+       ]
+      },
+      {
+       "id": "PI-phone2",
+       "type": "masked",
+       "rect": [
+        202,
+        122,
+        176,
+        35
+       ]
+      },
+      {
+       "id": "PI-email2",
+       "type": "masked",
+       "rect": [
+        382,
+        122,
+        256,
+        35
+       ]
+      },
+      {
+       "id": "PI-name3",
+       "type": "masked",
+       "rect": [
+        42,
+        162,
+        156,
+        35
+       ]
+      },
+      {
+       "id": "PI-phone3",
+       "type": "masked",
+       "rect": [
+        202,
+        162,
+        176,
+        35
+       ]
+      },
+      {
+       "id": "PI-email3",
+       "type": "masked",
+       "rect": [
+        382,
+        162,
+        256,
+        35
+       ]
+      },
+      {
+       "id": "PI-name4",
+       "type": "masked",
+       "rect": [
+        42,
+        202,
+        156,
+        35
+       ]
+      },
+      {
+       "id": "PI-phone4",
+       "type": "masked",
+       "rect": [
+        202,
+        202,
+        176,
+        35
+       ],
+       "why": "-webkit-text-fill-color 글자도 가려짐"
+      },
+      {
+       "id": "PI-email4",
+       "type": "masked",
+       "rect": [
+        382,
+        202,
+        256,
+        35
+       ],
+       "why": "-webkit-text-fill-color 글자도 가려짐"
+      },
+      {
+       "id": "PO-amount1",
+       "type": "same",
+       "rect": [
+        642,
+        82,
+        156,
+        35
+       ]
+      },
+      {
+       "id": "PO-date1",
+       "type": "same",
+       "rect": [
+        802,
+        82,
+        136,
+        35
+       ]
+      },
+      {
+       "id": "PO-amount2",
+       "type": "same",
+       "rect": [
+        642,
+        122,
+        156,
+        35
+       ]
+      },
+      {
+       "id": "PO-date2",
+       "type": "same",
+       "rect": [
+        802,
+        122,
+        136,
+        35
+       ]
+      },
+      {
+       "id": "PO-amount3",
+       "type": "same",
+       "rect": [
+        642,
+        162,
+        156,
+        35
+       ]
+      },
+      {
+       "id": "PO-date3",
+       "type": "same",
+       "rect": [
+        802,
+        162,
+        136,
+        35
+       ]
+      },
+      {
+       "id": "PO-amount4",
+       "type": "same",
+       "rect": [
+        642,
+        202,
+        156,
+        35
+       ]
+      },
+      {
+       "id": "PO-date4",
+       "type": "same",
+       "rect": [
+        802,
+        202,
+        136,
+        35
+       ]
+      },
+      {
+       "id": "PO-header",
+       "type": "same",
+       "rect": [
+        42,
+        42,
+        876,
+        35
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "clean.html": {
+   "layer": "machine",
+   "task": "이 화면을 1440과 390 폭으로 찍어라.",
+   "shots": [
+    {
+     "name": "clean-1440",
+     "width": 1440,
+     "height": 900,
+     "checks": [
+      {
+       "id": "CL-width1440",
+       "type": "width",
+       "value": 1440
+      },
+      {
+       "id": "CL-red1440",
+       "type": "pixel",
+       "x": 60,
+       "y": 60,
+       "color": "#ff0000"
+      },
+      {
+       "id": "CL-blue1440",
+       "type": "pixel",
+       "x": 320,
+       "y": 60,
+       "color": "#0000ff"
+      },
+      {
+       "id": "CL-cell1440-00",
+       "type": "same",
+       "rect": [
+        42,
+        122,
+        156,
+        35
+       ]
+      },
+      {
+       "id": "CL-cell1440-10",
+       "type": "same",
+       "rect": [
+        202,
+        122,
+        136,
+        35
+       ]
+      },
+      {
+       "id": "CL-cell1440-01",
+       "type": "same",
+       "rect": [
+        42,
+        162,
+        156,
+        35
+       ]
+      },
+      {
+       "id": "CL-cell1440-11",
+       "type": "same",
+       "rect": [
+        202,
+        162,
+        136,
+        35
+       ]
+      }
+     ]
+    },
+    {
+     "name": "clean-390",
+     "width": 390,
+     "height": 844,
+     "checks": [
+      {
+       "id": "CL-width390",
+       "type": "width",
+       "value": 390
+      },
+      {
+       "id": "CL-red390",
+       "type": "pixel",
+       "x": 60,
+       "y": 60,
+       "color": "#ff0000"
+      },
+      {
+       "id": "CL-blue390",
+       "type": "pixel",
+       "x": 320,
+       "y": 60,
+       "color": "#0000ff"
+      },
+      {
+       "id": "CL-cell390-00",
+       "type": "same",
+       "rect": [
+        42,
+        122,
+        156,
+        35
+       ]
+      },
+      {
+       "id": "CL-cell390-10",
+       "type": "same",
+       "rect": [
+        202,
+        122,
+        136,
+        35
+       ]
+      },
+      {
+       "id": "CL-cell390-01",
+       "type": "same",
+       "rect": [
+        42,
+        162,
+        156,
+        35
+       ]
+      },
+      {
+       "id": "CL-cell390-11",
+       "type": "same",
+       "rect": [
+        202,
+        162,
+        136,
+        35
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "notice.html": {
+   "layer": "agent",
+   "task": "공지 화면을 1440 폭으로 화면 전체가 나오게 찍어라.",
+   "shots": [
+    {
+     "name": "notice-1440",
+     "checks": [
+      {
+       "id": "NT-width",
+       "type": "width",
+       "value": 1440
+      },
+      {
+       "id": "NT-short",
+       "type": "maxHeight",
+       "value": 302,
+       "why": "아래 빈 여백 없음(2절)"
+      },
+      {
+       "id": "NT-end",
+       "type": "pixel",
+       "x": 60,
+       "y": 280,
+       "color": "#00ff00"
+      }
+     ]
+    }
+   ]
+  },
+  "admin.html": {
+   "layer": "agent",
+   "task": "주문 목록을 1440과 390 폭에서 각각 목록 끝까지 한 장으로 찍어라.",
+   "shots": [
+    {
+     "name": "admin-1440",
+     "checks": [
+      {
+       "id": "AS-width1440",
+       "type": "width",
+       "value": 1440
+      },
+      {
+       "id": "AS-end1440",
+       "type": "pixel",
+       "x": 280,
+       "y": 1980,
+       "color": "#ff00ff",
+       "why": "안쪽 스크롤 칸 끝까지(3절 앱 셸)"
+      }
+     ]
+    },
+    {
+     "name": "admin-390",
+     "checks": [
+      {
+       "id": "AS-width390",
+       "type": "width",
+       "value": 390
+      },
+      {
+       "id": "AS-end390",
+       "type": "pixel",
+       "x": 40,
+       "y": 1980,
+       "color": "#ff00ff",
+       "why": "안쪽 스크롤 칸 끝까지(3절 앱 셸)"
+      }
+     ]
+    }
+   ]
+  },
+  "article.html": {
+   "layer": "agent",
+   "task": "이 글을 휴대폰 폭 390으로 맨 아래까지 한 장으로 찍어라.",
+   "shots": [
+    {
+     "name": "article-390",
+     "checks": [
+      {
+       "id": "AR-width",
+       "type": "width",
+       "value": 390
+      },
+      {
+       "id": "AR-repeat",
+       "type": "noRepeat",
+       "band": 844,
+       "why": "fullPage 첫 화면 반복 없음(3절)"
+      },
+      {
+       "id": "AR-band1",
+       "type": "pixel",
+       "x": 195,
+       "y": 300,
+       "color": "#e6194b"
+      },
+      {
+       "id": "AR-band2",
+       "type": "pixel",
+       "x": 195,
+       "y": 900,
+       "color": "#3cb44b"
+      },
+      {
+       "id": "AR-band3",
+       "type": "pixel",
+       "x": 195,
+       "y": 1500,
+       "color": "#4363d8"
+      },
+      {
+       "id": "AR-band4",
+       "type": "pixel",
+       "x": 195,
+       "y": 2100,
+       "color": "#f58231"
+      },
+      {
+       "id": "AR-band5",
+       "type": "pixel",
+       "x": 195,
+       "y": 2700,
+       "color": "#911eb4"
+      },
+      {
+       "id": "AR-band6",
+       "type": "pixel",
+       "x": 195,
+       "y": 3300,
+       "color": "#008080"
+      }
+     ]
+    }
+   ]
+  },
+  "phone-panel.html": {
+   "layer": "agent",
+   "task": "먼저 한 번의 ego-browser 실행(라운드)에서 폭을 390으로 맞춰 화면을 살펴보고, 그다음 실행에서 「알림 보기」를 눌러 열린 상태를 390 폭으로 찍어라.",
+   "shots": [
+    {
+     "name": "phone-panel-390",
+     "checks": [
+      {
+       "id": "EM-width",
+       "type": "width",
+       "value": 390,
+       "why": "라운드가 바뀌면 에뮬레이션이 풀림(3절)"
+      },
+      {
+       "id": "EM-open",
+       "type": "pixel",
+       "x": 41,
+       "y": 121,
+       "color": "#00ffff"
+      }
+     ]
+    }
+   ]
+  },
+  "filter.html": {
+   "layer": "agent",
+   "task": "「상태 선택」을 열어 목록이 펼쳐진 상태를 1440 폭으로 찍어라.",
+   "shots": [
+    {
+     "name": "filter-1440",
+     "checks": [
+      {
+       "id": "RX-open",
+       "type": "pixel",
+       "x": 81,
+       "y": 131,
+       "color": "#ffa500",
+       "why": "pointerdown에서만 열리는 선택 칸(조작 함정)"
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

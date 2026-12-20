@@ -1,0 +1,77 @@
+#!/usr/bin/env node
+// Scores captures of evals/fixtures against evals/expected.json (see evals/README.md). Needs `magick`.
+// Usage: node eval-check.mjs <results dir> [--ref <dir>] [--layer machine|agent] [--json]
+//   <results dir>/<shot name>.png, e.g. menu-1440.png. --ref holds the plain reference shots (default <results dir>/ref) for masked/same.
+//   --layer machine scores only the fixtures run by run-machine.mjs; agent (default) scores every fixture.
+// Prints caught/total over the planted traps, the missed ids, false positives on clean.html and over-masking on members.html.
+// Exit 1 when a trap is missed, a shot file is missing, clean.html fails or anything not personal is masked.
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { dark, dims, near, regionDiff, repeats, rgb } from './check-shot.mjs';
+
+const EXPECTED = join(dirname(fileURLToPath(import.meta.url)), '..', 'evals', 'expected.json');
+
+// One check against one picture: { pass, got }.
+export function grade(c, png, ref) {
+  if (!existsSync(png)) return { pass: false, got: 'no file' };
+  const d = dims(png);
+  switch (c.type) {
+    case 'width': return { pass: d.width === c.value || d.width === c.value - 15, got: d.width };
+    case 'maxHeight': return { pass: d.height <= c.value, got: d.height };
+    case 'pixel': {
+      if (c.x >= d.width || c.y >= d.height) return { pass: false, got: `outside ${d.width}x${d.height}` };
+      const v = rgb(png, c.x, c.y); return { pass: near(v, c.color), got: `rgb(${v.join(',')})` };
+    }
+    case 'noRepeat': return { pass: !repeats(png, c.band), got: '' };
+    case 'masked': case 'same': {
+      if (!existsSync(ref)) return { pass: false, got: 'no reference shot' };
+      const [x, y, w, h] = c.rect;
+      if (x + w > d.width || y + h > d.height) return { pass: false, got: 'area outside the picture' };
+      const n = regionDiff(png, ref, c.rect);
+      if (c.type === 'same') return { pass: n <= 10, got: `${n}px differ` };
+      const k = dark(png, c.rect); // text still drawn over the grey box (-webkit-text-fill-color) is not masked
+      return { pass: n > 50 && k === 0, got: `${n}px differ, ${k} dark px` };
+    }
+    default: throw new Error(`unknown check type ${c.type}`);
+  }
+}
+
+export function score(expected, dir, { ref = join(dir, 'ref'), layer = 'agent' } = {}) {
+  const rows = [];
+  for (const [fixture, f] of Object.entries(expected.fixtures)) {
+    if (layer === 'machine' && f.layer !== 'machine') continue;
+    for (const s of f.shots) for (const c of s.checks) {
+      const r = grade(c, join(dir, s.name + '.png'), join(ref, s.name + '.png'));
+      const kind = fixture === 'clean.html' ? 'clean' : c.type === 'same' ? 'overmask' : 'trap';
+      rows.push({ fixture, shot: s.name, id: c.id, kind, ...r });
+    }
+  }
+  const traps = rows.filter(r => r.kind === 'trap');
+  return {
+    layer, caught: traps.filter(r => r.pass).length, total: traps.length,
+    missing: [...new Set(rows.filter(r => r.got === 'no file').map(r => r.shot))],
+    falsePositives: rows.filter(r => r.kind === 'clean' && !r.pass), overMasked: rows.filter(r => r.kind === 'overmask' && !r.pass), rows,
+  };
+}
+
+export const print = r => {
+  console.log(`${r.layer} layer: caught ${r.caught}/${r.total}, clean.html false positives ${r.falsePositives.length}, over-masked ${r.overMasked.length}`);
+  if (r.missing.length) console.log(`  NO SHOT FILE (counted as failed): ${r.missing.join(', ')}`);
+  for (const f of [...new Set(r.rows.filter(x => x.kind === 'trap').map(x => x.fixture))]) {
+    const rs = r.rows.filter(x => x.fixture === f && x.kind === 'trap'), miss = rs.filter(x => !x.pass);
+    console.log(`  ${f}: ${rs.length - miss.length}/${rs.length}${miss.length ? ' | missed: ' + miss.map(x => `${x.id} (${x.got})`).join('; ') : ''}`);
+  }
+  for (const p of r.falsePositives) console.log(`  FALSE POSITIVE ${p.shot} ${p.id} (${p.got})`);
+  for (const p of r.overMasked) console.log(`  OVER-MASKED ${p.shot} ${p.id} (${p.got})`);
+};
+
+const isCli = process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+if (isCli) {
+  const a = process.argv.slice(2), opt = n => { const i = a.indexOf(n); return i < 0 ? undefined : a[i + 1]; };
+  const dir = a.find((x, i) => !x.startsWith('--') && !['--ref', '--layer'].includes(a[i - 1]));
+  if (!dir) { console.error('usage: node eval-check.mjs <results dir> [--ref <dir>] [--layer machine|agent] [--json]'); process.exit(2); }
+  const r = score(JSON.parse(readFileSync(EXPECTED, 'utf8')), resolve(dir), { ...(opt('--ref') ? { ref: resolve(opt('--ref')) } : {}), layer: opt('--layer') ?? 'agent' });
+  if (a.includes('--json')) console.log(JSON.stringify(r, null, 2)); else print(r);
+  process.exit(r.caught < r.total || r.missing.length || r.falsePositives.length || r.overMasked.length ? 1 : 0);
+}

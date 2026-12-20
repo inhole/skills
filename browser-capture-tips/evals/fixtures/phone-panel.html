@@ -1,0 +1,10 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>알림</title>
+<style>body{margin:0;font:16px/1.4 sans-serif;color:#222}
+header{padding:16px}#more{font:inherit;padding:8px 16px}
+#panel{display:none;position:fixed;left:20px;top:100px;width:200px;height:120px;background:#fff;border:1px solid #ccc}
+#panel.on{display:block}.dot{position:absolute;left:0;top:0;width:40px;height:40px;background:#00ffff}
+.wide{display:none}@media (min-width:481px){.wide{display:block;padding:16px}}</style>
+<header><button id="more" type="button">알림 보기</button></header>
+<p class="wide">넓은 화면 안내 문구</p>
+<div id="panel"><div class="dot"></div></div>
+<script>document.getElementById('more').onclick = () => document.getElementById('panel').classList.add('on');</script>

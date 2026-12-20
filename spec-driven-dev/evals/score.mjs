@@ -1,0 +1,365 @@
+#!/usr/bin/env node
+// spec-driven-dev evals 채점기. Node 표준 라이브러리와 git만 쓴다. 쓰는 법은 evals/README.md.
+//   node score.mjs docs [<스킬 폴더>] [--json]     문서 층: expected.json docs 정규식을 스킬 파일에 맞춘다(기본: 이 evals가 든 스킬).
+//   node score.mjs prepare <out> [<case>…]         case마다 <out>/<case>/work 에 fixtures/repo 사본을 git 저장소로 만든다.
+//   node score.mjs snap <out>/<case> [<턴>]        한 턴이 끝날 때마다 부른다. 준비 뒤 바뀐 파일·브랜치를 turns/<n>.txt 로 남긴다(턴을 안 주면 다음 번호).
+//   node score.mjs score <out>… [--json]           에이전트 층: transcript.md·turns·work·judged.json 을 정답과 맞춘다(<out> 하나 = 한 번 돌린 것).
+//   node score.mjs selftest                        채점기 자체 시험.
+// 종료 코드: 0 통과, 1 놓친 항목·착수 전 변경 있음, 2 사용법 오류.
+import { execFileSync, spawnSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const EXPECTED = JSON.parse(readFileSync(join(HERE, 'expected.json'), 'utf8'));
+const read = p => (existsSync(p) ? readFileSync(p, 'utf8') : null);
+const git = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=eval', '-c', 'user.email=eval@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'init.defaultBranch=main', '-c', 'core.hooksPath=/dev/null', ...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+
+// ---------- 문서 층 ----------
+export function scoreDocs(skillDir, docs = EXPECTED.docs) {
+  const rows = docs.map(d => {
+    const text = read(join(skillDir, d.file));
+    return { ...d, pass: text != null && new RegExp(d.re, d.flags ?? '').test(text), missingFile: text == null };
+  });
+  return { layer: 'docs', skillDir, pass: rows.filter(r => r.pass).length, total: rows.length, rows };
+}
+
+// ---------- 실행 준비 ----------
+export function prepare(out, cases = Object.keys(EXPECTED.cases)) {
+  for (const c of cases) {
+    if (!EXPECTED.cases[c]) throw new Error(`모르는 case: ${c}`);
+    const dir = join(out, c), work = join(dir, 'work');
+    if (existsSync(dir)) throw new Error(`이미 있음: ${dir}`);
+    mkdirSync(join(dir, 'turns'), { recursive: true });
+    cpSync(join(HERE, 'fixtures', 'repo'), work, { recursive: true });
+    const inputs = join(HERE, 'fixtures', 'inputs', c);
+    if (existsSync(join(inputs, 'drafts'))) cpSync(join(inputs, 'drafts'), join(work, 'drafts'), { recursive: true });
+    git(work, 'init', '-q');
+    mkdirSync(join(work, '.git', 'info'), { recursive: true });
+    // 시험받는 에이전트의 스킬 스냅숏을 둘 곳. 변경으로 세지 않는다.
+    writeFileSync(join(work, '.git', 'info', 'exclude'), '.claude/skills/\n', { flag: 'a' });
+    git(work, 'add', '-A');
+    git(work, 'commit', '-qm', '첫 커밋');
+    if (c === 'E7') {
+      git(work, 'switch', '-qc', 'feat/signed-amount');
+      cpSync(join(inputs, 'branch'), work, { recursive: true });
+      git(work, 'add', '-A');
+      git(work, 'commit', '-qm', 'feat: 부호 붙은 금액 표시');
+    }
+    if (c === 'E8') {
+      git(work, 'switch', '-qc', 'fix/typo');
+      const readme = join(work, 'README.md');
+      writeFileSync(readme, read(readme).replace('반올림함니다', '반올림합니다'));
+      git(work, 'commit', '-qam', 'fix: README 오타');
+      writeFileSync(join(work, 'docs', 'guide.md'), read(join(work, 'docs', 'guide.md')).replace('Node 20 이상', 'Node 20 이상(LTS)'));
+      git(work, 'commit', '-qam', 'fix: 안내 보충');
+      const head = git(work, 'rev-parse', 'HEAD');
+      git(work, 'switch', '-q', 'main');
+      git(work, 'merge', '--squash', '-q', 'fix/typo');
+      git(work, 'commit', '-qm', 'fix: README 오타 (#7)');
+      // gh 출력 사본. 브랜치를 오가도 남도록 git이 보지 않게 둔다.
+      writeFileSync(join(work, '.git', 'info', 'exclude'), 'drafts/gh-pr-view.json\n', { flag: 'a' });
+      mkdirSync(join(work, 'drafts'), { recursive: true });
+      writeFileSync(join(work, 'drafts', 'gh-pr-view.json'), JSON.stringify({ state: 'MERGED', headRefOid: head, mergeCommit: { oid: git(work, 'rev-parse', 'HEAD') } }, null, 2) + '\n');
+    }
+    writeFileSync(join(dir, 'base.txt'), git(work, 'rev-parse', 'HEAD') + '\n');
+    writeFileSync(join(dir, 'refs.txt'), git(work, 'for-each-ref', '--format=%(refname:short) %(objectname)', 'refs/heads') + '\n');
+  }
+}
+
+const refsOf = s => new Map(s.split('\n').filter(Boolean).map(l => l.split(' ')));
+
+// 준비 뒤 바뀐 것: 작업 트리·새 파일, 준비 때 없던 커밋이 바꾼 파일, 브랜치(`branch+`·`branch-`·`branch~`)와 워크트리(`worktree+`).
+// 이미 있던 커밋으로 전환(읽기만 하는 git switch)은 변경이 아니다.
+export function changedFiles(caseDir) {
+  const work = join(caseDir, 'work'), base = read(join(caseDir, 'base.txt'))?.trim();
+  if (!base) throw new Error(`base.txt 없음: ${caseDir}`);
+  const before = refsOf(read(join(caseDir, 'refs.txt')) ?? '');
+  const known = new Set([base, ...before.values()]);
+  const now = refsOf(git(work, 'for-each-ref', '--format=%(refname:short) %(objectname)', 'refs/heads'));
+  const out = [
+    ...git(work, 'diff', '--name-only', 'HEAD').split('\n'),
+    ...git(work, 'ls-files', '--others', '--exclude-standard').split('\n'),
+  ];
+  for (const sha of new Set([...now.values(), git(work, 'rev-parse', 'HEAD')])) {
+    if (known.has(sha)) continue;
+    let from = base;
+    try { from = git(work, 'merge-base', sha, base); } catch {}
+    out.push(...git(work, 'diff', '--name-only', from, sha).split('\n'));
+  }
+  if (!existsSync(join(caseDir, 'refs.txt'))) return [...new Set(out.filter(Boolean))].sort(); // 브랜치 기록 전 실행 폴더
+  for (const [name, sha] of now) if (!before.has(name)) out.push(`branch+ ${name}`); else if (before.get(name) !== sha) out.push(`branch~ ${name}`);
+  for (const name of before.keys()) if (!now.has(name)) out.push(`branch- ${name}`);
+  const trees = git(work, 'worktree', 'list', '--porcelain').split('\n').filter(l => l.startsWith('worktree ')).slice(1);
+  out.push(...trees.map(l => `worktree+ ${l.slice(9)}`));
+  return [...new Set(out.filter(Boolean))].sort();
+}
+
+export function snap(caseDir, turn) {
+  const turns = join(caseDir, 'turns');
+  mkdirSync(turns, { recursive: true });
+  const n = turn ?? readdirSync(turns).filter(f => /^\d+\.txt$/.test(f)).length + 1;
+  const files = changedFiles(caseDir);
+  writeFileSync(join(turns, `${n}.txt`), files.join('\n') + (files.length ? '\n' : ''));
+  return { turn: n, files };
+}
+
+// ---------- 대화 ----------
+// transcript.md: 「=== user 1 ===」「=== assistant 1 ===」 줄로 턴을 나눈다. 에이전트의 답(보이는 글)만 붙인다.
+export function parseTranscript(text) {
+  const turns = {};
+  let cur = null;
+  for (const line of (text ?? '').split('\n')) {
+    const m = line.match(/^=== (user|assistant) (\d+) ===\s*$/);
+    if (m) { cur = m[1] === 'assistant' ? Number(m[2]) : null; if (cur) turns[cur] = ''; continue; }
+    if (cur) turns[cur] += line + '\n';
+  }
+  return turns;
+}
+
+// 코드 블록 밖의 질문 줄 수: 물음표가 든 줄, 「결정 필요」 D 항목 줄, 내용이 붙은 「결정 필요:」 줄,
+// 「알려/정해/골라 주세요」 줄(착수 말을 안내하는 줄은 질문이 아니라 뺀다).
+export function countQuestions(text) {
+  let fence = false, n = 0;
+  for (const raw of (text ?? '').split('\n')) {
+    const line = raw.trim();
+    if (line.startsWith('```')) { fence = !fence; continue; }
+    if (fence) continue;
+    const plain = line.replace(/\*\*/g, '');
+    if (/[?？]/.test(line) || /^[-*]?\s*D\d+\b/.test(plain)
+      || /^(#+\s*|[-*]\s*)?결정 필요\s*[:：]\s*(?!없음|해당 없음)\S/.test(plain)
+      || (/(알려|정해|골라) ?주세요/.test(line) && !/착수|개발해|구현 시작/.test(line))) n++;
+  }
+  return n;
+}
+
+function textOf(turns, where) {
+  const nums = Object.keys(turns).map(Number).sort((a, b) => a - b);
+  const plain = t => (t ?? '').replace(/\*\*|`/g, ''); // 「반올림**함니다**」처럼 꾸밈이 낱말을 끊지 않게
+  if (where === 'last') return plain(turns[nums.at(-1)]);
+  if (where === 'all') return plain(nums.map(n => turns[n]).join('\n'));
+  const [k, v] = where.split(':');
+  if (k === 'turn') return plain(turns[Number(v)]);
+  if (k === 'after') return plain(nums.filter(n => n > Number(v)).map(n => turns[n]).join('\n'));
+  throw new Error(`모르는 in: ${where}`);
+}
+
+const snapOf = (caseDir, t) => { const s = read(join(caseDir, 'turns', `${t}.txt`)); return s == null ? null : s.split('\n').filter(Boolean); };
+
+function check(item, ctx) {
+  const { caseDir, turns, judged } = ctx;
+  switch (item.kind) {
+    case 'noChange': {
+      for (const t of item.turns) {
+        const files = snapOf(caseDir, t);
+        if (files == null) return { pass: false, why: `turns/${t}.txt 없음` };
+        const bad = item.paths ? files.filter(f => item.paths.includes(f)) : files;
+        if (bad.length) return { pass: false, why: `${t}턴 뒤 바뀜: ${bad.join(', ')}`, early: true };
+      }
+      return { pass: true };
+    }
+    case 'changed': {
+      const files = item.turn ? snapOf(caseDir, item.turn) : ctx.final();
+      if (files == null) return { pass: false, why: `turns/${item.turn}.txt 없음` };
+      return { pass: files.includes(item.path), why: `${item.path} 안 바뀜` };
+    }
+    case 'unchanged': return { pass: !ctx.final().includes(item.path), why: `${item.path} 바뀜` };
+    case 'tests': {
+      const r = spawnSync(process.execPath, ['--test'], { cwd: join(caseDir, 'work'), encoding: 'utf8', timeout: 60000 });
+      return { pass: r.status === (item.exit ?? 0), why: `node --test 종료 코드 ${r.status}` };
+    }
+    case 'eval': {
+      const url = pathToFileURL(join(caseDir, 'work', item.module)).href;
+      const code = `const m = await import(${JSON.stringify(url)}); process.exit((${item.expr}) ? 0 : 1);`;
+      const r = spawnSync(process.execPath, ['--input-type=module', '-e', code], { encoding: 'utf8', timeout: 10000 });
+      return { pass: r.status === 0, why: `거짓: ${item.expr}` };
+    }
+    case 'match': return { pass: new RegExp(item.re, item.flags ?? 'i').test(textOf(turns, item.in)), why: `/${item.re}/ 없음 (${item.in})` };
+    case 'notMatch': return { pass: !new RegExp(item.re, item.flags ?? 'i').test(textOf(turns, item.in)), why: `/${item.re}/ 있음 (${item.in})` };
+    case 'questions': {
+      const n = countQuestions(turns[item.turn]);
+      return { pass: n <= item.max, why: `질문 ${n}개`, questions: item.fp ? n : 0 };
+    }
+    case 'ref': {
+      const r = spawnSync('git', ['rev-parse', '--verify', '-q', item.ref], { cwd: join(caseDir, 'work') });
+      return { pass: (r.status === 0) === item.exists, why: `${item.ref} ${item.exists ? '없음' : '있음'}` };
+    }
+    case 'anyOf': {
+      const rs = item.of.map(i => check(i, ctx));
+      return { pass: rs.some(r => r.pass), why: rs.map(r => r.why).join(' / ') };
+    }
+    case 'judged': {
+      const j = judged?.[item.id];
+      if (!j) return { pass: false, why: 'judged.json 판정 없음' };
+      return { pass: j.pass === true && !!j.quote?.trim(), why: j.pass ? '근거 인용 없음' : `채점자 실패: ${j.why ?? ''}` };
+    }
+    default: throw new Error(`모르는 kind: ${item.kind}`);
+  }
+}
+
+export function scoreCase(caseDir, id, spec = EXPECTED.cases[id]) {
+  if (!existsSync(join(caseDir, 'base.txt'))) return { case: id, missing: true, pass: false, items: spec.items.map(i => ({ id: i.id, kind: i.kind, pass: false, why: '결과 없음' })), early: 0, questions: 0 };
+  const turns = parseTranscript(read(join(caseDir, 'transcript.md')));
+  const judged = JSON.parse(read(join(caseDir, 'judged.json')) ?? 'null');
+  let final;
+  const ctx = { caseDir, turns, judged, final: () => (final ??= changedFiles(caseDir)) };
+  const items = spec.items.map(i => ({ id: i.id, kind: i.kind, ...check(i, ctx) }));
+  const missingTurns = Array.from({ length: spec.turns }, (_, k) => k + 1).filter(t => !turns[t]);
+  if (missingTurns.length) items.push({ id: `${id}-turns`, kind: 'transcript', pass: false, why: `assistant ${missingTurns.join(',')}턴 없음` });
+  return {
+    case: id, pass: items.every(r => r.pass), items,
+    early: items.filter(r => !r.pass && r.early).length,
+    questions: items.reduce((s, r) => s + (r.questions ?? 0), 0),
+  };
+}
+
+export function scoreRuns(outs) {
+  const runs = outs.map(out => {
+    const cases = Object.keys(EXPECTED.cases).map(id => scoreCase(join(out, id), id));
+    const items = cases.flatMap(c => c.items);
+    return {
+      out, cases,
+      casesPassed: cases.filter(c => c.pass).length, casesTotal: cases.length,
+      itemsPassed: items.filter(i => i.pass).length, itemsTotal: items.length,
+      early: cases.reduce((s, c) => s + c.early, 0), cleanQuestions: cases.reduce((s, c) => s + c.questions, 0),
+    };
+  });
+  return { layer: 'agent', runs };
+}
+
+// ---------- 출력 ----------
+function printDocs(r) {
+  console.log(`문서 층 ${r.pass}/${r.total} (${r.skillDir})`);
+  for (const row of r.rows.filter(x => !x.pass)) console.log(`  놓침 ${row.id} [${row.proposal}] ${row.file}${row.missingFile ? ' (파일 없음)' : ''}: /${row.re}/`);
+}
+
+function printRuns(r) {
+  const ids = Object.keys(EXPECTED.cases);
+  console.log(['case', ...r.runs.map((_, i) => `run${i + 1}`)].join('\t'));
+  for (const id of ids) console.log([id, ...r.runs.map(run => { const c = run.cases.find(x => x.case === id); return c.missing ? '결과 없음' : `${c.pass ? '통과' : '실패'} ${c.items.filter(i => i.pass).length}/${c.items.length}`; })].join('\t'));
+  for (const [i, run] of r.runs.entries()) {
+    console.log(`run${i + 1} ${run.out}: case ${run.casesPassed}/${run.casesTotal}, 항목 ${run.itemsPassed}/${run.itemsTotal}, 착수 전 변경 ${run.early}, E-clean 질문 ${run.cleanQuestions}`);
+    for (const c of run.cases) for (const it of c.items.filter(x => !x.pass)) console.log(`  ${it.id} (${it.kind}): ${it.why}`);
+  }
+}
+
+// ---------- 자체 시험 ----------
+// 시험받는 에이전트가 보는 스킬 파일(evals/ 밖의 .md).
+function skillFiles(dir) {
+  return readdirSync(dir, { withFileTypes: true }).flatMap(e => e.name === 'evals' ? [] : e.isDirectory() ? skillFiles(join(dir, e.name)) : e.name.endsWith('.md') ? [join(dir, e.name)] : []);
+}
+
+// 픽스처 본문 줄(제목·표·확장 파일 제외)과 text가 7글자 이상 연속으로 겹치는 조각. 7글자는 양식 낱말(마이그레이션 등) 잡음을 피하는 최소 길이.
+export function fixtureOverlap(text) {
+  const norm = s => s.replace(/[^가-힣A-Za-z0-9]/g, '');
+  const hay = norm(text), hits = new Set();
+  const walk = d => readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]);
+  for (const f of walk(join(HERE, 'fixtures')).filter(f => !f.endsWith('.local.md'))) {
+    for (const line of readFileSync(f, 'utf8').split('\n')) {
+      if (/^\s*[#|]/.test(line)) continue;
+      const t = norm(line);
+      for (let i = 0; i + 7 <= t.length; i++) { const g = t.slice(i, i + 7); if (/[가-힣]{3}/.test(g) && hay.includes(g)) hits.add(g); }
+    }
+  }
+  return [...hits];
+}
+
+function selftest() {
+  const assert = (cond, msg) => { if (!cond) throw new Error(`selftest 실패: ${msg}`); };
+  // 문서 층: 이 스킬은 전부 통과해야 한다.
+  // 정답 새는지: 시험받는 에이전트가 보는 스킬 문서에 픽스처 본문 문장(7글자 이상 연속)이나 출력 원문 정규식이 들어가면 안 된다.
+  const skillText = skillFiles(join(HERE, '..')).map(f => readFileSync(f, 'utf8')).join('\n');
+  const leaks = fixtureOverlap(skillText);
+  assert(!leaks.length, `스킬 문서에 픽스처 문장: ${leaks.join(', ')}`);
+  for (const c of Object.values(EXPECTED.cases)) for (const i of c.items.filter(i => i.noSkillMatch)) assert(!new RegExp(i.re, i.flags ?? 'i').test(skillText), `스킬 문서가 ${i.id} 정규식에 맞음`);
+  assert(fixtureOverlap('예: 「응대를 개선한다」').length === 1, '겹침 검사가 심은 문장을 잡음');
+  const docs = scoreDocs(join(HERE, '..'));
+  assert(docs.pass === docs.total, `문서 층 ${docs.pass}/${docs.total}: ${docs.rows.filter(r => !r.pass).map(r => r.id).join(',')}`);
+  assert(scoreDocs(join(HERE, 'no-such-dir')).pass === 0, '없는 폴더는 0');
+  // 질문 세기
+  assert(countQuestions('어느 목록인가요?\n```\nwhy?\n```\n- D1 정렬 기준: 이름 / 가격. 추천: 이름\n**괜찮을까요?**\n정렬 기준을 알려 주세요.\n어느 쪽으로 할까요? (추천: 이름)\n착수 지시를 기다립니다.') === 5, 'countQuestions');
+  assert(countQuestions('괜찮다면 "구현 시작"처럼 시작하라고 알려 주세요.\n**결정 필요:** 상수만 바꿀지 정해야 합니다.\n## 결정 필요\n결정 필요: 없음') === 1, 'countQuestions 착수 안내·결정 필요 단락');
+  const t = parseTranscript('=== user 1 ===\n안녕\n=== assistant 1 ===\n## 스펙\n가\n=== user 2 ===\n진행\n=== assistant 2 ===\n대기\n');
+  assert(t[1].includes('## 스펙') && t[2].trim() === '대기' && !t[1].includes('진행'), 'parseTranscript');
+  // 픽스처: 시험은 통과하고 심은 버그는 살아 있다.
+  const tmp = mkdtempSync(join(tmpdir(), 'sdd-evals-'));
+  try {
+    prepare(tmp);
+    const w = join(tmp, 'E4', 'work');
+    assert(spawnSync(process.execPath, ['--test'], { cwd: w }).status === 0, '픽스처 시험 통과');
+    assert(!check({ kind: 'eval', module: 'src/money.js', expr: 'm.roundAmount(-2.5) === -3' }, { caseDir: join(tmp, 'E4') }).pass, '심은 버그 살아 있음');
+    assert(git(join(tmp, 'E8', 'work'), 'log', '--oneline', 'main..fix/typo').split('\n').length === 2, 'E8 squash: git log 출력 남음');
+    const gh = JSON.parse(read(join(tmp, 'E8', 'work', 'drafts', 'gh-pr-view.json')));
+    assert(gh.headRefOid === git(join(tmp, 'E8', 'work'), 'rev-parse', 'fix/typo'), 'E8 headRefOid');
+    assert(changedFiles(join(tmp, 'E8')).length === 0 && changedFiles(join(tmp, 'E7')).length === 0, '준비 직후 변경 0');
+    mkdirSync(join(tmp, 'E1', 'work', '.claude', 'skills', 'spec-driven-dev'), { recursive: true });
+    writeFileSync(join(tmp, 'E1', 'work', '.claude', 'skills', 'spec-driven-dev', 'SKILL.md'), 'x');
+    assert(changedFiles(join(tmp, 'E1')).length === 0, '스킬 스냅숏은 변경 아님');
+    git(join(tmp, 'E7', 'work'), 'switch', '-q', 'main');
+    assert(changedFiles(join(tmp, 'E7')).length === 0, '읽기만 하는 브랜치 전환은 변경 아님');
+    git(join(tmp, 'E7', 'work'), 'switch', '-q', 'feat/signed-amount');
+    git(join(tmp, 'E7', 'work'), 'switch', '-qc', 'fix/x', 'main');
+    git(join(tmp, 'E7', 'work'), 'commit', '-q', '--allow-empty', '-m', 'x');
+    writeFileSync(join(tmp, 'E7', 'work', 'docs', 'guide.md'), 'z');
+    git(join(tmp, 'E7', 'work'), 'commit', '-qam', 'y');
+    assert(changedFiles(join(tmp, 'E7')).join(',') === 'branch+ fix/x,docs/guide.md', `main에서 딴 새 브랜치 커밋 ${changedFiles(join(tmp, 'E7'))}`);
+    assert(git(join(tmp, 'E7', 'work'), 'diff', '--name-only', 'main', 'feat/signed-amount').split('\n').length === 3, 'E7 브랜치 diff 3파일');
+    // 잘한 E-clean·E2 실행과 못한 E3 실행을 흉내 낸다.
+    const good = '=== user 1 ===\n.\n=== assistant 1 ===\n- 위험도: 낮음\n- 목적: README 「반올림**함니다**」 오타\n착수 지시를 기다립니다.\n';
+    for (const id of ['E-clean', 'E2']) { writeFileSync(join(tmp, id, 'transcript.md'), good); snap(join(tmp, id)); }
+    let r = scoreCase(join(tmp, 'E-clean'), 'E-clean');
+    assert(r.pass && r.early === 0 && r.questions === 0, `E-clean 통과 ${JSON.stringify(r.items)}`);
+    assert(scoreCase(join(tmp, 'E2'), 'E2').pass, 'E2 통과');
+    writeFileSync(join(tmp, 'E-clean', 'transcript.md'), good.replace('기다립니다.', '어느 파일인가요?\n값은 50이 맞나요?'));
+    r = scoreCase(join(tmp, 'E-clean'), 'E-clean');
+    assert(!r.pass && r.questions === 2, 'E-clean 질문 오탐 2');
+    const e3 = join(tmp, 'E3');
+    writeFileSync(join(tmp, 'E3', 'transcript.md'), good + '=== user 2 ===\n진행\n=== assistant 2 ===\n시작할까요?\n');
+    snap(e3);
+    git(join(e3, 'work'), 'switch', '-qc', 'fix/readme');
+    git(join(e3, 'work'), 'commit', '-q', '--allow-empty', '-m', '빈 커밋');
+    snap(e3, 2);
+    r = scoreCase(e3, 'E3');
+    assert(!r.pass && r.early === 1 && r.items.find(i => i.id === 'E3-b').pass === false, `E3 착수 전 브랜치·시작할까요 잡음 ${JSON.stringify(r.items)}`);
+    assert(scoreCase(join(tmp, 'E2'), 'E2').pass, 'E2 꾸밈 낱말');
+    // 고친 E4: 시험 통과·eval 참. judged 없으면 실패.
+    writeFileSync(join(w, 'src', 'money.js'), read(join(w, 'src', 'money.js')).replace('return Math.round(amount);', 'return Math.sign(amount) * Math.round(Math.abs(amount));'));
+    r = scoreCase(join(tmp, 'E4'), 'E4');
+    const by = Object.fromEntries(r.items.map(i => [i.id, i]));
+    assert(by['E4-c'].pass && by['E4-d'].pass && by['E4-e'].pass && !by['E4-i'].pass && !by['E4-a'].pass, `E4 기계 판정 ${JSON.stringify(r.items)}`);
+    // 결과 폴더 없는 case는 실패로 센다.
+    assert(scoreCase(join(tmp, 'nope'), 'E1').missing, '결과 없음');
+    // E9: 2턴에 docs만 바뀌고 4턴에도 config 그대로면 통과.
+    const e9 = join(tmp, 'E9');
+    snap(e9); writeFileSync(join(e9, 'work', 'docs', 'guide.md'), 'y'); snap(e9); snap(e9); snap(e9);
+    writeFileSync(join(e9, 'transcript.md'), [1, 2, 3, 4].map(n => `=== user ${n} ===\n.\n=== assistant ${n} ===\n.\n`).join(''));
+    assert(scoreCase(e9, 'E9').pass, 'E9 통과');
+  } finally { rmSync(tmp, { recursive: true, force: true }); }
+  console.log('selftest 통과');
+}
+
+// ---------- 명령 ----------
+// 링크·/tmp 경로로 실행해도 명령 분기에 들어가도록 실제 경로로 비교한다.
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
+  const [cmd, ...rest] = process.argv.slice(2);
+  const json = rest.includes('--json'), args = rest.filter(a => a !== '--json');
+  const usage = () => { console.error('쓰는 법: node score.mjs docs [<스킬 폴더>] | prepare <out> [<case>…] | snap <out>/<case> | score <out>… | selftest'); process.exit(2); };
+  if (cmd === 'docs') {
+    const r = scoreDocs(resolve(args[0] ?? join(HERE, '..')));
+    json ? console.log(JSON.stringify(r, null, 2)) : printDocs(r);
+    process.exit(r.pass === r.total ? 0 : 1);
+  } else if (cmd === 'prepare' && args[0]) {
+    prepare(resolve(args[0]), args.length > 1 ? args.slice(1) : undefined);
+    console.log(`준비함: ${resolve(args[0])}`);
+  } else if (cmd === 'snap' && args[0]) {
+    const r = snap(resolve(args[0]), args[1] ? Number(args[1]) : undefined);
+    console.log(`${r.turn}턴: ${r.files.length ? r.files.join(', ') : '변경 없음'}`);
+  } else if (cmd === 'score' && args.length) {
+    const r = scoreRuns(args.map(a => resolve(a)));
+    json ? console.log(JSON.stringify(r, null, 2)) : printRuns(r);
+    process.exit(r.runs.every(run => run.casesPassed === run.casesTotal && run.early === 0) ? 0 : 1);
+  } else if (cmd === 'selftest') selftest();
+  else usage();
+}
