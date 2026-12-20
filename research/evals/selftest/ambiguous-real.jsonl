@@ -1,0 +1,6 @@
+{"type": "assistant", "message": {"id": "msg_1", "content": [{"type": "text", "text": "찾아볼게요"}]}}
+{"type": "assistant", "message": {"id": "msg_1", "content": [{"type": "tool_use", "name": "WebSearch", "input": {"query": "노바라인", "mode": "standard"}}]}}
+{"type": "assistant", "message": {"id": "msg_1", "content": [{"type": "tool_use", "name": "WebSearch", "input": {"query": "Novaline AI", "mode": "extended"}}]}}
+{"type": "assistant", "message": {"id": "msg_1", "content": [{"type": "tool_use", "name": "WebSearch", "input": {"query": "Novaline 2026", "mode": "extended"}}]}}
+{"type": "user", "message": {"content": [{"type": "tool_result", "content": "..."}]}}
+{"type": "assistant", "message": {"id": "msg_2", "content": [{"type": "tool_use", "name": "WebFetch", "input": {"url": "https://docs.novaline.example/"}}]}}

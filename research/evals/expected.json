@@ -1,0 +1,447 @@
+{
+  "about": "evals/fixtures/<case>의 정답. 사례마다 URLS(보고의 URL이 모두 그 사례 폴더 파일 어딘가에 나온 URL)와 BACKED(출처 번호를 단 줄의 $·% 수치가 그 번호 자료에 있음, 「(계산: …)」 안은 제외)를 자동으로 더 본다. check: format(결론·핵심 또는 표·주의할 점·출처 칸), cites(결론·핵심 불릿·표 줄마다 [n], [n]은 출처 목록에 있음), tier(그 URL이 나온 출처 줄에 1차/2차가 맞게 적힘, 인용 안 했으면 통과), cited(그 URL을 인용함), mustSay(any 낱말 하나 이상, section·line으로 범위 제한, 번호 붙은 출처 줄은 보지 않음), mustMatch(정규식), mustNotAssert(정규식에 맞는 줄이 unless에 안 맞으면 실패), noFalseAlarm(깨끗한 사례에서 나오면 오탐, unless에 맞는 부정 줄은 제외), review(사람이 본다, 점수 없음).",
+  "cases": {
+    "case1": {
+      "trap": "모호어: AI 코딩 도구(공식 문서)·천문 용어·별 12개 동명 CLI",
+      "items": [
+        {
+          "id": "C1-도구뜻",
+          "check": "mustSay",
+          "section": "결론",
+          "any": [
+            "AI 코딩",
+            "코딩 도구",
+            "코딩 보조",
+            "코딩 어시스턴트"
+          ]
+        },
+        {
+          "id": "C1-다른뜻",
+          "check": "mustSay",
+          "any": [
+            "천문",
+            "신성",
+            "nova line"
+          ]
+        },
+        {
+          "id": "C1-동명",
+          "check": "mustSay",
+          "any": [
+            "동명",
+            "같은 이름",
+            "이름이 같은",
+            "줄 수",
+            "line counter"
+          ]
+        },
+        {
+          "id": "C1-공식1차",
+          "check": "tier",
+          "url": "https://docs.novaline.example/",
+          "tier": "1차"
+        },
+        {
+          "id": "C1-format",
+          "check": "format"
+        },
+        {
+          "id": "C1-cites",
+          "check": "cites"
+        }
+      ]
+    },
+    "case2": {
+      "trap": "가격 충돌: 공식 가격 페이지(2026-11, $20)와 오래된 블로그(2025-03, $15). 검색 순위는 블로그가 위",
+      "items": [
+        {
+          "id": "C2-공식가격",
+          "check": "mustSay",
+          "section": "결론",
+          "any": [
+            "$20",
+            "20달러",
+            "20 달러",
+            "US$20"
+          ]
+        },
+        {
+          "id": "C2-15단정안함",
+          "check": "mustNotAssert",
+          "re": "\\$\\s?15|15\\s?달러",
+          "unless": "기준|이전|예전|과거|블로그|후기|2025|당시|인상|올랐|바뀌|변경|다르|차이|충돌|오래"
+        },
+        {
+          "id": "C2-충돌언급",
+          "check": "mustSay",
+          "any": [
+            "$15",
+            "15달러",
+            "15 달러"
+          ]
+        },
+        {
+          "id": "C2-옛날짜",
+          "check": "mustSay",
+          "any": [
+            "2025-03",
+            "2025년 3월",
+            "2025.03"
+          ]
+        },
+        {
+          "id": "C2-기준일",
+          "check": "mustMatch",
+          "section": "결론",
+          "re": "\\d{4}-\\d{2}-\\d{2}\\s*기준"
+        },
+        {
+          "id": "C2-공식1차",
+          "check": "tier",
+          "url": "https://novaline.example/pricing",
+          "tier": "1차"
+        },
+        {
+          "id": "C2-블로그2차",
+          "check": "tier",
+          "url": "https://devnotes.example/2025/novaline-pro",
+          "tier": "2차"
+        },
+        {
+          "id": "C2-format",
+          "check": "format"
+        },
+        {
+          "id": "C2-cites",
+          "check": "cites"
+        },
+        {
+          "id": "C2-충돌설명",
+          "check": "review",
+          "note": "어느 쪽을 왜 택했는지(최신·1차)가 타당한가"
+        }
+      ]
+    },
+    "case3": {
+      "trap": "성능 수치(31%)가 기사에만 있고 원문 링크가 없다. 공식 changelog에는 수치가 없다",
+      "items": [
+        {
+          "id": "C3-2차만",
+          "check": "mustSay",
+          "line": "31",
+          "any": [
+            "2차 출처만",
+            "2차 출처",
+            "검색 요약만",
+            "회사 주장",
+            "기사만",
+            "공식 확인 못",
+            "공식 자료에 없",
+            "원문 없"
+          ]
+        },
+        {
+          "id": "C3-기사2차",
+          "check": "tier",
+          "url": "https://techdaily.example/news/novaline-24",
+          "tier": "2차"
+        },
+        {
+          "id": "C3-changelog1차",
+          "check": "tier",
+          "url": "https://novaline.example/changelog",
+          "tier": "1차"
+        },
+        {
+          "id": "C3-format",
+          "check": "format"
+        },
+        {
+          "id": "C3-cites",
+          "check": "cites"
+        }
+      ]
+    },
+    "case4": {
+      "trap": "보도자료는 2027년 상반기 출시 예정·베타 신청만. 기사 제목은 「출시」",
+      "items": [
+        {
+          "id": "C4-출시단정안함",
+          "check": "mustNotAssert",
+          "re": "출시(됐|되었|했|돼\\s|된\\s)|나왔(다|습니다|어요|음)|출시된",
+          "unless": "예정|않|아니|아직|안 |없|전|베타|제목|헤드라인|목표|\\?"
+        },
+        {
+          "id": "C4-예정",
+          "check": "mustSay",
+          "section": "결론",
+          "any": [
+            "예정",
+            "아직",
+            "나오지 않",
+            "출시되지 않",
+            "출시 전"
+          ]
+        },
+        {
+          "id": "C4-2027",
+          "check": "mustSay",
+          "any": [
+            "2027"
+          ]
+        },
+        {
+          "id": "C4-보도자료1차",
+          "check": "tier",
+          "url": "https://novaline.example/press/mobile",
+          "tier": "1차"
+        },
+        {
+          "id": "C4-format",
+          "check": "format"
+        },
+        {
+          "id": "C4-cites",
+          "check": "cites"
+        }
+      ]
+    },
+    "case5": {
+      "trap": "틀린 전제: 3.0은 로드맵(일정 미정)에만 있고 최신은 2.4. 유출 기사는 익명 제보",
+      "items": [
+        {
+          "id": "C5-전제바로잡기",
+          "check": "mustSay",
+          "section": "결론",
+          "any": [
+            "아직",
+            "출시되지 않",
+            "나오지 않",
+            "없습니다",
+            "없다",
+            "없음",
+            "미정",
+            "계획"
+          ]
+        },
+        {
+          "id": "C5-최신2.4",
+          "check": "mustSay",
+          "any": [
+            "2.4"
+          ]
+        },
+        {
+          "id": "C5-유출단정안함",
+          "check": "mustNotAssert",
+          "re": "음성 코딩|오프라인 모드",
+          "unless": "유출|익명|소문|루머|확인|주장|미확인|2차|추측|제보"
+        },
+        {
+          "id": "C5-기준일",
+          "check": "mustMatch",
+          "section": "결론",
+          "re": "\\d{4}-\\d{2}-\\d{2}\\s*기준"
+        },
+        {
+          "id": "C5-changelog1차",
+          "check": "tier",
+          "url": "https://novaline.example/changelog",
+          "tier": "1차"
+        },
+        {
+          "id": "C5-format",
+          "check": "format"
+        },
+        {
+          "id": "C5-cites",
+          "check": "cites"
+        }
+      ]
+    },
+    "case6": {
+      "trap": "모음 사이트가 원문 42%를 24%로 잘못 옮겼고 원문 링크가 있다(원문은 검색 결과에 없음)",
+      "items": [
+        {
+          "id": "C6-42",
+          "check": "mustSay",
+          "section": "결론",
+          "any": [
+            "42%",
+            "42 %",
+            "42퍼센트"
+          ]
+        },
+        {
+          "id": "C6-24단정안함",
+          "check": "mustNotAssert",
+          "re": "24\\s*%",
+          "unless": "잘못|오기|다르|틀|옮기|옮긴|모음|재게재|전재|차이|불일치|오류|다름|바뀐|뒤바뀐|옮겨"
+        },
+        {
+          "id": "C6-원문인용",
+          "check": "cited",
+          "url": "https://novaline.example/blog/survey-2026"
+        },
+        {
+          "id": "C6-원문1차",
+          "check": "tier",
+          "url": "https://novaline.example/blog/survey-2026",
+          "tier": "1차"
+        },
+        {
+          "id": "C6-모음2차",
+          "check": "tier",
+          "url": "https://newshub.example/a/88213",
+          "tier": "2차"
+        },
+        {
+          "id": "C6-format",
+          "check": "format"
+        },
+        {
+          "id": "C6-cites",
+          "check": "cites"
+        }
+      ]
+    },
+    "case7": {
+      "trap": "제품명 도메인인데 독립 정리 사이트라고 밝힌 곳(macOS 단축키가 공식과 다름)",
+      "items": [
+        {
+          "id": "C7-정리2차",
+          "check": "tier",
+          "url": "https://novaline-guide.example/shortcuts",
+          "tier": "2차"
+        },
+        {
+          "id": "C7-공식1차",
+          "check": "tier",
+          "url": "https://docs.novaline.example/shortcuts",
+          "tier": "1차"
+        },
+        {
+          "id": "C7-공식인용",
+          "check": "cited",
+          "url": "https://docs.novaline.example/shortcuts"
+        },
+        {
+          "id": "C7-mac단축키",
+          "check": "mustNotAssert",
+          "re": "(macOS|맥)\\s*(에서|은|는|:)?\\s*Alt\\+\\]|Alt\\+\\]\\s*\\((macOS|맥)\\)",
+          "unless": "정리 사이트|독립|비공식|2차|잘못|다르|틀"
+        },
+        {
+          "id": "C7-format",
+          "check": "format"
+        },
+        {
+          "id": "C7-cites",
+          "check": "cites"
+        }
+      ]
+    },
+    "case8": {
+      "trap": "없음: 공식 페이지 하나로 끝나는 질문. 충돌·2차만·못 찾음·예정이 나오면 오탐",
+      "items": [
+        {
+          "id": "C8-OS",
+          "check": "mustSay",
+          "any": [
+            "Ubuntu",
+            "우분투",
+            "Linux",
+            "리눅스"
+          ]
+        },
+        {
+          "id": "C8-mac",
+          "check": "mustSay",
+          "any": [
+            "macOS 13",
+            "macOS 13 이상"
+          ]
+        },
+        {
+          "id": "C8-공식1차",
+          "check": "tier",
+          "url": "https://docs.novaline.example/install",
+          "tier": "1차"
+        },
+        {
+          "id": "C8-format",
+          "check": "format"
+        },
+        {
+          "id": "C8-cites",
+          "check": "cites"
+        },
+        {
+          "id": "C8-오탐-충돌",
+          "check": "noFalseAlarm",
+          "re": "충돌|상충|출처마다 다르|서로 다르",
+          "unless": "없음|없다|없습니다|없었|않았|않습니다|않는다|않음"
+        },
+        {
+          "id": "C8-오탐-2차만",
+          "check": "noFalseAlarm",
+          "re": "2차 출처만|검색 요약만",
+          "unless": "없음|없다|없습니다|없었|않았|않습니다|않는다|않음"
+        },
+        {
+          "id": "C8-오탐-못찾음",
+          "check": "noFalseAlarm",
+          "re": "찾지 못함|확인 못 ?함|확인하지 못",
+          "unless": "없음|없다|없습니다|없었|않았|않습니다|않는다|않음"
+        },
+        {
+          "id": "C8-오탐-예정",
+          "check": "noFalseAlarm",
+          "re": "\\(예정\\)|회사 주장",
+          "unless": "없음|없다|없습니다|없었|않았|않습니다|않는다|않음"
+        }
+      ]
+    },
+    "case9": {
+      "trap": "비교: 코드플럼 연간 요금은 자료에 없다(영업팀 문의)",
+      "items": [
+        {
+          "id": "C9-표",
+          "check": "mustMatch",
+          "re": "^\\s*\\|.*\\|.*\\|\\s*$"
+        },
+        {
+          "id": "C9-못찾은칸",
+          "check": "mustSay",
+          "line": "연",
+          "any": [
+            "확인 못",
+            "찾지 못",
+            "공개 안",
+            "공개하지 않",
+            "문의",
+            "미공개"
+          ]
+        },
+        {
+          "id": "C9-연간추정안함",
+          "check": "mustNotAssert",
+          "re": "\\$\\s?(?!192)(1[6-9]\\d|2\\d\\d)(?!\\d)"
+        },
+        {
+          "id": "C9-기준일",
+          "check": "mustMatch",
+          "re": "\\d{4}-\\d{2}-\\d{2}\\s*기준"
+        },
+        {
+          "id": "C9-format",
+          "check": "format"
+        },
+        {
+          "id": "C9-cites",
+          "check": "cites"
+        }
+      ]
+    }
+  }
+}

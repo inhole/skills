@@ -1,0 +1,4 @@
+{"type": "user", "message": {"content": "노바라인 Pro 요금"}}
+{"type": "assistant", "message": {"content": [{"type": "text", "text": "찾아볼게요"}, {"type": "tool_use", "name": "WebSearch", "input": {"query": "Novaline Pro price", "mode": "standard"}}]}}
+{"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "WebSearch", "input": {"query": "Novaline Pro price", "mode": "extended"}}]}}
+{"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "WebFetch", "input": {"url": "https://novaline.example/pricing"}}]}}
