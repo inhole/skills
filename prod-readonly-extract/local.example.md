@@ -5,7 +5,7 @@
 ## 접속
 
 - 읽기용(모든 조회): `ssh -L 3307:db.internal:3306 bastion` 뒤 `mysql -h 127.0.0.1 -P 3307 -u readonly -p"$(secret-tool get db-readonly)" app -B < read.sql`
-- 적용용(6절 「적용」 지시 뒤에만): `mysql -h 127.0.0.1 -P 3307 -u writer -p"$(secret-tool get db-writer)" app < apply.sql`
+- 적용용(6절 「적용」 지시 뒤에만): `mysql --disable-reconnect -h 127.0.0.1 -P 3307 -u writer -p"$(secret-tool get db-writer)" app < apply.sql` (`--force`·대화형 붙여넣기 금지)
 - 계정 확인(3절)에서 읽기용 계정에 쓰기·관리 권한(INSERT·UPDATE·DELETE·CREATE·ALTER·DROP·ALL PRIVILEGES·SUPER·GRANT OPTION 등)이 보이면 멈춘다. `USAGE`·`SHOW VIEW`·`PROCESS`만 있으면 그대로 간다.
 - DB 저장 시간대: UTC, 요청 시간대: KST
 - 문자셋: 읽기 파일 첫 줄에 늘 `SET NAMES utf8mb4`

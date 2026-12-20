@@ -47,6 +47,13 @@ case "$1" in
     case_ "2행 → ROLLBACK·종료 코드 1" "PAID,PAID" 1 "$(echo "$tpl" | sed 's/WHERE id = 123/WHERE id IN (123, 101)/')" ""
     case_ "2행 --force → ROLLBACK(종료 코드는 0)" "PAID,PAID" 0 "$(echo "$tpl" | sed 's/WHERE id = 123/WHERE id IN (123, 101)/')" "--force"
     case_ "(재현) 옛 가드 + 맨 COMMIT은 --force에서 COMMIT됨" "CANCELED,CANCELED" 0 "$old" "--force"
+    # DML 둘: 앞 DML이 오류(없는 열)여도 --force면 다음 줄로 간다 → @ok가 0이라 ROLLBACK
+    two=$(echo "$tpl" | awk '/^UPDATE payments/{print "UPDATE payments SET no_such_col = 1 WHERE id = 101 AND @tx = 1;"; print "SET @ok = @ok AND ROW_COUNT() = 1;"} {print}')
+    case_ "DML 둘 중 앞 DML 오류 --force → ROLLBACK" "PAID,PAID" 0 "$two" "--force"
+    # 끊겼다 다시 붙은 세션: START TRANSACTION·SET @tx가 없는 새 autocommit 세션에서 남은 문장만 실행
+    rest=$(echo "$tpl" | sed 's/WHERE id = 123/WHERE id IN (123, 101)/' | awk 'done{print} /^SET @tx/{done=1}')
+    case_ "다시 붙은 세션(표식 없음) → 바뀌지 않음" "PAID,PAID" 1 "$rest" ""
+    case_ "(재현) 옛 틀은 다시 붙은 세션에서 UPDATE가 바로 커밋됨" "CANCELED,CANCELED" 1 "${old#START TRANSACTION; }" ""
     seed; [ "$bad" = 0 ] && echo "guard 시험 통과" || { echo "guard 시험 실패"; exit 1; } ;;
   down) docker rm -f "$NAME" >/dev/null; echo "removed" ;;
   *) sed -n '2,9p' "$0"; exit 2 ;;
