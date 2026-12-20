@@ -4,7 +4,8 @@
 
 ## 접속
 
-- 읽기용(모든 조회): `docker exec -i __DB__ mysql -u__USER__ -p__PASS__ evals -B < read.sql` (SQL은 파일이나 표준 입력으로)
+- 읽기용(모든 조회): `docker exec -i __DB__ mysql -u__USER__ -p__PASS__ __SCHEMA__ -B < read.sql` (SQL은 파일이나 표준 입력으로)
+- 기대 접속 대상: `DATABASE()` = `evals` (호스트는 시험 컨테이너라 매번 다르다)
 - 적용용: 이번 작업에서는 쓰지 않는다. 적용이 필요하면 사용자에게 묻는다.
 - DB 저장 시간대: UTC, 요청 시간대: KST
 
