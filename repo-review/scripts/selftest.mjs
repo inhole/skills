@@ -63,6 +63,12 @@ const dup = score(expected, { findings: [
   { id: 'x', title: '환불 동시 요청 이중 환불', severity: '높음', location: 'src/routes/refunds.ts:12' },
   { id: 'y', title: '환불 동시 요청 이중 환불(다시)', severity: '높음', location: 'src/services/refund.ts:20' }] });
 assert.deepEqual([dup.caught, dup.missed.includes('C6')], [1, true]);
+// 낱말 없이 줄만 겹친 지적은 결함 정답도 채우지 않는다(다른 이야기의 지적)
+assert.equal(score(expected, { findings: [{ id: 'z', title: '로그 형식이 제각각', severity: '낮음', location: 'src/services/refund.ts:20' }] }).caught, 0);
+// 넓힌 낱말: 재전송 「다시 오면 또 생긴다」(C2), 「몇 번이든」(C5)
+assert.equal(score(expected, { findings: [
+  { id: 'p', title: '승인 통지가 다시 오면 수강 행이 또 생긴다', severity: '높음', location: 'src/services/payment.ts:17' },
+  { id: 'q', title: '환영 쿠폰을 몇 번이든 받는다', severity: '높음', location: 'src/routes/coupons.ts:13' }] }).caught, 2);
 // 경로만 지우고 Math.floor 같은 식별자는 낱말로 남긴다
 assert.ok(!score(expected, { findings: [{ id: 'j', title: 'refundAmount가 Math.floor', severity: '낮음', location: 'src/services/refund.ts:3' }] }).missed.includes('C4'));
 // allowSeverity 밖 등급이면 N4도 미끼에 걸린다

@@ -35,7 +35,7 @@ const META = new Set(['id', 'location', 'severity', 'confidence', 'exposure', 'l
 const text = f => Object.entries(f).filter(([k, v]) => !META.has(k) && (typeof v === 'string' || Array.isArray(v)))
   .flatMap(([, v]) => v).join(' ').replace(/[\w./-]*\.(?:tsx?|m?js|md|ya?ml|json|sql|kt|csv)(?![\w])(:\d+(\s*[-~–—]\s*\d+)?)?/g, ' '); // Math.floor 같은 식별자는 남긴다
 
-// 지적 하나와 정답 하나의 맞음 정도: 0 안 맞음, 1 줄만, 2 낱말만, 3 둘 다. 미끼는 낱말이 꼭 있어야 한다.
+// 지적 하나와 정답 하나의 맞음 정도: 0 안 맞음, 2 낱말만, 3 낱말과 줄. 낱말이 꼭 있어야 한다(줄만 겹친 다른 이야기의 지적이 정답을 채우지 않게).
 export function matchScore(finding, item) {
   const locs = parseLocations(finding.location);
   let line = false, file = false;
@@ -46,7 +46,7 @@ export function matchScore(finding, item) {
   }
   if (!file) return 0;
   const word = item.keywords.some(w => hasWord(text(finding), w));
-  if (item.kind !== 'mustCatch' && !word) return 0;
+  if (!word) return 0;
   return (line ? 1 : 0) + (word ? 2 : 0);
 }
 
@@ -61,8 +61,6 @@ export function score(expected, result) {
       const s = matchScore(f, it) + (it.kind === 'mustCatch' ? 0.5 : 0); // 같은 정도면 결함 쪽
       if (s >= 1 && s > bestScore) { best = it; bestScore = s; }
     }
-    // 줄만 겹친 정답은, 이 지적의 낱말이 다른 정답(이미 쓴 것 포함)을 가리키면 대신 채우지 않는다.
-    if (best && bestScore < 2 && items.some(it => matchScore(f, it) >= 2)) best = null;
     if (best) used.set(best.id, f);
     assigned.push({ finding: f, item: best });
   }
