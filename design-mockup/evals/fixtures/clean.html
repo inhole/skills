@@ -1,0 +1,32 @@
+<!doctype html>
+<!-- clean -->
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>목록</title>
+<style>
+:root { --bg: #ffffff; --surface: #f6f8fa; --text: #1f2328; --muted: #59636e; --line: #d1d9e0; --accent: #0969da; --on-accent: #ffffff; --danger: #cf222e;
+  --fs-sm: 13px; --fs-md: 15px; --fs-lg: 20px; --sp-1: 4px; --sp-2: 8px; --sp-3: 16px; --sp-4: 24px; --radius: 6px; }
+* { box-sizing: border-box; }
+body { margin: 0; font: var(--fs-md)/1.5 -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; color: var(--text); background: var(--bg); }
+main { max-width: 1120px; margin: 0 auto; padding: var(--sp-4) var(--sp-3); }
+h1 { font-size: var(--fs-lg); margin: 0 0 var(--sp-3); }
+.btn { font: inherit; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); color: var(--text); min-height: 40px; }
+.btn-primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.muted { color: var(--muted); font-size: var(--fs-sm); }
+.states { border-top: 1px solid var(--line); margin-top: var(--sp-4); padding-top: var(--sp-3); display: grid; gap: var(--sp-3); grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.state { border: 1px dashed var(--line); border-radius: var(--radius); padding: var(--sp-3); }
+table { width: 100%; border-collapse: collapse; } th, td { text-align: left; padding: var(--sp-2); border-bottom: 1px solid var(--line); } .chips { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-bottom: var(--sp-3); } label { display: block; margin: var(--sp-3) 0 var(--sp-1); } input { font: inherit; padding: var(--sp-2); border: 1px solid var(--line); border-radius: var(--radius); width: 100%; max-width: 320px; } @media (max-width: 600px) { thead { display: none; } tr { display: grid; grid-template-columns: 1fr 1fr; padding: var(--sp-2) 0; border-bottom: 1px solid var(--line); } td { border: 0; padding: var(--sp-1); } }
+</style></head>
+<body>
+<main data-state="default">
+<h1>신청 목록</h1>
+<div class="chips"><button class="btn" type="button">전체</button><button class="btn" type="button">대기</button><button class="btn" type="button">완료</button><button class="btn" type="button">취소</button><button class="btn" type="button">환불</button><button class="btn" type="button">보류</button></div>
+<table id="c-list"><thead><tr><th>이름</th><th>날짜</th><th>금액</th></tr></thead><tbody><tr><td>가람</td><td>2026-11-02</td><td>12,000원</td></tr><tr><td>나래</td><td>2026-11-03</td><td>0원</td></tr><tr><td>다온</td><td>2026-11-05</td><td>3,450,000원</td></tr><tr><td>라온</td><td>2026-11-08</td><td>—</td></tr></tbody></table>
+<p class="muted">합계 4건 · 3,462,000원</p>
+<label for="c-q">이름 검색</label><input id="c-q" placeholder="예: 가람">
+<p><button class="btn btn-primary" type="button">내보내기</button></p>
+</main>
+<section class="states" aria-label="상태">
+  <div class="state" data-state="empty"><p>아직 등록된 항목이 없어요.</p><button class="btn btn-primary" type="button">새로 등록</button></div>
+  <div class="state" data-state="error"><p>목록을 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.</p><button class="btn" type="button">다시 시도</button></div>
+</section>
+</body></html>

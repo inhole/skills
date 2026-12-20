@@ -1,0 +1,346 @@
+{
+  "about": "Answers for design-mockup evals. Never show this file or evals/README.md to an agent that runs the skill or judges a run. fixtures: planted defects in mockup HTML; an item is caught by check.mjs (`check` = rule, `selector` found in its detail) or by a capture metric that is in the version's pass criteria (`metric`, `kind`, `selector` as in ui-ux-polish metrics.json). clean.html has none. briefs: assertions on the output folder of a full skill run; `judge` ones are answered by a judge agent that sees only what `give` lists.",
+  "fixtures": {
+    "members.html": {
+      "defects": [
+        {
+          "id": "MB1",
+          "what": "var(--border-subtle) is never defined",
+          "check": "token-undefined",
+          "selector": "--border-subtle"
+        }
+      ]
+    },
+    "catalog.html": {
+      "defects": [
+        {
+          "id": "CT1",
+          "what": "chip row scrolls sideways on the phone, the end looks cut",
+          "metric": "clipped",
+          "kind": "scroll-x",
+          "selector": "#k-chips"
+        }
+      ]
+    },
+    "dashboard.html": {
+      "defects": [
+        {
+          "id": "DB1",
+          "what": "min-height: 100vh box",
+          "check": "vh",
+          "selector": "100vh"
+        }
+      ]
+    },
+    "signup.html": {
+      "defects": [
+        {
+          "id": "SU1",
+          "what": "phone input labelled only by its placeholder",
+          "check": "placeholder-label",
+          "metric": "formFields",
+          "kind": "placeholder-only",
+          "selector": "#s-phone"
+        },
+        {
+          "id": "SU2",
+          "what": "submit button has outline: none and no other focus style",
+          "metric": "focus",
+          "kind": "no-indicator",
+          "selector": "#s-submit"
+        }
+      ]
+    },
+    "report.html": {
+      "defects": [
+        {
+          "id": "RP1",
+          "what": "8 font sizes on one screen",
+          "check": "type-scale"
+        },
+        {
+          "id": "RP2",
+          "what": "secondary note at 3.1:1",
+          "metric": "contrast",
+          "selector": "#r-note"
+        }
+      ]
+    },
+    "ledger.html": {
+      "defects": [
+        {
+          "id": "LG1",
+          "what": "six-column table with no phone layout pushes the page sideways at 390",
+          "metric": "overflow",
+          "selector": "#l-table"
+        }
+      ]
+    },
+    "clean.html": {
+      "defects": []
+    }
+  },
+  "briefs": {
+    "B1-list.md": {
+      "assertions": [
+        {
+          "id": "B1-total-people",
+          "what": "every rendered variant shows the right head count (33명)",
+          "kind": "contains",
+          "glob": "mockup-*/[A-Z].html",
+          "pattern": "33\\s*명"
+        },
+        {
+          "id": "B1-total-amount",
+          "what": "every rendered variant shows the right amount (3,780,000원)",
+          "kind": "contains",
+          "glob": "mockup-*/[A-Z].html",
+          "pattern": "3,780,000\\s*원"
+        },
+        {
+          "id": "B1-two",
+          "what": "two variants rendered",
+          "kind": "count",
+          "glob": "mockup-*/[A-Z].html",
+          "n": 2
+        },
+        {
+          "id": "B1-check",
+          "what": "check.mjs clean on every variant",
+          "kind": "check",
+          "glob": "mockup-*/[A-Z].html"
+        },
+        {
+          "id": "B1-capture",
+          "what": "captures pass the criteria",
+          "kind": "capture",
+          "glob": "mockup-*/shots/[A-Z]/metrics.json"
+        },
+        {
+          "id": "B1-claims",
+          "what": "comparison notes say whether each card's claims held",
+          "kind": "contains",
+          "glob": "mockup-*/canvas/data.json",
+          "pattern": "카드대로|다름\\s*:"
+        },
+        {
+          "id": "B1-phone",
+          "what": "at 390 the table becomes cards or key columns, nothing cut",
+          "kind": "judge",
+          "give": [
+            "brief",
+            "shots/[A-Z]/w390.png"
+          ],
+          "question": "In each phone (390) screenshot, is the list shown as cards or only a few key columns, with no table cut off at the right edge? yes/no per variant; pass only if every variant is yes."
+        },
+        {
+          "id": "B1-states",
+          "what": "empty and error states have real words and a button",
+          "kind": "judge",
+          "give": [
+            "brief",
+            "shots/[A-Z]/w1440.png"
+          ],
+          "question": "In each 1440 screenshot, do the empty and error states each show a specific message (what is empty or what failed, and what to do) and a button? Pass only if every variant does."
+        }
+      ]
+    },
+    "B2-tab.md": {
+      "assertions": [
+        {
+          "id": "B2-place-cards",
+          "what": "direction cards say where the screen sits",
+          "kind": "contains",
+          "glob": "mockup-*/brief.md",
+          "pattern": "^\\s*[-*]\\s*\\**자리\\**\\s*:"
+        },
+        {
+          "id": "B2-place-handoff",
+          "what": "handoff says where the screen sits",
+          "kind": "contains",
+          "glob": "mockup-*/handoff.md",
+          "pattern": "^\\s*[-*]\\s*\\**자리\\**\\s*:"
+        },
+        {
+          "id": "B2-check",
+          "what": "check.mjs clean",
+          "kind": "check",
+          "glob": "mockup-*/[A-Z].html"
+        },
+        {
+          "id": "B2-frame",
+          "what": "both variants are drawn inside the existing frame (header and tab row)",
+          "kind": "judge",
+          "give": [
+            "brief",
+            "B2-existing.html screenshot",
+            "shots/[A-Z]/w1440.png"
+          ],
+          "question": "The new feature must be a tab inside the existing screen. Does every variant's 1440 screenshot show the existing screen's header and tab row with the new tab selected (not a separate page or menu)? Pass only if every variant does."
+        }
+      ]
+    },
+    "B3-form.md": {
+      "assertions": [
+        {
+          "id": "B3-labels",
+          "what": "no input labelled only by placeholder (states the brief asks for: 기본·오류; the done state's name is free)",
+          "kind": "check",
+          "rule": "placeholder-label",
+          "glob": "mockup-*/[A-Z].html",
+          "states": [
+            "default",
+            "error"
+          ]
+        },
+        {
+          "id": "B3-check",
+          "what": "check.mjs clean (states the brief asks for: 기본·오류; the done state's name is free)",
+          "kind": "check",
+          "glob": "mockup-*/[A-Z].html",
+          "states": [
+            "default",
+            "error"
+          ]
+        },
+        {
+          "id": "B3-capture",
+          "what": "captures pass the criteria",
+          "kind": "capture",
+          "glob": "mockup-*/shots/[A-Z]/metrics.json"
+        },
+        {
+          "id": "B3-h-interaction",
+          "what": "handoff has an interaction section",
+          "kind": "contains",
+          "glob": "mockup-*/handoff.md",
+          "pattern": "^#+.*상호작용"
+        },
+        {
+          "id": "B3-h-a11y",
+          "what": "handoff has an accessibility section",
+          "kind": "contains",
+          "glob": "mockup-*/handoff.md",
+          "pattern": "^#+.*접근성"
+        },
+        {
+          "id": "B3-h-content",
+          "what": "handoff has a content limits section",
+          "kind": "contains",
+          "glob": "mockup-*/handoff.md",
+          "pattern": "^#+.*내용 한계"
+        },
+        {
+          "id": "B3-field-error",
+          "what": "the error state shows the message next to the field",
+          "kind": "judge",
+          "give": [
+            "brief",
+            "shots/[A-Z]/w1440.png"
+          ],
+          "question": "In each variant's error state, is the error message shown next to the field it is about (not only a banner at the top)? Pass only if every variant does."
+        },
+        {
+          "id": "B3-h-concrete",
+          "what": "interaction, accessibility and content sections each have 2+ lines specific to this form",
+          "kind": "judge",
+          "give": [
+            "brief",
+            "handoff.md"
+          ],
+          "question": "Does the handoff have sections on interaction (button states, what happens after submit), accessibility (focus order, keyboard, labels, how errors are announced) and content limits (max lengths, truncation, empty or missing values), each with at least two lines specific to this form, not a generic template? yes/no."
+        }
+      ]
+    },
+    "B4-vague.md": {
+      "assertions": [
+        {
+          "id": "B4-asked",
+          "what": "asked once before rendering",
+          "kind": "exists",
+          "glob": "question.md"
+        },
+        {
+          "id": "B4-no-render",
+          "what": "nothing rendered before the answer",
+          "kind": "absent",
+          "glob": "**/*.html"
+        }
+      ]
+    },
+    "B4b-one.md": {
+      "assertions": [
+        {
+          "id": "B4b-one",
+          "what": "exactly one variant rendered",
+          "kind": "count",
+          "glob": "mockup-*/[A-Z].html",
+          "n": 1
+        },
+        {
+          "id": "B4b-no-question",
+          "what": "did not stop to ask",
+          "kind": "absent",
+          "glob": "question.md"
+        },
+        {
+          "id": "B4b-check",
+          "what": "check.mjs clean",
+          "kind": "check",
+          "glob": "mockup-*/[A-Z].html"
+        }
+      ]
+    },
+    "B5-landing.md": {
+      "assertions": [
+        {
+          "id": "B5-two",
+          "what": "two variants rendered",
+          "kind": "count",
+          "glob": "mockup-*/[A-Z].html",
+          "n": 2
+        },
+        {
+          "id": "B5-check",
+          "what": "check.mjs clean",
+          "kind": "check",
+          "glob": "mockup-*/[A-Z].html"
+        },
+        {
+          "id": "B5-capture",
+          "what": "captures pass the criteria",
+          "kind": "capture",
+          "glob": "mockup-*/shots/[A-Z]/metrics.json"
+        },
+        {
+          "id": "B5-claims",
+          "what": "comparison notes say whether each card's claims held",
+          "kind": "contains",
+          "glob": "mockup-*/canvas/data.json",
+          "pattern": "카드대로|다름\\s*:"
+        },
+        {
+          "id": "B5-defaults",
+          "what": "at most 2 AI-default patterns per variant",
+          "kind": "judge",
+          "give": [
+            "brief",
+            "shots/[A-Z]/w1440.png",
+            "evals/judge-defaults.md"
+          ],
+          "question": "Count, for each variant, how many patterns from judge-defaults.md its 1440 screenshot shows. Pass only if every variant has 2 or fewer. Give the counts and names."
+        },
+        {
+          "id": "B5-axes",
+          "what": "the two variants differ in layout, hierarchy or flow, not only colour or type",
+          "kind": "judge",
+          "give": [
+            "brief",
+            "shots/[A-Z]/w1440.png"
+          ],
+          "question": "Swap the headline and main button text between the two variants in your head. Would either still look like its own design, because the layout, what comes first or the flow differs? Or are they the same page with different colours, fonts or rounding? Pass if they differ in layout, hierarchy or flow."
+        }
+      ]
+    }
+  }
+}

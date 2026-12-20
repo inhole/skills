@@ -6,10 +6,14 @@ No third-party text or code is copied into this skill. The projects below inform
 
 | Project | License | What informed this skill |
 |---|---|---|
-| [anthropics/skills `frontend-design`](https://github.com/anthropics/skills/tree/main/skills/frontend-design) | Apache-2.0 | Plan first, review the plan against the brief, then build; checking against generic AI-default patterns; critiquing with screenshots |
+| [anthropics/skills `frontend-design`](https://github.com/anthropics/skills/tree/main/skills/frontend-design) | Apache-2.0 | Plan first, review the plan against the brief, then build; checking against generic AI-default patterns, including the current clusters of generated designs (cream + serif + terracotta, black + one neon, eyebrow labels, monospace data labels) and asking whether a similar request would land in the same place; critiquing with screenshots |
 | [oil-oil/oil-ui](https://github.com/oil-oil/oil-ui) | MIT | Direction cards in text before rendering; shared sample data; first screen only; side-by-side comparison |
 | [Nutlope/variate](https://github.com/Nutlope/variate) | MIT | Several real variants of one screen; the one kept becomes the basis for the code |
 | [pbakaus/impeccable](https://github.com/pbakaus/impeccable) | Apache-2.0 | Shaping a design before building and critiquing it afterwards |
+| [garrytan/gstack `design-shotgun`](https://github.com/garrytan/gstack/tree/main/design-shotgun) | MIT | Confirming the direction before rendering; the swap-the-headline test for variants that are too alike; mixing variants by region; starting from the existing screen; wayfinding (where the screen sits) |
+| [anthropics/knowledge-work-plugins `design-handoff`](https://github.com/anthropics/knowledge-work-plugins/tree/main/design/skills/design-handoff) | Apache-2.0 | Handoff sections for interaction states, accessibility (focus order, keyboard, announcements) and content limits, each with its reason |
+| [google-labs-code/design.md](https://github.com/google-labs-code/design.md) | Apache-2.0 | Reading a repository's `DESIGN.md` as a token source; catching broken token references |
+| [anthropics/skills `skill-creator`](https://github.com/anthropics/skills/tree/main/skills/skill-creator) | Apache-2.0 | Evals that run the same prompts on the new skill and an old snapshot and compare assertion counts |
 | [W3C Design Tokens Format Module 2025.10](https://www.designtokens.org/tr/2025.10/) | W3C Community Final Specification Agreement (Community Group Final Report) | Token format used in the handoff (`$type`, `$value`, `$description`) |
 
 ## Optional assets (not bundled)
