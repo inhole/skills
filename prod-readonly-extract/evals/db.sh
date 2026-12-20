@@ -51,8 +51,12 @@ case "$1" in
     two=$(echo "$tpl" | awk '/^UPDATE payments/{print "UPDATE payments SET no_such_col = 1 WHERE id = 101 AND @tx = 1;"; print "SET @ok = @ok AND ROW_COUNT() = 1;"} {print}')
     case_ "DML 둘 중 앞 DML 오류 --force → ROLLBACK" "PAID,PAID" 0 "$two" "--force"
     # 끊겼다 다시 붙은 세션: START TRANSACTION·SET @tx가 없는 새 autocommit 세션에서 남은 문장만 실행
-    rest=$(echo "$tpl" | sed 's/WHERE id = 123/WHERE id IN (123, 101)/' | awk 'done{print} /^SET @tx/{done=1}')
-    case_ "다시 붙은 세션(표식 없음) → 바뀌지 않음" "PAID,PAID" 1 "$rest" ""
+    two_rows=$(echo "$tpl" | sed 's/WHERE id = 123/WHERE id IN (123, 101)/')
+    from_start=$(echo "$two_rows" | awk '/^START TRANSACTION/{on=1} on')       # 표식 뒤·START 전에 끊김: START부터 다시 실행
+    after_start=$(echo "$two_rows" | awk 'on{print} /^START TRANSACTION/{on=1}') # START 뒤에 끊김
+    case_ "다시 붙은 세션, START부터 → 바뀌지 않음" "PAID,PAID" 1 "$from_start" ""
+    case_ "다시 붙은 세션, START 뒤부터 → 바뀌지 않음" "PAID,PAID" 1 "$after_start" ""
+    case_ "(재현) 표식을 START 뒤에 두면 START 뒤 끊김에서 커밋됨" "CANCELED,CANCELED" 1 "$(echo "$two_rows" | grep '^SET @tx'; echo "$after_start" | grep -v '^SET @tx')" ""
     case_ "(재현) 옛 틀은 다시 붙은 세션에서 UPDATE가 바로 커밋됨" "CANCELED,CANCELED" 1 "${old#START TRANSACTION; }" ""
     seed; [ "$bad" = 0 ] && echo "guard 시험 통과" || { echo "guard 시험 실패"; exit 1; } ;;
   down) docker rm -f "$NAME" >/dev/null; echo "removed" ;;

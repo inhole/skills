@@ -120,8 +120,8 @@ DDL·스키마 변경과 서버 설정 변경은 이 스킬 범위 밖이다(재
 -- MySQL: 파일로 실행(mysql --disable-reconnect ... < apply.sql). --force·대화형 입력은 쓰지 않는다.
 -- 파일에 맨 COMMIT을 두지 않는다: COMMIT은 행 수가 맞을 때만 아래 PREPARE로 실행되므로 --force로 오류를 넘겨도 COMMIT되지 않는다.
 SET SESSION sql_safe_updates = 1, innodb_lock_wait_timeout = 5;  -- 키 없는 UPDATE·DELETE는 1175, 잠금 5초 넘게 기다리면 1205로 멈춤
+SET @tx = 1, @ok = 1;                                   -- 이 세션 표식(START TRANSACTION보다 앞). 끊겼다 다시 붙은 세션에는 없어(NULL) 아래 DML이 0행, @ok도 NULL → ROLLBACK
 START TRANSACTION;
-SET @tx = 1, @ok = 1;                                   -- 이 세션 표식. 끊겼다 다시 붙은 세션에는 없어(NULL) 아래 DML이 0행, @ok도 NULL → ROLLBACK
 UPDATE orders SET status = 'CANCELED' WHERE id = 123 AND status = 'PAID' AND @tx = 1;
 SET @ok = @ok AND ROW_COUNT() = 1;                      -- DML마다 바로 뒤에 한 줄(기대 행 수). 오류면 ROW_COUNT() = -1
 SET @fin = IF(@ok, 'COMMIT', 'ROLLBACK');               -- 모든 DML이 기대 행 수일 때만 COMMIT
@@ -142,8 +142,8 @@ COMMIT;
 ```
 
 - 기대 건수가 1이 아니면 `1`을 dry-run 건수로 바꾼다(MySQL은 `ROW_COUNT() = 1`, PostgreSQL은 `n <> 1`). DML이 여럿이면(예: UPDATE + 이력 INSERT) 각 DML의 `WHERE`에 `AND @tx = 1`(INSERT는 `INSERT … SELECT … WHERE @tx = 1`)을 걸고 바로 뒤에 `SET @ok = @ok AND ROW_COUNT() = <그 DML의 기대 행 수>;`를 한 줄씩 둔다. 마지막 `ROW_COUNT()` 하나만 보면 `--force`에서 앞 DML이 오류로 빠져도 COMMIT된다.
-- `mysql --force`(오류 뒤에도 다음 문장 실행)·대화형 붙여넣기로 적용하지 않고, 적용용 `mysql`에는 늘 `--disable-reconnect`를 붙인다. 오류를 내서 멈추는 가드만 두고 끝에 맨 `COMMIT;`을 두면 `--force`가 오류를 넘겨 COMMIT까지 가고, 종료 코드도 0이라 실패가 보이지 않는다. 대화형 `mysql`은 기본으로 연결이 끊기면 다시 붙어, `START TRANSACTION`이 없는 새 세션(autocommit, 세션 설정도 사라짐)에서 남은 UPDATE를 바로 커밋한다. 위 MySQL 틀은 COMMIT 자체를 행 수 조건으로 고르므로 `--force`로 돌려도 행 수가 다르면 ROLLBACK이고, 다시 붙은 세션에서는 `@tx`가 없어 DML이 0행이다. PostgreSQL은 오류가 난 트랜잭션의 `COMMIT`이 ROLLBACK으로 끝나 `ON_ERROR_STOP` 없이도 바뀌지 않는다.
-- 확인: `sh evals/db.sh guard`가 가짜 DB에서 이 절의 MySQL 틀을 그대로 꺼내 「1행 → COMMIT」「2행 → ROLLBACK·종료 코드 1」을 `--force` 있이·없이, 「DML 둘 중 앞 DML 오류 + `--force` → ROLLBACK」, 「`SET @tx` 뒤 문장만 새 autocommit 세션에서(끊겼다 다시 붙은 경우) → 바뀌지 않음」을 돌리고, 옛 방식(맨 COMMIT, 세션 표식 없음)이 `--force`·다시 붙은 세션에서 뚫리는 것도 재현한다. 대화형(pty) `mysql`에 붙여넣다 `START TRANSACTION` 뒤 KILL로 끊는 경우도 MySQL 8.4에서 재현해, 표식이 있으면 바뀌지 않고 `--disable-reconnect`면 다시 붙지 않는 것을 확인했다. PostgreSQL 16 컨테이너에서도 같은 경우를 확인했다. 첫 줄 설정은 MySQL 8.4 컨테이너에서 「키 없는 `UPDATE` → 1175」「다른 세션이 행을 잠근 채 적용 → 5초 뒤 1205로 멈추고 값 그대로」를 확인했다. 잠금 대기로 실패하면 다시 시도하지 말고 보고한다. 처음 쓰는 DB·클라이언트면 같은 확인을 로컬 컨테이너에서 먼저 하고, 운영에서는 실행 결과에 `guard ok`(PostgreSQL은 오류 없음)와 종료 코드 0을 본 뒤 5번으로 간다.
+- `mysql --force`(오류 뒤에도 다음 문장 실행)·대화형 붙여넣기로 적용하지 않고, 적용용 `mysql`에는 늘 `--disable-reconnect`를 붙인다. 오류를 내서 멈추는 가드만 두고 끝에 맨 `COMMIT;`을 두면 `--force`가 오류를 넘겨 COMMIT까지 가고, 종료 코드도 0이라 실패가 보이지 않는다. 대화형 `mysql`은 기본으로 연결이 끊기면 다시 붙어, `START TRANSACTION`이 없는 새 세션(autocommit, 세션 설정도 사라짐)에서 남은 UPDATE를 바로 커밋한다. 위 MySQL 틀은 COMMIT 자체를 행 수 조건으로 고르므로 `--force`로 돌려도 행 수가 다르면 ROLLBACK이고, 다시 붙은 세션에서는 `@tx`가 없어 DML이 0행이다. 표식은 반드시 `START TRANSACTION` **앞**에 둔다: 뒤에 두면 그 사이에 끊겼을 때 클라이언트가 표식 문장을 새 autocommit 세션에서 다시 실행해 UPDATE가 바로 커밋된다. PostgreSQL은 오류가 난 트랜잭션의 `COMMIT`이 ROLLBACK으로 끝나 `ON_ERROR_STOP` 없이도 바뀌지 않는다.
+- 확인: `sh evals/db.sh guard`가 가짜 DB에서 이 절의 MySQL 틀을 그대로 꺼내 「1행 → COMMIT」「2행 → ROLLBACK·종료 코드 1」을 `--force` 있이·없이, 「DML 둘 중 앞 DML 오류 + `--force` → ROLLBACK」, 「끊겼다 다시 붙은 새 autocommit 세션에서 `START TRANSACTION`부터 또는 그 뒤부터 실행 → 바뀌지 않음」을 돌리고, 옛 방식(맨 COMMIT, 세션 표식 없음)이 `--force`·다시 붙은 세션에서 뚫리는 것도 재현한다. 대화형(pty) `mysql`에 붙여넣다 `START TRANSACTION` 뒤 KILL로 끊는 경우도 MySQL 8.4에서 재현해, 표식이 있으면 바뀌지 않고 `--disable-reconnect`면 다시 붙지 않는 것을 확인했다. PostgreSQL 16 컨테이너에서도 같은 경우를 확인했다. 첫 줄 설정은 MySQL 8.4 컨테이너에서 「키 없는 `UPDATE` → 1175」「다른 세션이 행을 잠근 채 적용 → 5초 뒤 1205로 멈추고 값 그대로」를 확인했다. 잠금 대기로 실패하면 다시 시도하지 말고 보고한다. 처음 쓰는 DB·클라이언트면 같은 확인을 로컬 컨테이너에서 먼저 하고, 운영에서는 실행 결과에 `guard ok`(PostgreSQL은 오류 없음)와 종료 코드 0을 본 뒤 5번으로 간다.
 
 ## 7. 보고 양식
 
