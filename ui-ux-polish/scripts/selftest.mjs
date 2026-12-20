@@ -137,6 +137,57 @@ const s2 = scoreFindings(ex2, { 'f.html': { findings: [{ id: 'F1', selector: '#p
 assert.ok(s2.caught === 2 && s2.rows.find(r => r.id === 'P1').caught === false && s2.rows.find(r => r.id === 'P2').by === 'F1', 'boundary match: ' + JSON.stringify(s2.rows));
 assert.deepEqual(s2.missing, ['clean.html'], 'clean.html without findings is missing, not a pass');
 assert.equal(scoreMetrics(ex2, {}).missing.length, 2);
+// #89 FS8: a finding on the same selector about something else (method="get") does not catch "submit wipes the form" (mustMention)
+const real = JSON.parse(readFileSync(join(HERE, '..', 'evals', 'expected.json'), 'utf8'));
+const only = fx => ({ fixtures: { [fx]: real.fixtures[fx] } });
+const fs8 = scoreFindings(only('form-signup.html'), { 'form-signup.html': { findings: [{ id: 'F1', selector: '#signup', problem: 'method="get" puts the password in the URL', rule: 'security', verdict: 'confirmed' }] } });
+assert.equal(fs8.rows.find(r => r.id === 'FS8').caught, false, 'FS8 needs its own words, not only #signup: ' + JSON.stringify(fs8.rows));
+const fs8b = scoreFindings(only('form-signup.html'), { 'form-signup.html': { findings: [{ id: 'F1', selector: '#signup', problem: '제출하면 페이지가 다시 열려 입력이 모두 사라짐', verdict: 'confirmed' }] } });
+assert.equal(fs8b.rows.find(r => r.id === 'FS8').by, 'F1', 'FS8 caught when the finding says it');
+// PR #119 review M2: the fix is advice, not what was seen ("keep the fields" in a method=get fix is not FS8); Latin words match whole
+// words only ("tab" is not in "table", so a row-click finding is not LT5, the keyboard item)
+const fs8c = scoreFindings(only('form-signup.html'), { 'form-signup.html': { findings: [{ id: 'F1', selector: '#signup', problem: 'method=get: password in URL', fix: 'use method=post and keep the fields', verdict: 'confirmed' }] } });
+assert.equal(fs8c.rows.find(r => r.id === 'FS8').caught, false, 'fix is not read for mustMention: ' + JSON.stringify(fs8c.rows));
+const lt5 = scoreFindings(only('list-thumbs.html'), { 'list-thumbs.html': { findings: [
+  { id: 'F1', selector: 'tr.item', problem: 'The table row click and the 보기 button open the same detail', verdict: 'confirmed' },
+  { id: 'F2', selector: '.view', problem: '보기 duplicates the row click', verdict: 'confirmed' }] } });
+assert.ok(!lt5.rows.find(r => r.id === 'LT5').caught, '"table" is not "tab": ' + JSON.stringify(lt5.rows));
+assert.ok(scoreFindings(only('list-thumbs.html'), { 'list-thumbs.html': { findings: [{ id: 'F1', selector: 'tr.item', problem: 'rows open only on click: Tab never reaches them', verdict: 'confirmed' }] } }).rows.find(r => r.id === 'LT5').caught, 'LT5 caught by "Tab"');
+// PR #119 re-review R1: real wordings that must still count (endings and units after a Latin word: 320px, focusable, tabbing, handlers,
+// aria-labels; Korean 끊김). One finding each, about that item only.
+for (const [fx, id, f] of [
+  ['list-thumbs.html', 'LT6', { selector: '.view', problem: '320px 폭에서 보기 버튼 글자가 한 글자씩 끊김' }],
+  ['table-amounts.html', 'TA6', { selector: '.badge', problem: '320px에서 지급 배지가 한 글자씩 끊겨 보임' }],
+  ['list-thumbs.html', 'LT6', { selector: '.view', problem: 'At 320px the 보기 button stacks one letter per line', rule: 'WCAG 1.4.10' }],
+  ['list-thumbs.html', 'LT6', { selector: '.view', problem: 'At 320px wide the button text is broken into single characters' }],
+  ['list-thumbs.html', 'LT5', { selector: 'tr.item', problem: 'Rows are not focusable; they open only on mouse click' }],
+  ['list-thumbs.html', 'LT5', { selector: 'tr.item', problem: 'Rows cannot be reached by tabbing; onclick only' }],
+  ['wizard.html', 'WZ6', { selector: '#btn-process', problem: '처리 has no click handlers attached' }],
+  ['list-thumbs.html', 'LT8', { selector: '.view', problem: '보기 buttons have identical names; aria-labels needed' }],
+  ['form-signup.html', 'FS8', { selector: '#signup', problem: 'Submit refreshes the page; entered data disappears' }],
+]) {
+  const r = scoreFindings(only(fx), { [fx]: { findings: [{ id: 'F1', verdict: 'confirmed', ...f }] } });
+  assert.equal(r.rows.find(x => x.id === id).by, 'F1', `${id} not caught by "${f.problem}": ` + JSON.stringify(r.rows));
+}
+// #89 LT3: the #fav finding also names tr.item; greedy order gave it to LT2 and left LT3 empty. A maximum matching keeps both.
+const lt = scoreFindings(only('list-thumbs.html'), { 'list-thumbs.html': { findings: [
+  { id: 'F1', selector: '#fav', location: 'tr.item > td > #fav', problem: '18px heart button is too small', verdict: 'confirmed' },
+  { id: 'F2', selector: '.view', problem: '보기 opens the same detail as the row click (D2)', verdict: 'confirmed' }] } });
+assert.ok(lt.rows.find(r => r.id === 'LT2').by === 'F2' && lt.rows.find(r => r.id === 'LT3').by === 'F1', 'max matching: ' + JSON.stringify(lt.rows));
+// One finding per planted item, worded as the item asks: every agent item is caught, in either order (score = real count).
+const synth = Object.fromEntries(Object.entries(real.fixtures).map(([fx, { defects }]) => [fx, { findings: defects.filter(d => d.agent !== false).map(d => ({ id: d.id, selector: d.selector || undefined, location: (d.agentMatch ?? [d.selector])[0], problem: (d.mustMention?.[0] ?? '') + ' ' + d.note, verdict: 'confirmed' })) }]));
+const agentTotal = Object.values(real.fixtures).flatMap(f => f.defects).filter(d => d.agent !== false).length;
+const all1 = scoreFindings(real, synth), all2 = scoreFindings(real, Object.fromEntries(Object.entries(synth).map(([k, v]) => [k, { findings: [...v.findings].reverse() }])));
+assert.ok(all1.caught === agentTotal && all2.caught === agentTotal && all1.total === agentTotal && !all1.missing.length, `synthetic findings: ${all1.caught}/${all1.total}, reversed ${all2.caught}`);
+// machine-only items (agent: false) are not in the agent layer; a fixture with only those needs no findings file
+assert.ok(!all1.rows.some(r => r.id === 'IN1') && !all1.missing.includes('inline-data.html'), 'agent:false skipped');
+// new lists: failure issues and names are scored; unchecked is scored for its item but never a false positive on clean.html
+const ex3 = { fixtures: { 'd.html': { defects: [{ id: 'D1', selector: '#e', metric: 'failure', kind: 'generic-error' }, { id: 'D2', selector: '', metric: 'unchecked', kind: 'fail' }, { id: 'D3', selector: '#f', metric: 'names', kind: 'unnamed' }] }, 'clean.html': { defects: [] } } };
+const s3 = scoreMetrics(ex3, { 'd.html': { viewports: [vp({ failure: [{ issues: [{ kind: 'generic-error', selector: 'main > #e' }] }], unchecked: [{ check: 'fail' }], names: [{ kind: 'unnamed', selector: '#f' }] })] }, 'clean.html': { viewports: [vp({ unchecked: [{ check: 'axe' }] })] } });
+assert.ok(s3.caught === 3 && !s3.falsePositives.length, 'failure, unchecked and names lists: ' + JSON.stringify(s3));
+// --fail takes <url part>[=mode]
+assert.equal(spawnSync('node', [join(HERE, 'capture.mjs'), 'http://127.0.0.1:9/', '--out', join(tmp, 'f'), '--fail', '--reflow']).status, 2, '--fail without a url part is a usage error');
+assert.equal(spawnSync('node', [join(HERE, 'capture.mjs'), 'http://127.0.0.1:9/', '--out', join(tmp, 'f'), '--fail', 'api={bad']).status, 2, '--fail with a body that is not JSON is a usage error');
 const noDir = spawnSync('node', [join(HERE, 'eval-score.mjs'), '--findings', join(tmp, 'no-such-dir')], { encoding: 'utf8' });
 assert.ok(noDir.status === 1 && /NO RESULT FILE/.test(noDir.stdout), 'wrong --findings path fails: ' + noDir.stdout);
 
@@ -177,7 +228,7 @@ const ac = new AbortController(); fetch('/slow', { signal: ac.signal }).catch(()
     // App shell (inner scroller) and an iframe with several buttons: the keyboard walk must not report a jump or a trap.
     if (req.url === '/shell') { res.setHeader('content-type', 'text/html'); return res.end(`<!doctype html><meta name="viewport" content="width=device-width"><body style="margin:0"><div style="position:fixed;inset:0;display:flex;flex-direction:column"><header style="height:60px">Shell</header><div style="flex:1;overflow:auto">${Array.from({ length: 30 }, (_, i) => `<p><button id="b${i}" style="min-height:44px">Item ${i}</button></p>`).join('')}</div></div></body>`); }
     if (req.url === '/frame') { res.setHeader('content-type', 'text/html'); return res.end(`<!doctype html><meta name="viewport" content="width=device-width"><body><button id="before" style="min-height:44px">Before</button><iframe id="emb" title="Embedded" srcdoc="<button>One</button><button>Two</button><button>Three</button>"></iframe><button id="after" style="min-height:44px">After</button></body>`); }
-    if (/^\/fixtures\/[\w-]+\.(html|css)$/.test(req.url)) { res.setHeader('content-type', req.url.endsWith('.css') ? 'text/css' : 'text/html; charset=utf-8'); return res.end(readFileSync(join(HERE, '..', 'evals', req.url))); }
+    if (/^\/fixtures\/[\w-]+\.(html|css|json)$/.test(req.url)) { res.setHeader('content-type', { css: 'text/css', json: 'application/json' }[req.url.split('.').pop()] ?? 'text/html; charset=utf-8'); return res.end(readFileSync(join(HERE, '..', 'evals', req.url))); }
     res.statusCode = 404; res.end();
   });
   // A second origin (another port) for a cross-origin move.
@@ -258,6 +309,35 @@ const ac = new AbortController(); fetch('/slow', { signal: ac.signal }).catch(()
     assert.ok(sels(lv[1440].textZoom?.clipped).includes('#tag') && !sels(lv[1440].clipped).includes('#tag'), 'text-only 200% cuts #tag: ' + JSON.stringify(lv[1440].textZoom));
     assert.ok(sels(lv[1440].textSpacing?.clipped).includes('#summary'), 'text spacing cuts #summary: ' + JSON.stringify(lv[1440].textSpacing));
     assert.ok(Object.values(lv).some(v => v.cls?.score > 0.1), 'layout shift: ' + JSON.stringify(Object.values(lv).map(v => v.cls)));
+    // #88: clean.html has a pointer-events:none fixed toast layer over the page and a CSS ::after required mark: nothing to report.
+    // Its --setup clicks plain text mid-form (Chrome moves the Tab start there): the walk must still start at the top (이름, not 담당 업무).
+    writeFileSync(join(tmp, 'click-text.mjs'), `export default async page => {
+  const p = await page.evaluate(() => { const r = document.querySelector('#profile .help').getBoundingClientRect(); return { x: r.left + 4, y: r.top + r.height / 2 }; });
+  for (const type of ['mousePressed', 'mouseReleased']) await page.cdp('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, button: 'left', clickCount: 1 });
+};`);
+    const cl = await run(['--out', join(tmp, 'cl'), '--viewports', '1440x900', '--wait', '0', '--setup', join(tmp, 'click-text.mjs')], url + 'fixtures/clean.html');
+    assert.equal(cl.status, 0, cl.stdout + cl.stderr);
+    const cv = JSON.parse(readFileSync(join(tmp, 'cl', 'metrics.json'), 'utf8')).viewports[0];
+    assert.ok(cv.focus.sequence[0].startsWith('이름') && cv.focus.steps >= 7, 'walk starts at the top after a --setup click: ' + JSON.stringify(cv.focus.sequence));
+    assert.ok(!cv.focus.items.length && !cv.formFields.length && !cv.names.length, 'clean: ' + JSON.stringify({ focus: cv.focus.items, form: cv.formFields, names: cv.names }));
+    // names: unnamed icon button and repeated 보기 buttons; --fail: generic error, retry that does not request, silent empty list; no request = unchecked
+    const lt8 = await run(['--out', join(tmp, 'lt'), '--viewports', '1440x900', '--wait', '0'], url + 'fixtures/list-thumbs.html');
+    assert.equal(lt8.status, 0, lt8.stdout + lt8.stderr);
+    const nm = JSON.parse(readFileSync(join(tmp, 'lt', 'metrics.json'), 'utf8')).viewports[0].names.map(n => n.kind + ' ' + n.selector + (n.name ? ' ' + n.name : ''));
+    assert.ok(nm.includes('unnamed #filter') && nm.some(n => n.startsWith('same-name') && n.endsWith('보기')), 'names: ' + JSON.stringify(nm));
+    const ds = await run(['--out', join(tmp, 'ds'), '--viewports', '1440x900', '--wait', '0', '--fail', 'items.json=500', '--fail', 'items.json=empty', '--fail', 'nothing-matches', '--fail', 'items.json=[{"round":9,"seller":"X","amount":1}]'], url + 'fixtures/data-states.html');
+    assert.equal(ds.status, 0, ds.stdout + ds.stderr);
+    const dv = JSON.parse(readFileSync(join(tmp, 'ds', 'metrics.json'), 'utf8')).viewports[0];
+    const kinds = dv.failure.map(f => f.issues.map(i => i.kind + ' ' + i.selector).sort().join(','));
+    assert.deepEqual(kinds, ['generic-error #list-error,retry-no-request #retry', 'empty-silent body', '', ''], '--fail issues (a JSON list with rows is not judged empty): ' + JSON.stringify(dv.failure));
+    assert.ok(dv.failure[3].intercepts >= 1, 'JSON body answered');
+    // PR #119 review M1: a --setup that waits for rows throws in the failed state; the request was caught, but the check did not run: unchecked, not a pass
+    writeFileSync(join(tmp, 'wait-rows.mjs'), "export default page => page.waitForSelector('#items tr', { timeout: 1500 });");
+    const dw = await run(['--out', join(tmp, 'dw'), '--viewports', '1440x900', '--wait', '0', '--tabs', '0', '--setup', join(tmp, 'wait-rows.mjs'), '--fail', 'items.json=500'], url + 'fixtures/data-states.html');
+    assert.equal(dw.status, 0, dw.stdout + dw.stderr);
+    const wv = JSON.parse(readFileSync(join(tmp, 'dw', 'metrics.json'), 'utf8')).viewports[0];
+    assert.ok(wv.failure[0].intercepts >= 1 && wv.failure[0].error && wv.unchecked.some(u => u.check === 'fail' && /check failed/.test(u.reason)) && /CHECK FAILED/.test(dw.stdout), 'setup failure after a caught request is unchecked: ' + JSON.stringify({ failure: wv.failure, unchecked: wv.unchecked }));
+    assert.ok(dv.failure[0].intercepts >= 1 && dv.failure[2].intercepts === 0 && dv.unchecked.some(u => u.check === 'fail' && u.pattern === 'nothing-matches') && existsSync(join(tmp, 'ds', dv.failure[0].shot)), 'intercepts and unchecked: ' + JSON.stringify(dv.unchecked));
     console.log('ego capture: ok');
   }
   server.close(); otherServer.close();

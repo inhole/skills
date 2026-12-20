@@ -32,13 +32,17 @@ D1–D6: the Severity column of usability.md §4 (it is already rated by user im
 
 Rate by user impact on this screen, not by the source rule's own label. Weigh three things ([NN/g severity](https://www.nngroup.com/articles/how-to-rate-the-severity-of-usability-problems/)) and write them in the evidence when the level is not obvious: **frequency** (every row, every visit, or a rare case), **impact** (blocks the task, costs a detour, or only slows), **persistence** (users learn around it once, or it bites every time). A problem that blocks, happens on most visits and does not go away with practice is High even if no rule names it; one that is rare, easy to get past and learned once is Low. Example evidence: `confirmed · every visit, blocks submit, every time`.
 
+Failed and empty states (screen-step.md `failure`): `retry-no-request` or `silent-failure` on the main data of the task = **High** (the user cannot recover or does not know it failed); `internal-error` = **Medium** (**High** if it shows queries, keys or personal data); `generic-error` and `empty-silent` = **Medium**.
+
+Names (screen-step.md `names`): an `unnamed` control on the main task = **High** (a screen reader user cannot tell what it does), else **Medium**; `same-name` (several "View" buttons, links with one name and different targets) = **Medium** when the controls are the task's main actions, else **Low**. Chrome's own `chromeIssues` are leads: confirm each in code before it becomes a finding.
+
 Keyboard and forms (screen-step.md `focus`, `formFields`): a control the keyboard cannot reach or a trap on the main task = **High**; focus hidden (`obscured`) or no focus indicator on primary controls, a placeholder-only label, a submit that clears the form = **High** when on the main task, else **Medium**; order jumps, `label-not-linked`, `required-unmarked`, blocked paste or password managers = **Medium**; `cls` over 0.1 = **Medium** (High when it moves a button under the pointer).
 
 ## Output
 
 Review and build use this order; improve uses improve.md §8, with verdicts, finding rows and the D-check line in the same formats as here:
 
-1. One line on scope: files, URL, widths, task, what was skipped (e.g. "screen step skipped: ego-browser not reachable").
+1. One line on scope: what was looked at (files, URL, widths, states: default, failed, empty, worst data), the task, and what was skipped (e.g. "screen step skipped: ego-browser not reachable").
 2. Screen verdicts (usability.md §3): `Screen | Easy to see | Easy to learn | Overall | Evidence shot | Findings`. Improve shows before → after in each cell.
 3. Task walk record (usability.md §2), when done.
 4. Tables by severity, most severe first:
@@ -51,7 +55,7 @@ Review and build use this order; improve uses improve.md §8, with verdicts, fin
    `Type` on **every** row: D1–D6 (usability.md §4) or `—`. `Location` is `file:line` whenever code is involved; add the selector or screenshot region for screen findings. `Rule` holds S1–S4, L1–L11, H1–H10 (usability.md §5), WCAG or checklist rules.
 5. D-check line, all six, none left blank: `D1 F3 · D2 none · D3 F4 · D4 none · D5 F1 · D6 not checked (login needed)`.
 6. False positives table.
-7. Not checked: what the review could not verify (real devices, screen readers, states not reachable).
+7. Not checked (`unknown`): always present, never empty without saying so ("none"). Every check that did not run is listed with the reason, and is not counted as a pass: `unchecked` in `metrics.json` (axe missing, `--fail` that caught no request, a keyboard walk that never reached the page), states the review could not open (login, server-rendered data, no stub), the worst-data pass if skipped, the IME test on a screen without text input, real devices and screen readers. A scan that found nothing says what it scanned ("names: 0 on 1440, 390, 320"), not "clean".
 
 ### Screenshots in reports
 

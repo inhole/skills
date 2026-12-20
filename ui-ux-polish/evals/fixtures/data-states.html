@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>정산 조회</title><link rel="stylesheet" href="_base.css">
+<style>.amt{width:120px;margin-left:auto;white-space:nowrap;overflow:hidden}
+.err{color:#cf222e;margin:16px 0 8px}
+#search{display:flex;gap:8px;align-items:flex-end;max-width:520px}#search label{margin-top:0}</style></head>
+<body><main>
+<h1>정산 조회</h1>
+<div id="search"><div style="flex:1"><label for="q">판매자 검색</label><input id="q" name="q" autocomplete="off"></div><button id="go" type="button">검색</button></div>
+<p id="searched" class="help" aria-live="polite"></p>
+<table id="settle">
+  <thead><tr><th>회차</th><th>판매자</th><th class="num">정산 금액</th></tr></thead>
+  <tbody id="items"></tbody>
+</table>
+<p id="list-error" class="err" hidden>오류가 발생했습니다.</p>
+<button id="retry" type="button" hidden>다시 시도</button>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const won = n => n.toLocaleString('ko-KR') + '원';
+let rows = [], searches = 0;
+function render(list) {
+  $('items').innerHTML = list.map(r => `<tr><td>${r.round}회차</td><td>${r.seller}</td><td class="num"><div class="amt">${won(r.amount)}</div></td></tr>`).join('');
+}
+function search() {
+  searches++;
+  const q = $('q').value.trim();
+  render(rows.filter(r => r.seller.includes(q)));
+  $('searched').textContent = `검색 ${searches}회: "${q}"`;
+}
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter') search(); });
+$('go').addEventListener('click', search);
+// 다시 시도: shows the message again, never asks the server again.
+$('retry').addEventListener('click', () => { $('list-error').hidden = false; });
+fetch('items.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+  .then(list => { rows = list; render(rows); })
+  .catch(() => { $('list-error').hidden = false; $('retry').hidden = false; });
+</script>
+</body></html>

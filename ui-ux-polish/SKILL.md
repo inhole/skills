@@ -42,19 +42,21 @@ Before the code review, do the screen's main task in ego-browser as a first-time
 3. Improve mode also applies [references/design-quality.md](references/design-quality.md) §2 (hierarchy, spacing, alignment, states, copy fit). Alignment includes table caption vs header, badge vs text centre, horizontal choices vs the grid above and helper-line indents (§2.2, measured in `metrics.json` `align`).
 4. Run `node scripts/css-dupes.mjs <stylesheets of the screen>` and inspect "+adds" lines: two blocks for one selector merge in the browser.
 5. Check D1–D6 in code (usability.md §4: number cells with `nowrap` + `overflow: hidden`, sort comparators, status→label maps, ad-hoc formatters, `object-fit`).
-6. Collect candidates with `file:line`. They are not findings yet.
+6. Collect candidates with `file:line`. They are not findings yet. On forms and search boxes include Enter handlers that ignore IME composition (`event.isComposing`, checklist §12).
 
 ## 2. Screen review (when a URL is available)
 
 The browser is ego-browser (Ego Lite); `capture.mjs` drives it, no Playwright. Follow [references/screen-step.md](references/screen-step.md):
 
 ```bash
-node scripts/capture.mjs <url> --out <dir> --reflow [--setup login-and-navigate.mjs] [--css "<hide dev overlays>"] [--profile <ego profile>]
+node scripts/capture.mjs <url> --out <dir> --reflow [--fail <main data request>=500 --fail <main data request>=empty] [--setup login-and-navigate.mjs] [--css "<hide dev overlays>"] [--profile <ego profile>]
 ```
+
+On a screen that loads its data with a request, always add the two `--fail` runs (failed and empty state, every mode), and load it once with realistic worst data through a `--before-goto` stub or the app's fixtures (usability.md §4 Worst data). A `--fail` that caught nothing means the state was not checked (`unchecked`), not that it is fine.
 
 A page behind a login: the session must be in an Ego Lite profile. The default profile is used; pick another with `--profile <id or name>` or `UI_UX_POLISH_EGO_PROFILE` (screen-step.md).
 
-Default widths: 1440×900 and 390×844; `--reflow` adds 320 and, on the first desktop width, a text-only 200% pass (`textZoom`) and a text-spacing pass (`textSpacing`). On desktop widths the script also presses Tab through the page (`focus`), and it records form-field labels (`formFields`), mouse-only controls (`pointerOnly`) and layout shift while loading (`cls`). Then **open every screenshot and look at it**: rendering breakage (distorted icons, overlaps, cut text) is only found this way. Read `metrics.json` and add each measured problem as a candidate (including `align`, `rowActions`, `focus`, `formFields`, `pointerOnly`, `cls` and `textSpacing`). Exit 1 with `"error":"redirected"` means the page sent you to a login page or another origin: do not review that page. A same-origin move (old URL → new URL) is followed and noted as `redirectedFrom` (screen-step.md). For a state the script cannot reach, open the page in ego-browser by hand and evaluate `scripts/measure.js` there; see screen-step.md.
+Default widths: 1440×900 and 390×844; `--reflow` adds 320 and, on the first desktop width, a text-only 200% pass (`textZoom`) and a text-spacing pass (`textSpacing`). On desktop widths the script also presses Tab through the page (`focus`), and it records form-field labels (`formFields`), mouse-only controls (`pointerOnly`) and layout shift while loading (`cls`). Then **open every screenshot and look at it**: rendering breakage (distorted icons, overlaps, cut text) is only found this way. Read `metrics.json` and add each measured problem as a candidate (including `align`, `rowActions`, `focus`, `formFields`, `pointerOnly`, `cls`, `textSpacing`, `names` and `failure`; `chromeIssues` are leads to confirm in code). Exit 1 with `"error":"redirected"` means the page sent you to a login page or another origin: do not review that page. A same-origin move (old URL → new URL) is followed and noted as `redirectedFrom` (screen-step.md). For a state the script cannot reach, open the page in ego-browser by hand and evaluate `scripts/measure.js` there; see screen-step.md.
 
 Check D1–D6 on every screenshot (zoom into number cells, thumbnails, status badges, sort order, dates) and against the data shown.
 
@@ -66,7 +68,7 @@ Per [references/triage.md](references/triage.md): re-check each candidate agains
 
 ## 4. Report (review mode) or continue (improve mode)
 
-Review mode: reply in the user's language, in the order of triage.md Output: scope line, screen verdicts, task walk, one table per severity (`# | Severity | Type | Location | Problem | Rule | Fix | Verdict · evidence`, `Type` D1–D6 or `—` on every row), the D-check line (all six), false positives, what was not checked. If the user wants a shareable report, build the HTML with numbered screenshot marks as described at the end of triage.md (`scripts/report.mjs`). `report.mjs` covers one screen; for several screens in one report, use the `artifact` skill's report kind if installed (an image block takes `marks` copied from `metrics.json` `marks[].boxes`, label = finding id), otherwise one `report.mjs` per screen.
+Review mode: reply in the user's language, in the order of triage.md Output: scope line, screen verdicts, task walk, one table per severity (`# | Severity | Type | Location | Problem | Rule | Fix | Verdict · evidence`, `Type` D1–D6 or `—` on every row), the D-check line (all six), false positives, and Not checked: every check that did not run or state that was not reached, including `metrics.json` `unchecked`, is listed as unknown, never folded into a pass (triage.md Output 7). If the user wants a shareable report, build the HTML with numbered screenshot marks as described at the end of triage.md (`scripts/report.mjs`). `report.mjs` covers one screen; for several screens in one report, use the `artifact` skill's report kind if installed (an image block takes `marks` copied from `metrics.json` `marks[].boxes`, label = finding id), otherwise one `report.mjs` per screen.
 
 Improve mode: the confirmed findings are the input of [references/improve.md](references/improve.md) §3 (plan; a flow, API, permission, data or money change stops at a report proposal; a visible change gets a canvas mockup before any code), then fix, before/after (`capture.mjs` twice + `scripts/metrics-diff.mjs`), regression check, report.
 

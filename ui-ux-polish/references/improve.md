@@ -39,7 +39,7 @@ Capture the current state before editing, with the same widths and states you wi
 node scripts/capture.mjs <url> --out <dir>/before [--setup …] [--before-goto stub-empty-state.mjs]
 ```
 
-Run one capture per state that matters (default, empty, error, long content); stub data with a `--before-goto` init script or the app's fixtures so the same state comes back after the fix. If the app is already edited, run the base commit on another port and capture that.
+Run one capture per state that matters (default, empty, error, long content); `--fail <request>=500` and `=empty` give the error and empty states without a stub (screen-step.md), long content needs a `--before-goto` init script or the app's fixtures (usability.md §4 Worst data), so the same state comes back after the fix. A state whose `--fail` caught nothing is not proven either way: say so. If the app is already edited, run the base commit on another port and capture that.
 
 ## 5. Fix
 
