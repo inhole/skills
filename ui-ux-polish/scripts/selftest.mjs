@@ -12,6 +12,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ratio } from './contrast.mjs';
 import { diff } from './metrics-diff.mjs';
+import { focusFindings } from './focus.mjs';
+import { scoreFindings, scoreMetrics } from './eval-score.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const tmp = mkdtempSync(join(tmpdir(), 'ui-ux-polish-'));
@@ -107,6 +109,26 @@ assert.ok(hw.includes('<b>steps 14</b> (minimum 8)') && hw.includes('<b>back-tra
 // alignment and row actions count in metrics-diff; older metrics without them still compare
 const dAlign = diff({ viewports: [vp()] }, { viewports: [vp({ align: [{ kind: 'badge-text', selector: '.n' }], rowActions: [{ selector: 'tr.r' }] })] });
 assert.ok(dAlign.worse && dAlign.rows.find(r => r.check === 'align').added[0] === 'badge-text .n' && dAlign.rows.find(r => r.check === 'rowActions').after === 1, 'align and rowActions diffed');
+const dNew = diff({ viewports: [vp()] }, { viewports: [vp({ formFields: [{ kind: 'placeholder-only', selector: '#e' }], focus: { items: [{ kind: 'no-indicator', selector: '#b' }] }, cls: { score: 0.2, sources: [] } })] });
+assert.ok(dNew.worse && dNew.rows.find(r => r.check === 'formFields').added[0] === 'placeholder-only #e' && dNew.rows.find(r => r.check === 'focus').after === 1 && dNew.rows.find(r => r.check === 'cls').after === 1, 'form, focus and cls diffed');
+
+// focus.mjs: keyboard walk steps → findings (made-up steps, no browser)
+const st = (index, o = {}) => ({ index, again: false, selector: '#s' + index, text: 'S' + index, box: { x: 0, y: index * 50, w: 100, h: 40 }, tabIndex: 0, indicator: true, covered: 0, ...o });
+const fw = focusFindings([st(0), st(1, { indicator: false }), st(2, { covered: 0.7 }), st(3, { box: { x: 0, y: 10, w: 100, h: 20 } }), st(4, { box: { x: 500, y: 0, w: 100, h: 40 } }), null]);
+assert.deepEqual(fw.items.map(i => i.kind + ' ' + i.selector), ['no-indicator #s1', 'obscured #s2', 'order #s3'], 'no ring, covered, jump back in the same column (a new column is not a jump): ' + JSON.stringify(fw.items));
+assert.ok(fw.reached === 'end' && fw.steps === 5, 'walk ended when focus left the page');
+const trap = focusFindings([st(0), st(1), st(2), st(1, { again: true })]);
+assert.ok(trap.reached === 'trap' && trap.items[0].kind === 'trap' && trap.items[0].loop.join() === 'S1,S2', 'loop that never returns to the start is a trap');
+assert.equal(focusFindings([st(0), st(1), st(0, { again: true })]).reached, 'wrapped');
+assert.equal(focusFindings([null]).reached, 'none', 'first Tab left the page: nothing took focus');
+assert.ok(focusFindings([st(0, { tabIndex: 3 })], { limit: 1 }).items[0].kind === 'positive-tabindex' && focusFindings([st(0)], { limit: 1 }).reached === 'limit');
+
+// eval-score.mjs: machine layer needs `metric` items caught; anything on clean.html is a false positive; agent layer matches selectors
+const ex = { fixtures: { 'a.html': { defects: [{ id: 'A1', selector: '#x', metric: 'formFields', kind: 'placeholder-only' }, { id: 'A2', selector: '#y', metric: 'targets' }, { id: 'A3', selector: '#z' }] }, 'clean.html': { defects: [] } } };
+const sm = scoreMetrics(ex, { 'a.html': { viewports: [vp({ formFields: [{ kind: 'no-label', selector: 'form > #x' }], targets: [{ selector: 'p > #y' }] })] }, 'clean.html': { viewports: [vp({ pointerOnly: [{ selector: '#c' }] })] } });
+assert.ok(sm.total === 2 && sm.caught === 1 && !sm.rows.find(r => r.id === 'A1').caught && sm.falsePositives[0].metric === 'pointerOnly', 'kind must match; clean items are false positives: ' + JSON.stringify(sm));
+const sf = scoreFindings(ex, { 'a.html': { findings: [{ id: 'F1', selector: '#z', verdict: 'confirmed' }, { id: 'F2', location: 'a.html:3 #x', verdict: 'partial' }, { id: 'F3', selector: '#y', verdict: 'false-positive' }, { id: 'F4', selector: '#q', verdict: 'confirmed' }] }, 'clean.html': { findings: [{ id: 'C1', verdict: 'false-positive' }] } });
+assert.ok(sf.caught === 2 && sf.total === 3 && sf.falsePositives.length === 0 && sf.unplanned.length === 1, 'agent layer: ' + JSON.stringify(sf));
 
 // --ego: capture a local page with known defects in ego-browser
 if (process.argv.includes('--ego')) {
@@ -142,6 +164,7 @@ const ac = new AbortController(); fetch('/slow', { signal: ac.signal }).catch(()
     if (req.url === '/away') { res.statusCode = 307; res.setHeader('location', other + '/'); return res.end(); }
     if (req.url === '/login') { res.setHeader('content-type', 'text/html'); return res.end('<form>Sign in</form>'); }
     if (req.url === '/') { res.setHeader('content-type', 'text/html'); return res.end(page); }
+    if (/^\/fixtures\/[\w-]+\.(html|css)$/.test(req.url)) { res.setHeader('content-type', req.url.endsWith('.css') ? 'text/css' : 'text/html; charset=utf-8'); return res.end(readFileSync(join(HERE, '..', 'evals', req.url))); }
     res.statusCode = 404; res.end();
   });
   // A second origin (another port) for a cross-origin move.
@@ -197,6 +220,12 @@ const ac = new AbortController(); fetch('/slow', { signal: ac.signal }).catch(()
     assert.equal(away.status, 1, away.stdout + away.stderr);
     const aw = JSON.parse(away.stdout.trim().split('\n').pop());
     assert.ok(aw.error === 'redirected' && aw.finalUrl.startsWith(other), 'cross-origin move still stops: ' + away.stdout);
+    // Keyboard walk, form fields and mouse-only controls on a fixture (desktop width only: the walk skips phone widths)
+    const kb = await run(['--out', join(tmp, 'kb'), '--viewports', '1440x900', '--wait', '0'], url + 'fixtures/keyboard.html');
+    assert.equal(kb.status, 0, kb.stdout + kb.stderr);
+    const kv = JSON.parse(readFileSync(join(tmp, 'kb', 'metrics.json'), 'utf8')).viewports[0];
+    assert.deepEqual(kv.focus.items.map(i => i.kind + ' ' + i.selector).sort(), ['no-indicator #btn-export', 'obscured #memo', 'order #btn-refresh', 'positive-tabindex #to-top'], 'keyboard walk: ' + JSON.stringify(kv.focus));
+    assert.ok(kv.pointerOnly.some(p => p.selector === '#btn-save') && kv.focus.reached === 'end', 'mouse-only span and walk end');
     console.log('ego capture: ok');
   }
   server.close(); otherServer.close();

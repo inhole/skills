@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>정산 내역</title><link rel="stylesheet" href="_base.css"></head>
+<body><main>
+<h1>정산 내역</h1>
+<p>회차별 정산 금액입니다. 금액이 음수인 줄은 환수입니다.</p>
+<table id="settle">
+  <thead><tr><th>회차</th><th>판매자</th><th class="num">정산 금액</th><th>상태</th></tr></thead>
+  <tbody id="rows">
+    <tr><td>1회차</td><td>가나상점</td><td class="num">1,200,000원</td><td><span class="badge">지급</span></td></tr>
+    <tr><td>10회차</td><td>다라상점</td><td class="num"><div id="amt-2" style="width:72px;margin-left:auto;white-space:nowrap;overflow:hidden">12,345,678,900원</div></td><td><span class="badge">지급</span></td></tr>
+    <tr><td>2회차</td><td>마바상점</td><td class="num" id="amt-3">120만원</td><td><span class="badge">지급</span></td></tr>
+    <tr><td>3회차</td><td>사아상점</td><td class="num">-50,000원</td><td><span class="badge" id="badge-4">지급</span></td></tr>
+    <tr><td>11회차</td><td>자차상점</td><td class="num">830,000원</td><td><span class="badge">지급</span></td></tr>
+  </tbody>
+</table>
+<p id="note" style="color:#a0a0a0;font-size:14px">* 정산 금액은 수수료를 뺀 금액입니다.</p>
+</main></body></html>

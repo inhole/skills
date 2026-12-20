@@ -1,8 +1,10 @@
-// In-page measurements for ui-ux-polish: contrast, target size, overflow, clipping, aria-disabled, broken images, alignment, row actions, marks.
+// In-page measurements for ui-ux-polish: contrast, target size, overflow, clipping, aria-disabled, broken images, alignment, row actions,
+// form fields, mouse-only controls, layout shift, marks.
 // Pure DOM, no imports. The file is one function declaration with no trailing semicolon, so any browser tool can run it:
 //   evaluate(`(${source})()`)  or with marks  evaluate(`(${source})(${JSON.stringify([{ id: 'F1', selector: '#x' }])})`)
-// It returns the per-viewport fields described in references/screen-step.md (everything except console, network and axe).
-function measure(markList = []) {
+// It returns the per-viewport fields described in references/screen-step.md (everything except console, network, axe, focus and textSpacing).
+// Keyboard walk (capture.mjs): `(${source})([], 'focus-base')` once before pressing Tab, then `(${source})([], 'focus')` after each Tab.
+function measure(markList = [], mode) {
   const LIMIT = 40;
   const cx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
   cx.canvas.width = cx.canvas.height = 1;
@@ -50,6 +52,38 @@ function measure(markList = []) {
     return base;
   };
   const opacity = el => { let o = 1; for (let e = el; e; e = e.parentElement) o *= Number(getComputedStyle(e).opacity); return o; };
+
+  // Keyboard walk (WCAG 2.4.7, 2.4.11, 2.4.3): 'focus-base' stores each focusable element's unfocused look and the fixed/sticky bars;
+  // 'focus' describes document.activeElement: is its look (or its parent's, for wrappers that show focus) different, how much a bar covers it.
+  const FOCUS_LOOK = ['outlineStyle', 'outlineWidth', 'outlineColor', 'boxShadow', 'borderTopColor', 'borderBottomColor', 'borderBottomWidth', 'backgroundColor', 'color', 'textDecorationLine'];
+  const look = e => (e ? FOCUS_LOOK.map(p => getComputedStyle(e)[p]).join('|') : '');
+  if (mode === 'focus-base') {
+    const focused = document.activeElement && document.activeElement !== document.body;
+    document.activeElement?.blur?.();
+    const base = new WeakMap();
+    for (const e of document.querySelectorAll('a[href],button,input,select,textarea,summary,iframe,[tabindex],[contenteditable]')) base.set(e, [look(e), look(e.parentElement)]);
+    window.__uiuxFocus = { base, seen: [], bars: [...document.querySelectorAll('body *')].filter(e => /fixed|sticky/.test(getComputedStyle(e).position) && visible(e)) };
+    // Nothing focused yet (fresh load): the first Tab starts at the document start, positive tabindex first. Something focused (autofocus,
+    // a --setup step): move the starting point to the top with a temporary tabindex=-1 element (positive tabindex is then visited last).
+    if (focused) { const start = Object.assign(document.createElement('span'), { tabIndex: -1, id: '__uiux-focus-start' }); document.body.prepend(start); start.focus({ preventScroll: true }); }
+    scrollTo(0, 0);
+    return { focusable: document.querySelectorAll('a[href],button:not(:disabled),input:not(:disabled):not([type=hidden]),select:not(:disabled),textarea:not(:disabled),[tabindex]:not([tabindex="-1"])').length };
+  }
+  if (mode === 'focus') {
+    const st = window.__uiuxFocus, el = document.activeElement;
+    if (!st || !el || el === document.body || el === document.documentElement || el.id === '__uiux-focus-start') return null;
+    let index = st.seen.indexOf(el); const again = index >= 0; if (!again) index = st.seen.push(el) - 1;
+    const b = st.base.get(el), r = el.getBoundingClientRect();
+    let covered = 0;
+    for (const bar of st.bars) {
+      if (bar.contains(el) || el.contains(bar) || !visible(bar)) continue;
+      const q = bar.getBoundingClientRect(), w = Math.min(r.right, q.right) - Math.max(r.left, q.left), h = Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top);
+      if (w > 0 && h > 0 && r.width * r.height > 0) covered = Math.max(covered, (w * h) / (r.width * r.height));
+    }
+    return { index, again, selector: sel(el), text: name(el), box: box(el), tabIndex: el.tabIndex, frame: el.localName === 'iframe',
+      indicator: !b || b[0] !== look(el) || b[1] !== look(el.parentElement), covered: Math.round(covered * 100) / 100 };
+  }
+  if (mode === 'focus-end') { document.activeElement?.blur?.(); document.getElementById('__uiux-focus-start')?.remove(); scrollTo(0, 0); delete window.__uiuxFocus; return null; }
 
   // 1. Text contrast (WCAG 1.4.3). Disabled controls are exempt and skipped.
   const groups = new Map(), unknown = [];
@@ -221,6 +255,70 @@ function measure(markList = []) {
     if (e) e.rows++; else rowMap.set(k, { selector: k, rows: 1, text: text(row), actions: inner.slice(0, 3).map(name), box: box(inner[0]) });
   }
 
+  // 6. Form fields (checklist.md §12). A visible label is a <label> or aria-labelledby with text, or text right above or before the field.
+  // placeholder-only: the hint is the only label (it vanishes on typing; Baymard). label-not-linked: text is there but not tied to the field
+  // (WCAG 1.3.1, 4.1.2). no-label: nothing names it. required-unmarked: a required field without the mark the form's other required fields have.
+  // auth-autocomplete-off / paste-blocked: password managers and pasting stopped on a login field (WCAG 3.3.8). A lone search box is exempt.
+  const FIELD = 'input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=submit]):not([type=button]):not([type=reset]):not([type=image]):not([type=search]):not([type=range]):not([type=color]):not([type=file]),select,textarea';
+  const formFields = [], requiredByForm = new Map();
+  const near = el => {
+    const r = el.getBoundingClientRect();
+    for (let h = el, i = 0; h && h !== document.body && i < 3; h = h.parentElement, i++) {
+      let p = h.previousElementSibling; while (p && !visible(p)) p = p.previousElementSibling;
+      if (!p) continue;
+      const q = p.getBoundingClientRect();
+      if (p.matches(FIELD) || p.querySelector(FIELD)) return null; // the previous thing is another field: no text of its own
+      if (words(p) && q.bottom <= r.top + r.height && r.top - q.bottom <= 48) return words(p);
+      return null;
+    }
+    return null;
+  };
+  for (const el of document.querySelectorAll(FIELD)) {
+    if (formFields.length >= LIMIT) break;
+    if (!visible(el) || el.matches(':disabled') || el.closest('[role=search]') || el.getAttribute('role') === 'searchbox') continue;
+    const linked = [...(el.labels || [])].map(l => words(l)).join(' ').trim() || ids(el).trim();
+    const nearby = linked ? '' : near(el);
+    const named = linked || el.getAttribute('aria-label') || el.getAttribute('title');
+    const ph = el.getAttribute('placeholder');
+    const item = k => formFields.push({ kind: k, selector: sel(el), text: (linked || nearby || ph || el.getAttribute('aria-label') || '').slice(0, 60), box: box(el) });
+    if (!linked && !nearby && ph) item('placeholder-only');
+    else if (!linked && nearby && !named) item('label-not-linked');
+    else if (!named && !nearby && !ph) item('no-label');
+    if (el.type === 'password' && el.getAttribute('autocomplete') === 'off') item('auth-autocomplete-off');
+    if (/password|one-time-code/.test(el.type + ' ' + (el.getAttribute('autocomplete') || '')) && /preventDefault|return\s+false/.test(el.getAttribute('onpaste') || '')) item('paste-blocked');
+    if (el.required || el.getAttribute('aria-required') === 'true') {
+      const key = el.form ?? document, label = linked || nearby || '';
+      (requiredByForm.get(key) ?? requiredByForm.set(key, []).get(key)).push({ el, marked: /[*＊]|필수|required/i.test(label) });
+    }
+  }
+  for (const list of requiredByForm.values())
+    if (list.some(x => x.marked)) for (const x of list.filter(x => !x.marked)) formFields.push({ kind: 'required-unmarked', selector: sel(x.el), text: name(x.el), box: box(x.el) });
+
+  // 7. Mouse-only controls (WCAG 2.1.1): cursor: pointer on something that is not focusable and holds nothing focusable (a div with onclick).
+  // One item per outermost element; rows that hold a button are rowActions instead.
+  const pointerOnly = [];
+  for (const el of document.body.querySelectorAll('*')) {
+    if (pointerOnly.length >= 20) break;
+    if (getComputedStyle(el).cursor !== 'pointer' || getComputedStyle(el.parentElement).cursor === 'pointer' || !visible(el)) continue;
+    if (el.closest(INTERACTIVE + ',label,[contenteditable]') || el.querySelector(INTERACTIVE + ',label')) continue;
+    pointerOnly.push({ selector: sel(el), text: text(el), box: box(el) });
+  }
+
+  // 8. Layout shift while loading (CLS, web.dev): capture.mjs records layout-shift entries from the first paint in window.__uiuxShifts and freezes
+  // the list before its own CSS goes in. CLS = the largest session window (shifts under 1 s apart, window up to 5 s). null when run by hand.
+  let cls = null;
+  if (Array.isArray(window.__uiuxShifts)) {
+    const list = window.__uiuxShifts.slice(0, window.__uiuxShiftsEnd ?? Infinity), by = new Map();
+    let best = 0, cur = 0, start = -1e9, prev = -1e9;
+    for (const s of list) {
+      if (s.t - prev > 1000 || s.t - start > 5000) { cur = 0; start = s.t; }
+      cur += s.v; prev = s.t; best = Math.max(best, cur);
+      for (const n of s.nodes) if (n?.nodeType === 1 && n.isConnected) by.set(n, (by.get(n) ?? 0) + s.v);
+    }
+    cls = { score: Math.round(best * 1000) / 1000, shifts: list.length,
+      sources: [...by].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([n, v]) => ({ selector: sel(n), text: text(n), value: Math.round(v * 1000) / 1000, box: box(n) })) };
+  }
+
   const marks = markList.map(({ id, selector }) => {
     let els = []; try { els = [...document.querySelectorAll(selector)].filter(visible).slice(0, 20); } catch {}
     return { id, selector, box: els[0] ? box(els[0]) : null, boxes: els.map(box) };
@@ -231,6 +329,6 @@ function measure(markList = []) {
     lang: document.documentElement.lang || null,
     contrast, contrastUnknown: unknown, targets, targetsAdvisory: advisory,
     overflow: { page: document.documentElement.scrollWidth > docW, offenders: offenders.map(({ el, ...o }) => o) },
-    clipped, ariaDisabled, brokenImages, align, rowActions: [...rowMap.values()], marks,
+    clipped, ariaDisabled, brokenImages, align, rowActions: [...rowMap.values()], formFields, pointerOnly, cls, marks,
   };
 }

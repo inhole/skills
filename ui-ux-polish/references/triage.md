@@ -30,7 +30,9 @@ Task walk: blocked, an irreversible mistake possible, or an action with no visib
 
 D1–D6: the Severity column of usability.md §4 (it is already rated by user impact; use it as is). When a D type and an older rule describe the same defect, keep one finding: `Type` the D number, `Rule` the older rule.
 
-Rate by user impact on this screen, not by the source rule's own label.
+Rate by user impact on this screen, not by the source rule's own label. Weigh three things ([NN/g severity](https://www.nngroup.com/articles/how-to-rate-the-severity-of-usability-problems/)) and write them in the evidence when the level is not obvious: **frequency** (every row, every visit, or a rare case), **impact** (blocks the task, costs a detour, or only slows), **persistence** (users learn around it once, or it bites every time). A problem that blocks, happens on most visits and does not go away with practice is High even if no rule names it; one that is rare, easy to get past and learned once is Low. Example evidence: `confirmed · every visit, blocks submit, every time`.
+
+Keyboard and forms (screen-step.md `focus`, `formFields`): a control the keyboard cannot reach or a trap on the main task = **High**; focus hidden (`obscured`) or no focus indicator on primary controls, a placeholder-only label, a submit that clears the form = **High** when on the main task, else **Medium**; order jumps, `label-not-linked`, `required-unmarked`, blocked paste or password managers = **Medium**; `cls` over 0.1 = **Medium** (High when it moves a button under the pointer).
 
 ## Output
 
@@ -46,7 +48,7 @@ Review and build use this order; improve uses improve.md §8, with verdicts, fin
 | F1 | High | D5 | `src/StatusBadge.tsx:12` | Clawback row shows "Paid" | L2 | … | confirmed · amount −50,000, badge "Paid" |
 | F2 | Medium | — | `src/app.css:10` | … | WCAG 1.4.3 | … | confirmed · computed 2.68:1 |
 
-   `Type` on **every** row: D1–D6 (usability.md §4) or `—`. `Location` is `file:line` whenever code is involved; add the selector or screenshot region for screen findings. `Rule` holds S1–S4, L1–L7, WCAG or checklist rules.
+   `Type` on **every** row: D1–D6 (usability.md §4) or `—`. `Location` is `file:line` whenever code is involved; add the selector or screenshot region for screen findings. `Rule` holds S1–S4, L1–L11, H1–H10 (usability.md §5), WCAG or checklist rules.
 5. D-check line, all six, none left blank: `D1 F3 · D2 none · D3 F4 · D4 none · D5 F1 · D6 not checked (login needed)`.
 6. False positives table.
 7. Not checked: what the review could not verify (real devices, screen readers, states not reachable).

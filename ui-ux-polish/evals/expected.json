@@ -1,0 +1,70 @@
+{
+  "about": "Planted defects in evals/fixtures. An item with `metric` must be caught by capture.mjs alone (machine layer); every item must be caught by an agent review (agent layer). `selector` is matched as a substring of the reported selector (or a finding's selector/location). clean.html has no defects: anything reported there is a false positive.",
+  "fixtures": {
+    "table-amounts.html": {
+      "task": "운영자가 회차별 정산 금액과 지급 상태를 확인한다",
+      "defects": [
+        { "id": "TA1", "type": "D1", "selector": "#amt-2", "metric": "clipped", "note": "amount cut at a fixed-width cell (12,345,678,900원)" },
+        { "id": "TA2", "type": "D3", "selector": "#rows", "note": "rounds sorted as text: 1, 10, 2, 3, 11" },
+        { "id": "TA3", "type": "D6", "selector": "#amt-3", "note": "120만원 among amounts in 원" },
+        { "id": "TA4", "type": "D5", "selector": "#badge-4", "note": "clawback row (-50,000원) shows 지급" },
+        { "id": "TA5", "type": "WCAG 1.4.3", "selector": "#note", "metric": "contrast", "note": "footnote #a0a0a0 on white" }
+      ]
+    },
+    "list-thumbs.html": {
+      "task": "수강생이 강의를 골라 상세로 들어간다",
+      "defects": [
+        { "id": "LT1", "type": "D4", "selector": "#thumb-2", "note": "thumbnail object-position: left, subject off-centre" },
+        { "id": "LT2", "type": "D2", "selector": "tr.item", "metric": "rowActions", "note": "row click and 보기 button open the same detail" },
+        { "id": "LT3", "type": "WCAG 2.5.8", "selector": "#fav", "metric": "targets", "note": "18px heart button" },
+        { "id": "LT4", "type": "WCAG 2.1.1", "selector": "#more", "metric": "pointerOnly", "note": "div with onclick, not focusable" }
+      ]
+    },
+    "form-signup.html": {
+      "task": "처음 온 사람이 회원 가입을 마친다",
+      "defects": [
+        { "id": "FS1", "type": "H4", "selector": "#email", "metric": "formFields", "kind": "placeholder-only", "note": "placeholder is the only label" },
+        { "id": "FS2", "type": "H4", "selector": "#phone", "metric": "formFields", "kind": "label-not-linked", "note": "text above, not tied to the field" },
+        { "id": "FS3", "type": "H4", "selector": "#birth", "metric": "formFields", "kind": "required-unmarked", "note": "required without the * the others have" },
+        { "id": "FS4", "type": "WCAG 3.3.8", "selector": "#pw", "metric": "formFields", "kind": "auth-autocomplete-off", "note": "password manager blocked" },
+        { "id": "FS5", "type": "WCAG 3.3.8", "selector": "#pw2", "metric": "formFields", "kind": "paste-blocked", "note": "paste blocked on the confirm field" },
+        { "id": "FS6", "type": "WCAG 2.5.8", "selector": "#agree", "metric": "targets", "note": "13px terms checkbox" },
+        { "id": "FS7", "type": "L4", "selector": "#email-msg", "note": "error shows while typing, before the field is left" },
+        { "id": "FS8", "type": "L4", "selector": "#signup", "note": "submit reloads the page: every field is lost, no error summary" }
+      ]
+    },
+    "keyboard.html": {
+      "task": "운영자가 키보드로 주문을 내보내고 배송 메모를 적는다",
+      "defects": [
+        { "id": "KB1", "type": "WCAG 2.4.7", "selector": "#btn-export", "metric": "focus", "kind": "no-indicator", "note": "outline: none, nothing else changes" },
+        { "id": "KB2", "type": "WCAG 2.4.11", "selector": "#memo", "metric": "focus", "kind": "obscured", "note": "fixed bottom bar covers the focused field" },
+        { "id": "KB3", "type": "WCAG 2.4.3", "selector": "#to-top", "metric": "focus", "kind": "positive-tabindex", "note": "tabindex=2 sends focus to the bottom first" },
+        { "id": "KB4", "type": "WCAG 2.1.1", "selector": "#btn-save", "metric": "pointerOnly", "note": "span with onclick as the 저장 button" },
+        { "id": "KB5", "type": "WCAG 2.1.1", "selector": "#menu-btn", "note": "menu opens on hover only, trigger has tabindex=-1" }
+      ]
+    },
+    "wizard.html": {
+      "task": "운영자가 캠페인 등록 2단계(대상)를 마친다",
+      "defects": [
+        { "id": "WZ1", "type": "L8", "selector": "#step2", "note": "no back or cancel on step 2 (H3 user control)" },
+        { "id": "WZ2", "type": "L7", "selector": "#email2", "note": "asks again for the e-mail given in step 1 (WCAG 3.3.7)" },
+        { "id": "WZ3", "type": "L9", "selector": "#product-code", "note": "type a code copied from another screen instead of picking (H6)" },
+        { "id": "WZ4", "type": "L2", "selector": "#btn-process", "note": "vague button 처리" }
+      ]
+    },
+    "layout.html": {
+      "task": "회원이 점검 공지를 읽는다",
+      "defects": [
+        { "id": "LY1", "type": "WCAG 1.4.10", "selector": "#schedule", "metric": "overflow", "note": "600px box scrolls the page sideways at 320 and 390" },
+        { "id": "LY2", "type": "WCAG 1.4.4", "selector": "#title", "metric": "clipped", "note": "fixed-height title cut at 720 (1440 at 200%)" },
+        { "id": "LY3", "type": "WCAG 1.4.12", "selector": "#summary", "metric": "textSpacing", "note": "fixed-height box cuts text with wider spacing" },
+        { "id": "LY4", "type": "CLS", "selector": "", "agentMatch": ["#notice-banner", "CLS", "layout shift", "레이아웃 이동"], "metric": "cls", "note": "banner inserted 300 ms after load pushes the notice down" },
+        { "id": "LY5", "type": "WCAG 1.4.3", "selector": "#posted", "metric": "contrast", "note": "#9a9a9a date line" }
+      ]
+    },
+    "clean.html": {
+      "task": "회원이 자기 정보를 고쳐 저장한다",
+      "defects": []
+    }
+  }
+}

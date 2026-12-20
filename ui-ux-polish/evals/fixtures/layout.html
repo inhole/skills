@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>공지 상세</title><link rel="stylesheet" href="_base.css">
+<style>#schedule{width:600px;border:1px solid #d0d7de;padding:16px}
+#summary{height:56px;overflow:hidden;line-height:1.2;max-width:360px;border:1px solid #d0d7de;padding:8px}
+#hero{display:flex;gap:16px}#title{width:50%;height:36px;overflow:hidden;font-size:20px;line-height:36px;margin:0}</style></head>
+<body><main>
+<div id="content">
+<div id="hero"><h1 id="title">2026년 겨울 정기 점검과 서비스 이용 시간 변경 안내</h1><span></span></div>
+<div id="summary">12월 28일 새벽 2시부터 4시까지 결제와 수강 신청이 잠시 멈춥니다.</div>
+<div id="schedule">점검 시간표: 02:00 결제 중지 · 02:30 데이터 백업 · 03:30 재시작 · 04:00 정상화</div>
+<p id="posted" style="color:#9a9a9a">이 공지는 2026년 12월 20일에 올렸습니다.</p>
+<p>자세한 내용은 고객센터 공지를 확인하세요. 점검 중에도 강의 시청은 됩니다.</p>
+</div>
+<script>setTimeout(() => { const b = document.createElement('div'); b.id = 'notice-banner'; b.style.cssText = 'height:240px;background:#fff8c5;padding:16px'; b.textContent = '점검 시간 동안 결제가 멈춥니다'; document.querySelector('main').prepend(b); }, 300);</script>
+</main></body></html>

@@ -2,8 +2,12 @@
 // Screen step: open a running page in ego-browser at several widths, measure what code review cannot see, take screenshots.
 // Usage: node capture.mjs <url> --out <dir> [--viewports 1440x900,390x844] [--setup setup.mjs]
 //          [--marks findings.json] [--css "<extra css>"] [--wait 800] [--settle-ms 0] [--before-goto hook.mjs] [--hide-fixed]
-//          [--profile <ego profile id or name>] [--allow-redirect]
+//          [--profile <ego profile id or name>] [--allow-redirect] [--tabs 40] [--reflow]
 // Pages see prefers-reduced-motion: reduce; --settle-ms waits longer for JS animations (charts) before measuring and shooting.
+// Keyboard walk: on desktop widths (over 480) it presses Tab up to --tabs times (0 = off) and records focus order, missing focus indicators
+// and bars covering the focused element (metrics.json `focus`). Layout shift while loading is always recorded (`cls`).
+// --reflow adds 320x640 (WCAG 1.4.10 reflow) and 720x450 (1440 at 200% zoom, WCAG 1.4.4) as desktop widths, and on the first desktop
+// width re-measures with WCAG 1.4.12 text spacing (`textSpacing`: clipping that appears only with the wider spacing).
 // Each line prints png (image px), doc (document CSS px), vp (layout width) and scale (devicePixelRatio) so a mismatch shows.
 // Writes <dir>/w<width>.png (full page, deviceScaleFactor 1 so 1 image px = 1 CSS px) and <dir>/metrics.json.
 // Hooks (--setup, --before-goto) export default async (page, { url, viewport }) => {}; `page` is an ego-browser Page, not Playwright.
@@ -22,13 +26,14 @@ import { createRequire } from 'node:module';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { focusFindings } from './focus.mjs';
 
 const args = process.argv.slice(2);
 const opt = (name, dflt) => { const i = args.indexOf(name); return i < 0 ? dflt : args[i + 1]; };
 const url = args[0];
 const out = opt('--out');
 if (!url || url.startsWith('--') || !out) {
-  console.error('usage: node capture.mjs <url> --out <dir> [--viewports 1440x900,390x844] [--setup f.mjs] [--marks findings.json] [--css "..."] [--wait ms] [--settle-ms ms] [--before-goto f.mjs] [--hide-fixed] [--profile id|name] [--allow-redirect]');
+  console.error('usage: node capture.mjs <url> --out <dir> [--viewports 1440x900,390x844] [--setup f.mjs] [--marks findings.json] [--css "..."] [--wait ms] [--settle-ms ms] [--before-goto f.mjs] [--hide-fixed] [--profile id|name] [--allow-redirect] [--tabs n] [--reflow]');
   process.exit(2);
 }
 
@@ -45,7 +50,11 @@ const marksSrc = opt('--marks') ? JSON.parse(readFileSync(opt('--marks'), 'utf8'
 const cfg = {
   url,
   out: resolve(out),
-  viewports: opt('--viewports', '1440x900,390x844').split(',').map(v => { const [w, h] = v.split('x').map(Number); return { width: w, height: h }; }),
+  viewports: (opt('--viewports', '1440x900,390x844') + (args.includes('--reflow') ? ',320x640r,720x450r' : '')).split(',')
+    .map(v => { const [w, h] = v.split('x').map(Number.parseFloat); return /r$/.test(v) ? { width: w, height: h, mobile: false, reflow: true } : { width: w, height: h, mobile: w <= 480 }; })
+    .filter((v, i, all) => all.findIndex(x => x.width === v.width) === i), // a width given twice is captured once
+  tabs: Number(opt('--tabs', '40')),
+  reflow: args.includes('--reflow'),
   setup: hookUrl('--setup'),
   beforeGoto: hookUrl('--before-goto'),
   hideFixed: args.includes('--hide-fixed'),
@@ -59,6 +68,7 @@ const cfg = {
   profile: opt('--profile', process.env.UI_UX_POLISH_EGO_PROFILE || process.env.UI_POLISH_EGO_PROFILE || null),
 };
 if (!(cfg.waitMs >= 0)) { console.error('--wait and --settle-ms take a number of ms'); process.exit(2); }
+if (!(cfg.tabs >= 0)) { console.error('--tabs takes a number of Tab presses (0 = no keyboard walk)'); process.exit(2); }
 mkdirSync(cfg.out, { recursive: true });
 rmSync(join(cfg.out, '.capture-result.json'), { force: true });
 
@@ -88,8 +98,10 @@ try {
   await page.cdp('Emulation.setScrollbarsHidden', { hidden: true }).catch(() => {});
   // Chart libraries skip or shorten their entry animation under reduced motion; CSS freeze alone misses JS animations.
   await page.cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  // Layout shifts from the first paint, for measure.js \`cls\` (inputs excluded, as CLS does).
+  await page.cdp('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__uiuxShifts=[];try{new PerformanceObserver(l=>{for(const e of l.getEntries())if(!e.hadRecentInput)window.__uiuxShifts.push({t:e.startTime,v:e.value,nodes:(e.sources||[]).map(s=>s.node)})}).observe({type:"layout-shift",buffered:true})}catch{}' });
   for (const vp of C.viewports) {
-    await page.cdp('Emulation.setDeviceMetricsOverride', { width: vp.width, height: vp.height, deviceScaleFactor: 1, mobile: vp.width <= 480 });
+    await page.cdp('Emulation.setDeviceMetricsOverride', { width: vp.width, height: vp.height, deviceScaleFactor: 1, mobile: vp.mobile });
     await page.goto('about:blank');
     await page.events(); // drop what came before this viewport
     if (beforeGoto) await beforeGoto(page, { url: C.url, viewport: vp });
@@ -98,7 +110,7 @@ try {
     // Per-site browser zoom in the ego profile scales CSS px: override at width×z with scale 1/z so layout = vp.width and 1 image px = 1 CSS px.
     const zoom = await page.evaluate(() => devicePixelRatio);
     if (Math.abs(zoom - 1) > 0.01) {
-      await page.cdp('Emulation.setDeviceMetricsOverride', { width: Math.round(vp.width * zoom), height: Math.round(vp.height * zoom), deviceScaleFactor: 1 / zoom, mobile: vp.width <= 480 });
+      await page.cdp('Emulation.setDeviceMetricsOverride', { width: Math.round(vp.width * zoom), height: Math.round(vp.height * zoom), deviceScaleFactor: 1 / zoom, mobile: vp.mobile });
       await page.goto(C.url, { waitUntil: 'load', timeout: 30000 });
       await settle();
     }
@@ -118,6 +130,7 @@ try {
       }
       await settle();
     }
+    await page.evaluate(() => { window.__uiuxShiftsEnd = window.__uiuxShifts?.length; }); // our own CSS below may move things: not the page's shift
     await page.evaluate(css => { const s = document.createElement('style'); s.textContent = css; document.head.append(s); return document.fonts?.ready.then(() => 1); }, C.css);
     await page.waitForTimeout(C.waitMs);
     const m = await page.evaluate('(' + C.measure + ')(' + JSON.stringify(C.marks) + ')');
@@ -148,7 +161,7 @@ try {
 
     const shot = 'w' + vp.width + '.png';
     // Fixed/sticky bars repeat or land mid-page in a full-page shot; hide them only for the picture (measured above).
-    if (C.hideFixed) await page.evaluate(() => { for (const el of document.querySelectorAll('body *')) if (/fixed|sticky/.test(getComputedStyle(el).position)) el.style.setProperty('visibility', 'hidden', 'important'); });
+    if (C.hideFixed) await page.evaluate(() => { for (const el of document.querySelectorAll('body *')) if (/fixed|sticky/.test(getComputedStyle(el).position)) { el.style.setProperty('visibility', 'hidden', 'important'); el.dataset.uiuxHidden = ''; } });
     // Raw CDP, not page.screenshot: fullPage under a device-metrics override times out in Ego Lite (2026-12-18), and with browser zoom
     // page.screenshot scales by the 1/zoom device scale (image px ≠ CSS px). CDP draws 1:1 at scale 1 but sizes the clip ×1/zoom, so pass doc × zoom.
     const doc = await page.evaluate(() => ({ w: document.documentElement.scrollWidth, h: document.documentElement.scrollHeight }));
@@ -156,8 +169,32 @@ try {
     // About every other capture under emulation times out once (no frame in 15 s); the next try draws.
     const { data } = await page.cdp('Page.captureScreenshot', req).catch(() => page.cdp('Page.bringToFront').then(() => page.cdp('Page.captureScreenshot', req)));
     fs.writeFileSync(C.out + '/' + shot, Buffer.from(data, 'base64'));
+    if (C.hideFixed) await page.evaluate(() => { for (const el of document.querySelectorAll('[data-uiux-hidden]')) { el.style.removeProperty('visibility'); delete el.dataset.uiuxHidden; } });
+    // Keyboard walk on desktop widths, after the shot (focus can open menus): Tab from the top, one measure.js 'focus' look per press (focus.mjs turns it into findings).
+    let focusSteps = null;
+    if (C.tabs > 0 && !vp.mobile && !vp.reflow) {
+      const M = mode => page.evaluate('(' + C.measure + ')([], ' + JSON.stringify(mode) + ')');
+      await M('focus-base');
+      focusSteps = [];
+      for (let i = 0; i < C.tabs; i++) {
+        for (const type of ['rawKeyDown', 'keyUp']) await page.cdp('Input.dispatchKeyEvent', { type, key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9 });
+        const s = await M('focus');
+        focusSteps.push(s);
+        if (s === null || s.again) break;
+      }
+      await M('focus-end');
+    }
+
+    // WCAG 1.4.12 on the first desktop width (after the shot, so the picture is untouched; the next width reloads the page).
+    let textSpacing;
+    if (C.reflow && !vp.mobile && !vp.reflow && !result.viewports.some(v => v.textSpacing)) {
+      await page.evaluate(() => { const s = document.createElement('style'); s.textContent = '*{line-height:1.5!important;letter-spacing:.12em!important;word-spacing:.16em!important}p{margin-bottom:2em!important}'; document.head.append(s); });
+      await page.waitForTimeout(100);
+      const t = await page.evaluate('(' + C.measure + ')()'), key = c => c.kind + ' ' + c.selector, had = new Set(m.clipped.map(key));
+      textSpacing = { clipped: t.clipped.filter(c => !had.has(key(c))), pageOverflow: t.overflow.page && !m.overflow.page };
+    }
     const finalUrl = await page.url();
-    result.viewports.push({ ...vp, shot, finalUrl, ...(moved ? { redirectedFrom: C.url } : {}), browserZoom: zoom, console: consoleLog, network, aborted, ...m });
+    result.viewports.push({ ...vp, shot, finalUrl, ...(moved ? { redirectedFrom: C.url } : {}), browserZoom: zoom, console: consoleLog, network, aborted, ...m, ...(focusSteps ? { focusSteps } : {}), ...(textSpacing ? { textSpacing } : {}) });
   }
   await page.cdp('Emulation.clearDeviceMetricsOverride').catch(() => {});
   await task.finish({ keep: [] });
@@ -189,11 +226,12 @@ if (!existsSync(resultFile)) skip(`ego-browser did not run the capture: ${(r.std
 const result = JSON.parse(readFileSync(resultFile, 'utf8'));
 rmSync(resultFile);
 if (result.error) { console.log(JSON.stringify(result)); process.exit(1); }
+for (const v of result.viewports) if (v.focusSteps) { v.focus = focusFindings(v.focusSteps, { limit: cfg.tabs }); delete v.focusSteps; }
 writeFileSync(join(cfg.out, 'metrics.json'), JSON.stringify(result, null, 2));
 
 for (const v of result.viewports) {
   const png = readFileSync(join(cfg.out, v.shot)); // PNG header: width and height at bytes 16 and 20
-  console.log(`[${v.width}] ${v.shot} png ${png.readUInt32BE(16)}x${png.readUInt32BE(20)} doc ${v.docWidth}x${v.docHeight} vp ${v.layoutWidth} scale ${v.scale} | contrast fails ${v.contrast.length} (unknown bg ${v.contrastUnknown.length}) | small targets ${v.targets.length} (<44: ${v.targetsAdvisory}) | page h-scroll ${v.overflow.page} offenders ${v.overflow.offenders.length} | clipped ${v.clipped.length} | aria-disabled ${v.ariaDisabled.length} | broken img ${v.brokenImages.length} | console ${v.console.length} | align ${(v.align ?? []).length} | row+button ${(v.rowActions ?? []).length} | network ${v.network.length} (aborted ${v.aborted.length}) | axe ${Array.isArray(v.axe) ? v.axe.length : 'skipped'} | marks ${v.marks.filter(x => x.box).length}/${v.marks.length}`);
+  console.log(`[${v.width}] ${v.shot} png ${png.readUInt32BE(16)}x${png.readUInt32BE(20)} doc ${v.docWidth}x${v.docHeight} vp ${v.layoutWidth} scale ${v.scale} | contrast fails ${v.contrast.length} (unknown bg ${v.contrastUnknown.length}) | small targets ${v.targets.length} (<44: ${v.targetsAdvisory}) | page h-scroll ${v.overflow.page} offenders ${v.overflow.offenders.length} | clipped ${v.clipped.length} | aria-disabled ${v.ariaDisabled.length} | broken img ${v.brokenImages.length} | console ${v.console.length} | align ${(v.align ?? []).length} | row+button ${(v.rowActions ?? []).length} | network ${v.network.length} (aborted ${v.aborted.length}) | form ${(v.formFields ?? []).length} | mouse-only ${(v.pointerOnly ?? []).length} | cls ${v.cls?.score ?? '-'} | focus ${v.focus ? `${v.focus.items.length} (${v.focus.steps} tabs, ${v.focus.reached})` : '-'}${v.textSpacing ? ` | text-spacing clipped ${v.textSpacing.clipped.length}` : ''} | axe ${Array.isArray(v.axe) ? v.axe.length : 'skipped'} | marks ${v.marks.filter(x => x.box).length}/${v.marks.length}`);
 }
 const off = x => Math.abs(x - 1) > 0.01;
 for (const v of result.viewports.filter(v => off(v.browserZoom ?? 1) && !off(v.scale)))

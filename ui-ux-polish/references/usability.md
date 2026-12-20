@@ -1,6 +1,6 @@
 # Easy to see, easy to learn
 
-A screen can pass every measurement and still be hard to use. UI is how it looks (S); UX is how well people get the task done (L, the task walk, D1–D6). This file holds the two judgement axes every mode reports per screen (§1, §3), the task walk that tests them (§2), and six defect types that must be checked on every review (§4).
+A screen can pass every measurement and still be hard to use. UI is how it looks (S); UX is how well people get the task done (L, the task walk, D1–D6). This file holds the two judgement axes every mode reports per screen (§1, §3), the task walk that tests them (§2), six defect types that must be checked on every review (§4) and how the axes cover Nielsen's ten heuristics (§5).
 
 ## 1. Criteria
 
@@ -20,6 +20,10 @@ A screen can pass every measurement and still be hard to use. UI is how it looks
 - **L5 Information structure**: the user finds the screen and the thing they want from the menu or the previous screen without knowing the URL; the current place is visible (title, selected menu, breadcrumb), and the way back is obvious.
 - **L6 Feedback**: every action shows what happened: working (busy state, button disabled while saving), success (message or visible change), failure (message with the next step). A click with no visible change is a defect.
 - **L7 Steps**: the task takes close to the minimum operations; no step that only repeats information, re-asks for known values or makes the user copy something from one screen to another. For a register or create task, count the steps a first-time user takes to finish and every **back-track**: a round trip to another screen to look something up or set it up first, or input lost (error, cancel, reload) that must be typed again.
+- **L8 Control**: the user can get out of what they started: cancel or close on every dialog and step, back to the previous step of a multi-step flow with the input kept, undo (or a confirm) after an action with effect, Esc closes overlays. A step with no way back or out is a defect (Nielsen H3).
+- **L9 Pick, do not recall**: the screen shows the options instead of making the user remember them: choose from a list or search, not type a code or ID copied from another screen; recent and frequent values offered; what was chosen stays visible on the next step (H6).
+- **L10 Efficiency for regulars**: screens used every day by operators let them act on many rows at once (select all, bulk actions), keep filters and sort between visits, and keep the frequent action one click away; Enter submits a form, keyboard works without the mouse (H7). Judge only for screens used repeatedly; a once-a-year screen passes.
+- **L11 Help**: when a screen needs explanation, help sits where the question arises (a line under the field, a link next to the term), and the way to reach a person (contact, help centre) is in the same place on every screen (H10, WCAG 3.2.6).
 
 ## 2. Task walk
 
@@ -28,10 +32,12 @@ Do this when a URL is available, **before reading the code**, as a first-time us
 1. One sentence for the task: "<role> finishes <what>" (an operator refunds one order). If the user gives none, take the job of the screen's primary button and write it in the report.
 2. Start conditions: start URL, account role, data state, width (1440 by default, 390 when phones matter).
 3. Start from the app's first screen or menu, not a deep link, unless the task really starts there (tests L5). Do the task in ego-browser. Screenshot every step (`page.screenshot`) and count operations: clicks, fields filled, selections, scrolls made to search.
-4. After each action, note whether working, success or failure was visible (L6). Record every hesitation: **blocked** (cannot continue alone), **confused** (wrong click, or more than ~2 s searching), **confusing word** (word → expected meaning → what it did).
-5. Mistake test: pick one action that looks irreversible and check for a confirm or undo. Change data only in local or staging test data, never production; if you would rather not change it, stop at the confirm dialog. **Before pressing, read the code** for that button (its handler: a confirm dialog, `window.confirm`, an undo toast). If it has none, do not press it: judge from the code (`file:line`) and record the missing confirm itself as a finding (L4). Pressing a button you expected to stop at a dialog runs it at once.
-6. Afterwards count the minimum operations (someone who knows the path) and compare with the actual count. For a register or create task also count the steps to finish (screens, sections or wizard steps) and the back-tracks (L7); for each back-track write where it happened and why. Many steps or any back-track: propose how to cut them (fill known values, create the missing item inline, keep input after an error, merge steps).
-7. Each blocked or confused point becomes a candidate with source `walk`; triage confirms it with the cause in code (`file:line`).
+4. After each action, note whether working, success or failure was visible (L6), and whether there was a way back or out (L8). Record every hesitation: **blocked** (cannot continue alone), **confused** (wrong click, or more than ~2 s searching), **confusing word** (word → expected meaning → what it did).
+5. Wrong-input test on forms: submit once with one field wrong (bad e-mail, empty required field) and check that the error says what and how, the other values stay, and focus goes to the wrong field (L4, checklist §12). Local or staging only.
+6. Keyboard pass (desktop): repeat the main step with the keyboard only (Tab, Shift+Tab, Enter, Space, Esc). `metrics.json` `focus` gives the Tab order of the first screen; here check what it cannot: menus and dialogs opened from the keyboard, focus after a dialog closes, Enter submitting the form. A step the keyboard cannot do is blocked (WCAG 2.1.1).
+7. Mistake test: pick one action that looks irreversible and check for a confirm or undo. Change data only in local or staging test data, never production; if you would rather not change it, stop at the confirm dialog. **Before pressing, read the code** for that button (its handler: a confirm dialog, `window.confirm`, an undo toast). If it has none, do not press it: judge from the code (`file:line`) and record the missing confirm itself as a finding (L4). Pressing a button you expected to stop at a dialog runs it at once.
+8. Afterwards count the minimum operations (someone who knows the path) and compare with the actual count. For a register or create task also count the steps to finish (screens, sections or wizard steps) and the back-tracks (L7); for each back-track write where it happened and why. Many steps or any back-track: propose how to cut them (fill known values, create the missing item inline, keep input after an error, merge steps).
+9. Each blocked or confused point becomes a candidate with source `walk`; triage confirms it with the cause in code (`file:line`).
 
 Record:
 
@@ -47,6 +53,8 @@ Register/create task: steps <n> (minimum <n>) · back-tracks <n>: <step: where a
 
 Confusing words: | Word | Expected | What it did | Where |
 Mistake test: <action> → confirm yes/no, undo yes/no (shot, or file:line when not pressed)
+Wrong input: <field> → message <…> · values kept yes/no · focus to field yes/no
+Keyboard: done / blocked at step n · focus visible yes/no · Esc closes yes/no
 ```
 
 ## 3. Verdict per screen
@@ -76,3 +84,20 @@ These are defects people fixed by hand after earlier UI passes. Measurements cat
 D1 and D4 are about seeing (S), D3, D5 and D6 about learning (L), D2 sits with S1 and S2. Where a D type overlaps an older rule (D1 with checklist truncation, D6 with chart number formatting), raise **one** finding: `Type` is the D number, `Rule` the older rule.
 
 A D candidate needs evidence like any other (triage.md): for D2 and D5 the data that shows it (rows with the same value, the other screen with the value), for D3 the order seen and the code that sorts. Read data only; do not change it to test.
+
+## 5. Nielsen's ten heuristics
+
+The axes and checks above cover [Nielsen's 10 usability heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/). When a finding fits a heuristic better than an L item, write the heuristic in `Rule` (`H3`); the `Type` column stays D1–D6 or `—`.
+
+| Heuristic | Covered by |
+|---|---|
+| H1 Visibility of system status | L6 Feedback, L5 (current place), D5 status text |
+| H2 Match between system and the real world | L2 Names, D6 number formats, D3 order people expect |
+| H3 User control and freedom | **L8 Control** |
+| H4 Consistency and standards | L1 Consistency, design-quality.md §1 (design system) |
+| H5 Error prevention | L4 Mistakes (prevention half), checklist.md §12 Forms |
+| H6 Recognition rather than recall | **L9 Pick, do not recall**, L3 Next step |
+| H7 Flexibility and efficiency of use | L7 Steps, **L10 Efficiency for regulars** |
+| H8 Aesthetic and minimalist design | S1 Hierarchy, S2 Grouping, D2 not needed |
+| H9 Help users recognise, diagnose and recover from errors | L4 Mistakes (messages and recovery), wrong-input test (§2) |
+| H10 Help and documentation | **L11 Help**, L3 (first-use hint) |

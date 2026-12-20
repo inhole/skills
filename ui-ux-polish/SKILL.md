@@ -9,7 +9,7 @@ Paths below are relative to this skill's folder.
 
 ## Principles
 
-- Scope is UI **and** UX: UI is how the screen looks; UX is how well people find their way, get feedback, avoid mistakes and finish the task in few steps (usability.md L1–L7, task walk, D1–D6).
+- Scope is UI **and** UX: UI is how the screen looks; UX is how well people find their way, get feedback, avoid mistakes and finish the task in few steps (usability.md L1–L11, which cover Nielsen's ten heuristics (§5), task walk, D1–D6).
 - People must find the screen **easy to see** and **easy to learn**. Every mode gives each screen a verdict on both (good / OK / bad) with screenshot evidence ([references/usability.md](references/usability.md) §1, §3).
 - Zero measured defects does not mean good: a screen with perfect contrast can still be bad to learn.
 - Check defect types **D1–D6** on every screen in every mode (usability.md §4) and tag every finding with its type.
@@ -33,12 +33,12 @@ If the request is ambiguous, default to improve and say so in one line; the plan
 
 ## 0b. Task walk (when a URL is available, before step 1)
 
-Before the code review, do the screen's main task in ego-browser as a first-time user and record it (usability.md §2): operations, blocked and confused points, confusing words, one mistake test (read the button's code for a confirm before pressing; no confirm = do not press, record it). A register or create task also gets its step count and back-tracks (another screen visited mid-task, input lost) with a way to cut them; judge the flow, not only each screen. Each blocked or confused point and each back-track is a candidate with source `walk`.
+Before the code review, do the screen's main task in ego-browser as a first-time user and record it (usability.md §2): operations, blocked and confused points, confusing words, a way back or out (L8), one wrong-input submit on forms, a keyboard-only pass on desktop, one mistake test (read the button's code for a confirm before pressing; no confirm = do not press, record it). A register or create task also gets its step count and back-tracks (another screen visited mid-task, input lost) with a way to cut them; judge the flow, not only each screen. Each blocked or confused point and each back-track is a candidate with source `walk`.
 
 ## 1. Code review (static)
 
 1. Read [references/web-interface-guidelines.md](references/web-interface-guidelines.md) in full and apply every rule to the target files, except the English-only rules listed in checklist §7 when the page language is not English. Ignore its "Review these files" header and output section; output follows step 4.
-2. Apply [references/checklist.md](references/checklist.md): contrast from token hex (`node scripts/contrast.mjs <fg> <bg>`), targets, typography, narrow layout, state in URL, feedback states, locale, motion, navigation, charts.
+2. Apply [references/checklist.md](references/checklist.md): contrast from token hex (`node scripts/contrast.mjs <fg> <bg>`), targets, typography, narrow layout and reflow, state, feedback and keyboard, locale, motion, navigation, charts, forms (§12).
 3. Improve mode also applies [references/design-quality.md](references/design-quality.md) §2 (hierarchy, spacing, alignment, states, copy fit). Alignment includes table caption vs header, badge vs text centre, horizontal choices vs the grid above and helper-line indents (§2.2, measured in `metrics.json` `align`).
 4. Run `node scripts/css-dupes.mjs <stylesheets of the screen>` and inspect "+adds" lines: two blocks for one selector merge in the browser.
 5. Check D1–D6 in code (usability.md §4: number cells with `nowrap` + `overflow: hidden`, sort comparators, status→label maps, ad-hoc formatters, `object-fit`).
@@ -49,12 +49,12 @@ Before the code review, do the screen's main task in ego-browser as a first-time
 The browser is ego-browser (Ego Lite); `capture.mjs` drives it, no Playwright. Follow [references/screen-step.md](references/screen-step.md):
 
 ```bash
-node scripts/capture.mjs <url> --out <dir> [--setup login-and-navigate.mjs] [--css "<hide dev overlays>"] [--profile <ego profile>]
+node scripts/capture.mjs <url> --out <dir> --reflow [--setup login-and-navigate.mjs] [--css "<hide dev overlays>"] [--profile <ego profile>]
 ```
 
 A page behind a login: the session must be in an Ego Lite profile. The default profile is used; pick another with `--profile <id or name>` or `UI_UX_POLISH_EGO_PROFILE` (screen-step.md).
 
-Default widths: 1440×900 and 390×844. Then **open every screenshot and look at it**: rendering breakage (distorted icons, overlaps, cut text) is only found this way. Read `metrics.json` and add each measured problem as a candidate (including `align` and `rowActions`). Exit 1 with `"error":"redirected"` means the page sent you to a login page or another origin: do not review that page. A same-origin move (old URL → new URL) is followed and noted as `redirectedFrom` (screen-step.md). For a state the script cannot reach, open the page in ego-browser by hand and evaluate `scripts/measure.js` there; see screen-step.md.
+Default widths: 1440×900 and 390×844; `--reflow` adds 320 and 720 (1440 at 200% zoom) and a text-spacing pass. On desktop widths the script also presses Tab through the page (`focus`), and it records form-field labels (`formFields`), mouse-only controls (`pointerOnly`) and layout shift while loading (`cls`). Then **open every screenshot and look at it**: rendering breakage (distorted icons, overlaps, cut text) is only found this way. Read `metrics.json` and add each measured problem as a candidate (including `align`, `rowActions`, `focus`, `formFields`, `pointerOnly`, `cls` and `textSpacing`). Exit 1 with `"error":"redirected"` means the page sent you to a login page or another origin: do not review that page. A same-origin move (old URL → new URL) is followed and noted as `redirectedFrom` (screen-step.md). For a state the script cannot reach, open the page in ego-browser by hand and evaluate `scripts/measure.js` there; see screen-step.md.
 
 Check D1–D6 on every screenshot (zoom into number cells, thumbnails, status badges, sort order, dates) and against the data shown.
 
@@ -62,7 +62,7 @@ If the script exits 3 (ego-browser missing or not reachable) or there is no URL,
 
 ## 3. Verify every candidate
 
-Per [references/triage.md](references/triage.md): re-check each candidate against the other source (code ↔ screen), mark it confirmed / partial / false-positive with one line of evidence, and rate High / Medium / Low by user impact. Typical false positives: design decisions listed in the project file, exempt elements (disabled, inline links), effects modern browsers no longer have.
+Per [references/triage.md](references/triage.md): re-check each candidate against the other source (code ↔ screen), mark it confirmed / partial / false-positive with one line of evidence, and rate High / Medium / Low by user impact (frequency × impact × persistence, triage.md Severity). Typical false positives: design decisions listed in the project file, exempt elements (disabled, inline links), effects modern browsers no longer have.
 
 ## 4. Report (review mode) or continue (improve mode)
 
@@ -83,3 +83,5 @@ The project's design system is the authority: tokens, components, spacing and ty
 `- YYYY-MM-DD | ui-ux-polish | <유형> | <파일> | 증상 | 재현 | 고칠 방향`
 유형은 `버그`·`놓침` 중 하나이고, 칸 안에는 `|`를 쓰지 않는다. 놓침이면 파일에 잡았어야 할 참조 파일(없으면 SKILL.md), 증상에 사용자가 고친 것, 재현에 나온 상황, 고칠 방향에 더할 점검 항목을 적는다.
 회사·개인 정보(사람·회사·저장소·화면 이름, 주소, 토큰)는 쓰지 않고 일반화해 적는다.
+
+놓침을 고치는 쪽(이 스킬을 고치는 PR)은 [evals/README.md](evals/README.md)의 순서를 따른다: 그 놓침을 재현하는 결함을 `evals/fixtures`와 `evals/expected.json`에 먼저 넣고 지금 스킬이 놓치는 것을 확인한 뒤 고치고, `node scripts/eval-score.mjs`를 다시 돌려 잡는 것과 전후 점수를 PR에 적는다.

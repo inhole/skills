@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>주문 관리</title><link rel="stylesheet" href="_base.css">
+<style>#btn-export:focus{outline:none}
+.menu{position:relative;display:inline-block}.menu .items{display:none;position:absolute;top:100%;left:0;background:#fff;border:1px solid #d0d7de;padding:8px;min-width:160px}
+.menu:hover .items{display:block}
+#status-bar{position:fixed;left:0;right:0;bottom:0;height:96px;background:#24292f;color:#fff;padding:16px}
+.spacer{height:900px}</style></head>
+<body><main>
+<h1>주문 관리</h1>
+<p style="display:flex;gap:8px;flex-wrap:wrap">
+  <button id="btn-refresh">새로 고침</button>
+  <button id="btn-export">내보내기</button>
+  <span class="menu"><button id="menu-btn" tabindex="-1">더 보기 ▾</button><span class="items"><a href="#a">일괄 취소</a><br><a href="#b">일괄 배송</a></span></span>
+  <span id="btn-save" style="display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border:1px solid #57606a;border-radius:6px;cursor:pointer" onclick="location.hash='saved'">저장</span>
+</p>
+<div class="spacer"></div>
+<p><button id="to-top" tabindex="2">맨 위로</button></p>
+<label for="memo">배송 메모</label>
+<input id="memo" name="memo">
+</main>
+<div id="status-bar">선택한 주문 0건</div>
+</body></html>
