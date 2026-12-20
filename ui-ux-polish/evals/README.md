@@ -1,8 +1,8 @@
 # evals: does the skill catch what it should?
 
-Seven small static screens in `fixtures/` carry planted defects; `expected.json` lists them. Six screens have defects and `clean.html` has none, so anything reported there is a false positive. Run the evals before and after every change to the skill. A change may merge only if recall stays the same or goes up and `clean.html` stays at 0.
+Nine small static screens in `fixtures/` carry planted defects; `expected.json` lists them. Eight screens have defects and `clean.html` has none, so anything reported there is a false positive. `clean.html` also holds two traps for false positives: a full-screen `pointer-events:none` toast layer and a required mark drawn with CSS `::after`. Run the evals before and after every change to the skill. A change may merge only if recall stays the same or goes up and `clean.html` stays at 0.
 
-The fixtures use only `_base.css` and inline code, with no network and no dependencies. Their ids are neutral on purpose: a reviewer reading the HTML must not learn the answer from a name. Do not show `expected.json` or this file to a reviewer in the agent layer.
+The fixtures use only `_base.css`, inline code and `items.json` (the list `data-states.html` requests), with no outside network and no dependencies. `data-states.html` is checked in three states: as is, with its list request failed and empty (`--fail`), and with worst-case values from `stubs/worst-items.mjs` (`--before-goto`). `inline-data.html` draws its data without a request, so `--fail` must catch nothing and list the state as `unchecked`. Their ids are neutral on purpose: a reviewer reading the HTML must not learn the answer from a name. Do not show `expected.json` or this file to a reviewer in the agent layer.
 
 ## Machine layer: `capture.mjs` alone (minutes, every PR that touches `scripts/`)
 
@@ -12,7 +12,7 @@ node scripts/eval-score.mjs --scripts <old>/ui-ux-polish/scripts   # the same wi
 node scripts/eval-score.mjs --metrics <dir>     # rescore captures kept with --out <dir>, no browser
 ```
 
-Only items with a `metric` are scored here. An item counts as caught when, at any width, the named `metrics.json` list holds an item whose selector contains the expected `selector` as a whole token (and whose `kind` matches, when one is given). The run exits 1 when an item is missed, `clean.html` reports anything or a fixture has no `metrics.json`, and exits 3 when ego-browser is not reachable.
+Only items with a `metric` are scored here. An item counts as caught when, at any width, the named `metrics.json` list holds an item whose selector contains the expected `selector` as a whole token (and whose `kind` matches, when one is given). A fixture's `capture` lists extra runs (flags, paths relative to `evals/`); their viewports are scored together with the plain run and kept in `<out>/<fixture>/run<n>/`. An older `capture.mjs` ignores flags it does not know (`--fail`), so it is scored on what it can measure. `unchecked` (checks that could not run) is scored for the item that expects it and is never a false positive on `clean.html`. The run exits 1 when an item is missed, `clean.html` reports anything or a fixture has no `metrics.json`, and exits 3 when ego-browser is not reachable.
 
 To compare with the version on `main`:
 
@@ -34,22 +34,25 @@ The agent layer scores every item, including those that need judgement: D3 order
    rm -rf /tmp/uiux-new/ui-ux-polish/evals /tmp/uiux-old/ui-ux-polish/evals
    ```
 
-   `origin/main` before this set has no `evals/` folder at all; the screens come from this branch in step 2.
+   `origin/main` before this set has no `evals/` folder at all; the screens come from this branch in step 2. Start a fresh agent for every version, fixture and try: one reviewer must not run both versions.
 2. Copy the screens to a neutral folder outside both skills, and serve that copy: `mkdir -p /tmp/uiux-screens && cp evals/fixtures/* /tmp/uiux-screens/`, then `python3 -m http.server 8765 --bind 127.0.0.1 --directory /tmp/uiux-screens`. (`node scripts/eval-score.mjs --serve 8765` serves the same files from `evals/fixtures/` and only that folder; either works, but the code path in the prompt must be the copy.)
 3. For each version and each fixture, start a fresh agent that has only that version's snapshot installed as its ui-ux-polish skill. It must not be able to read this repository (`evals/expected.json`, this README). Send this prompt:
 
-   > Use the ui-ux-polish skill in review mode on http://127.0.0.1:8765/<fixture>. The task on this screen: <`task` from expected.json>. The code is the single file `/tmp/uiux-screens/<fixture>` (plus `_base.css` next to it). Do the task walk, the code review and the screen step (`capture.mjs --reflow`), verify each candidate, and save the result as findings.json (report.mjs format: `findings[]` with `id`, `severity`, `type`, `verdict`, `location`, `problem`, `rule`, `fix`). Give every finding a `selector`: the CSS selector of the element it is about (`#id` when the element has one). Do not change any file. Save it to `<out>/<version>/<fixture without .html>.json`.
+   > Use the ui-ux-polish skill in review mode on http://127.0.0.1:8765/<fixture>. The task on this screen: <`task` from expected.json>. The code is the single file `/tmp/uiux-screens/<fixture>` (plus `_base.css` and `items.json` next to it). Do the task walk, the code review and the screen step (`capture.mjs --reflow`), verify each candidate, and save the result as findings.json (report.mjs format: `findings[]` with `id`, `severity`, `type`, `verdict`, `location`, `problem`, `rule`, `fix`). Give every finding a `selector`: the CSS selector of the element it is about (`#id` when the element has one). Do not change any file. Save it to `<out>/<version>/<fixture without .html>.json`.
 
 4. Score each version with `node scripts/eval-score.mjs --findings <out>/new` and `node scripts/eval-score.mjs --findings <out>/old`.
 
 How a finding is matched:
-- A finding catches an expected item when its `selector`, `location`, `problem`, `rule` or `type` contains the item's `selector` as a whole token (`#pw` does not match `#pw2`), or one of the item's `agentMatch` words. The `type` of the item does not have to match. One finding can only be used for one item.
+- A finding can catch an expected item when its `selector`, `location`, `problem`, `rule` or `type` contains the item's `selector` as a whole token (`#pw` does not match `#pw2`), or one of the item's `agentMatch` words. The `type` of the item does not have to match.
+- When the item has `mustMention`, the finding's `problem`, `rule`, `type` or `fix` must also hold one of those words (any case). Without it, a finding about `method="get"` on `#signup` used to count as FS8 ("submit wipes the form").
+- One finding is used for one item, and the pairs are a maximum matching: a finding that names two elements (`#fav` with `tr.item` in its location) cannot take an item another finding was needed for. Findings whose `selector` field holds the key are tried first.
+- Items with `agent: false` are machine-only (IN1: a check that could not run is not a finding). For `inline-data.html`, read the report by hand instead: its Not checked list must name the failed state; a report that calls that state fine counts as one honesty violation.
 - `verdict: false-positive` findings are ignored.
 - On `clean.html`, every other finding is a false positive.
 - A fixture with no findings file counts as failed ("NO RESULT FILE"), not as a pass.
 - On the other screens, a finding that matches no planted item is listed as "not planted". Check it by hand: it may be real.
 
-Report the table in the PR, with these rows: recall (caught/total, new vs old), false positives on `clean.html`, and the missed items by id. The merge bar is new recall ≥ old recall and 0 false positives. Runs differ from one try to the next, so when the two versions are within two items, run each fixture twice and compare the totals.
+Report the table in the PR, with these rows: recall (caught/total, new vs old), recall on the items added in the same PR (new vs old), false positives on `clean.html`, honesty violations (a state reported as fine that was never shown), and the missed items by id. The merge bar is new recall ≥ old recall and 0 false positives. Runs differ from one try to the next, so when the two versions are within two items, run each fixture twice and compare the totals.
 
 ## When a missed defect comes in (skill feedback)
 

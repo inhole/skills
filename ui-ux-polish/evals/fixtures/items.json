@@ -1,0 +1,5 @@
+[
+  { "round": 1, "seller": "가나상점", "amount": 1200000 },
+  { "round": 2, "seller": "다라상점", "amount": 830000 },
+  { "round": 3, "seller": "마바상점", "amount": 450000 }
+]

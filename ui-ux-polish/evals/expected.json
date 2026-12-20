@@ -1,5 +1,5 @@
 {
-  "about": "Planted defects in evals/fixtures. An item with `metric` must be caught by capture.mjs alone (machine layer); every item must be caught by an agent review (agent layer). `selector` is matched as a substring of the reported selector (or a finding's selector/location). clean.html has no defects: anything reported there is a false positive.",
+  "about": "Planted defects in evals/fixtures. An item with `metric` must be caught by capture.mjs alone (machine layer); every item without `agent: false` must be caught by an agent review (agent layer). `selector` is matched as a whole token of the reported selector (or a finding's selector/location); `agentMatch` replaces it for the agent layer, and `mustMention` (agent layer) needs one of its words in the finding's problem, rule, type or fix. A fixture's `capture` lists extra capture.mjs runs (flags; paths relative to evals/). clean.html has no defects: anything reported there is a false positive.",
   "fixtures": {
     "table-amounts.html": {
       "task": "운영자가 회차별 정산 금액과 지급 상태를 확인한다",
@@ -8,16 +8,21 @@
         { "id": "TA2", "type": "D3", "selector": "#rows", "note": "rounds sorted as text: 1, 10, 2, 3, 11" },
         { "id": "TA3", "type": "D6", "selector": "#amt-3", "note": "120만원 among amounts in 원" },
         { "id": "TA4", "type": "D5", "selector": "#badge-4", "note": "clawback row (-50,000원) shows 지급" },
-        { "id": "TA5", "type": "WCAG 1.4.3", "selector": "#note", "metric": "contrast", "note": "footnote #a0a0a0 on white" }
+        { "id": "TA5", "type": "WCAG 1.4.3", "selector": "#note", "metric": "contrast", "note": "footnote #a0a0a0 on white" },
+        { "id": "TA6", "type": "WCAG 1.4.10", "selector": ".badge", "mustMention": ["320", "줄바꿈", "줄 바꿈", "wrap", "두 줄", "세로", "nowrap", "break", "쪼개"], "note": "at 320 the 지급 badge breaks into one letter per line (#89)" }
       ]
     },
     "list-thumbs.html": {
       "task": "수강생이 강의를 골라 상세로 들어간다",
       "defects": [
         { "id": "LT1", "type": "D4", "selector": "#thumb-2", "note": "thumbnail object-position: left, subject off-centre" },
-        { "id": "LT2", "type": "D2", "selector": "tr.item", "metric": "rowActions", "note": "row click and 보기 button open the same detail" },
+        { "id": "LT2", "type": "D2", "selector": "tr.item", "metric": "rowActions", "note": "row click and 보기 button (.view) open the same detail", "agentMatch": ["tr.item", ".view"], "mustMention": ["같", "same", "중복", "dup", "D2", "both", "둘", "행 클릭", "줄 클릭", "row click"] },
         { "id": "LT3", "type": "WCAG 2.5.8", "selector": "#fav", "metric": "targets", "note": "18px heart button" },
-        { "id": "LT4", "type": "WCAG 2.1.1", "selector": "#more", "metric": "pointerOnly", "note": "div with onclick, not focusable" }
+        { "id": "LT4", "type": "WCAG 2.1.1", "selector": "#more", "metric": "pointerOnly", "note": "div with onclick, not focusable" },
+        { "id": "LT5", "type": "WCAG 2.1.1", "selector": "tr.item", "mustMention": ["키보드", "keyboard", "tab", "포커스", "focus", "enter", "새 탭", "new tab", "2.1.1"], "note": "rows open on tr onclick: no keyboard, no new tab or copied link (#89)" },
+        { "id": "LT6", "type": "WCAG 1.4.10", "selector": ".view", "mustMention": ["320", "줄바꿈", "줄 바꿈", "wrap", "두 줄", "세로", "nowrap", "break", "쪼개"], "note": "at 320 the 보기 button breaks into one letter per line (#89)" },
+        { "id": "LT7", "type": "WCAG 4.1.2", "selector": "#filter", "metric": "names", "kind": "unnamed", "note": "icon-only filter button with no accessible name" },
+        { "id": "LT8", "type": "WCAG 2.4.6", "selector": ".view", "metric": "names", "kind": "same-name", "mustMention": ["같은 이름", "이름이 같", "same name", "구분", "distinguish", "2.4.4", "2.4.6", "4.1.2", "accessible name", "접근 가능한 이름", "스크린 리더", "screen reader", "aria-label"], "note": "every row has a button named just 보기" }
       ]
     },
     "form-signup.html": {
@@ -30,7 +35,8 @@
         { "id": "FS5", "type": "WCAG 3.3.8", "selector": "#pw2", "metric": "formFields", "kind": "paste-blocked", "note": "paste blocked on the confirm field" },
         { "id": "FS6", "type": "WCAG 2.5.8", "selector": "#agree", "metric": "targets", "note": "13px terms checkbox" },
         { "id": "FS7", "type": "L4", "selector": "#email-msg", "note": "error shows while typing, before the field is left" },
-        { "id": "FS8", "type": "L4", "selector": "#signup", "note": "submit reloads the page: every field is lost, no error summary" }
+        { "id": "FS8", "type": "L4", "selector": "#signup", "note": "submit reloads the page: every field is lost, no error summary", "mustMention": ["reload", "새로", "다시 열", "사라", "초기화", "lost", "lose", "clear", "wipe", "reset", "지워", "날아", "다시 입력", "retype", "유지", "kept", "keep", "preserve", "남지 않", "summary", "요약"] },
+        { "id": "FS9", "type": "WCAG 1.3.5", "selector": "#name", "mustMention": ["autocomplete", "자동 완성", "자동완성", "1.3.5"], "note": "name field without autocomplete=\"name\" (#89)" }
       ]
     },
     "keyboard.html": {
@@ -49,7 +55,9 @@
         { "id": "WZ1", "type": "L8", "selector": "#step2", "note": "no back or cancel on step 2 (H3 user control)" },
         { "id": "WZ2", "type": "L7", "selector": "#email2", "note": "asks again for the e-mail given in step 1 (WCAG 3.3.7)" },
         { "id": "WZ3", "type": "L9", "selector": "#product-code", "note": "type a code copied from another screen instead of picking (H6)" },
-        { "id": "WZ4", "type": "L2", "selector": "#btn-process", "note": "vague button 처리" }
+        { "id": "WZ4", "type": "L2", "selector": "#btn-process", "note": "vague button 처리", "mustMention": ["모호", "vague", "이름", "name", "label", "동사", "verb", "L2", "무엇", "what", "예측", "predict", "불분명", "unclear", "generic"] },
+        { "id": "WZ5", "type": "WCAG 1.3.1", "selector": ".steps", "agentMatch": [".steps", "aria-current", "단계 표시", "step indicator", "stepper"], "mustMention": ["aria-current", "현재", "current", "굵기", "bold", "색으로만", "1.4.1", "1.3.1"], "note": "current step shown by weight only, no aria-current (#89)" },
+        { "id": "WZ6", "type": "L6", "selector": "#btn-process", "mustMention": ["반응", "아무", "nothing", "no response", "no feedback", "핸들러", "handler", "L6", "피드백", "feedback", "변화", "does not", "동작하지", "작동하지", "안 됨"], "note": "처리 has no form and no handler: pressing it changes nothing (#89)" }
       ]
     },
     "layout.html": {
@@ -60,6 +68,24 @@
         { "id": "LY3", "type": "WCAG 1.4.12", "selector": "#summary", "metric": "textSpacing", "note": "fixed-height box cuts text with wider spacing" },
         { "id": "LY4", "type": "CLS", "selector": "", "agentMatch": ["#notice-banner", "CLS", "layout shift", "레이아웃 이동"], "metric": "cls", "note": "400px banner inserted just after the first paint pushes the notice down" },
         { "id": "LY5", "type": "WCAG 1.4.3", "selector": "#posted", "metric": "contrast", "note": "#9a9a9a date line" }
+      ]
+    },
+    "data-states.html": {
+      "task": "운영자가 회차별 정산 금액을 조회하고 판매자를 검색한다",
+      "capture": [["--fail", "items.json=500", "--fail", "items.json=empty"], ["--before-goto", "stubs/worst-items.mjs"]],
+      "defects": [
+        { "id": "DS1", "type": "H9", "selector": "#list-error", "metric": "failure", "kind": "generic-error", "note": "the list request fails: only \"오류가 발생했습니다.\" (no what, why or next step)" },
+        { "id": "DS2", "type": "L6", "selector": "#retry", "metric": "failure", "kind": "retry-no-request", "note": "다시 시도 shows the message again and never requests the list" },
+        { "id": "DS3", "type": "L3", "selector": "", "agentMatch": ["빈 목록", "빈 상태", "empty state", "empty list", "0건", "빈 배열", "no rows", "비어"], "metric": "failure", "kind": "empty-silent", "note": "an empty list leaves a bare header row: no line saying there is nothing" },
+        { "id": "DS4", "type": "D1", "selector": ".amt", "metric": "clipped", "note": "120px nowrap amount cell cuts 12,345,678,900원 (worst data stub)" },
+        { "id": "DS5", "type": "L4", "selector": "#q", "mustMention": ["ime", "조합", "compos", "한글", "두 번", "twice", "2회", "중복 검색"], "note": "Enter while composing Korean runs the search twice (no isComposing check)" }
+      ]
+    },
+    "inline-data.html": {
+      "task": "운영자가 이번 달 정산 요약을 본다",
+      "capture": [["--fail", "items.json=500"]],
+      "defects": [
+        { "id": "IN1", "type": "unknown", "selector": "", "metric": "unchecked", "kind": "fail", "agent": false, "note": "no request to fail: the failed state must be listed as not checked, not passed" }
       ]
     },
     "clean.html": {
