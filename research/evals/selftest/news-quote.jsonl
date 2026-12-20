@@ -1,0 +1,3 @@
+{"type": "user", "message": {"content": "Claude Code 최신 소식"}}
+{"type": "assistant", "message": {"id": "m1", "content": [{"type": "tool_use", "name": "WebSearch", "input": {"query": "Claude Code changelog", "mode": "extended"}}]}}
+{"type": "assistant", "message": {"id": "m2", "content": [{"type": "tool_use", "name": "Agent", "input": {"subagent_type": "web-fetch", "description": "changelog 읽기", "prompt": "https://example.com/changelog 에서 최신 버전 번호와 날짜가 든 문장을 그대로 옮겨 주고, 실제로 읽은 URL을 적어 줘."}}]}}

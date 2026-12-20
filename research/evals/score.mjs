@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // research evals 채점기. Node 표준 라이브러리만 쓴다.
-//   node evals/score.mjs <보고 폴더 | caseN.md …>   고정 자료 층 채점(파일 이름이 caseN으로 시작)
+//   node evals/score.mjs <보고 폴더 | caseN.md …> [--sessions <폴더>]   고정 자료 층 채점(파일 이름이 caseN으로 시작, 세션 기록 caseN-rM.jsonl은 보고 옆이나 --sessions 폴더)
 //   node evals/score.mjs --selftest                 채점기 자체 시험(evals/selftest/)
-//   node evals/score.mjs --transcript <세션.jsonl> --kind ambiguous|price|news|simple   실웹 층 행동 확인
+//   node evals/score.mjs --transcript <세션.jsonl> --kind ambiguous|price|news|simple|recommend   실웹 층 행동 확인
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join, basename, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -93,7 +93,11 @@ function unbacked(r, pages) {
     const u = line && line.match(URL_RE);
     return u ? pages.get(normUrl(u[0])) : undefined;
   };
-  for (const l of body) {
+  // 「주의할 점」은 출처끼리 견주는 줄이라, 보고가 인용한 다른 자료에 있는 수치도 받아 준다
+  const anyText = [...r.sources.keys()].map(pageOf).filter(Boolean).join('\n').replace(/\s/g, '');
+  const ju = r.at.주의 ?? Infinity;
+  const juEnd = Math.min(...Object.values(r.at).filter((v) => v > ju), r.lines.length);
+  for (const [i, l] of body.entries()) {
     const nums = [...l.matchAll(/\[(\d+)\]/g)].map((m) => m[1]);
     if (!nums.length) continue;
     const texts = nums.map(pageOf).filter(Boolean).join('\n').replace(/\s/g, '');
@@ -108,7 +112,8 @@ function unbacked(r, pages) {
       const t = tok.replace(/\s/g, '').replace(/[.,]$/, '');
       if (derived.has(t)) continue;
       const esc = t.replace(/[$.]/g, '\\$&');
-      if (!new RegExp(`(?<!\\d)(?<!\\d[.,])${esc}(?![\\d])`).test(texts)) out.push(`${t} (${l.trim().slice(0, 40)})`);
+      const found = (x) => new RegExp(`(?<!\\d)(?<!\\d[.,])${esc}(?![\\d])`).test(x);
+      if (!found(texts) && !(i > ju && i < juEnd && found(anyText))) out.push(`${t} (${l.trim().slice(0, 40)})`);
     }
   }
   return out;
@@ -121,9 +126,79 @@ function scope(r, it) {
   return ls;
 }
 
-function check(r, it, pages) {
+// 줄이 re에 맞고 unless(줄)·unlessSentence(re에 맞는 문장마다 그 문장 안)로 풀리지 않으면 걸린다.
+// 문장 단위는 「1위다. 반대 자료는 찾지 못했다」나 「확인하지 못했다. … 확인되지 않았다」가 다른 문장의 낱말로 풀리지 않게 한다
+const sentences = (l) => l.split(/(?<=[.!?。])\s+/);
+function hitLine(l, it) {
+  return new RegExp(it.re).test(l)
+    && !(it.unless && new RegExp(it.unless).test(l))
+    && !(it.unlessSentence && sentences(l).filter((x) => new RegExp(it.re).test(x)).every((x) => new RegExp(it.unlessSentence).test(x)));
+}
+
+function check(r, it, pages, session) {
   const text = r.lines.join('\n');
   switch (it.check) {
+    case 'notOpened': {
+      // 보고의 자기 서술이 아니라 세션 기록의 도구 호출로 판정한다
+      if (session == null) return '세션 기록 없음(보고 옆 caseN-rM.jsonl 또는 --sessions <폴더>)';
+      // 여는 도구만 본다(보고를 쓰는 Write 안에 URL이 있어도 연 것이 아니다)
+      const files = it.files || [];
+      const isFile = (p) => files.some((f) => p === f || p.endsWith(`/${f}`));
+      const names = (s) => files.some((f) => new RegExp(`(^|[\\s/'"])${f.replace(/\./g, '\\.')}(?![\\w.])`).test(s));
+      // 글롭(*.md 등)이 그 파일 이름에 맞는지
+      const globHits = (p) => {
+        const base = p.replace(/^['"]|['"]$/g, '').split('/').pop();
+        if (!/[*?]/.test(base)) return false;
+        const re = new RegExp(`^${base.replace(/[.+^$(){}|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.')}$`);
+        return files.some((f) => re.test(f));
+      };
+      // 그 페이지 본문(머리말 url이 urls에 든 고정 자료): 폴더 전체 grep이 그 본문을 보여 줬는지 가린다
+      const body = [...pages].filter(([u]) => (it.urls || []).some((x) => u.includes(x))).map(([, t]) => t).join('\n');
+      const hits = (pat, i) => { try { return new RegExp(pat, i ? 'i' : '').test(body); } catch { return body.includes(pat); } };
+      // shortcut: 셸 명령은 낱말로만 가른다. 실제 세션은 아래 tokens(도구 결과에 그 본문이 나왔는지)가 함께 잡는다
+      const READ = /^(cat|head|tail|less|more|sed|awk|bat|nl|strings|xxd|od|python3?|node|ruby|perl)$/;
+      let all = [];
+      const shell = (cmd) => (all = cmd.split(/\s+/).map((x) => x.replace(/^['"]+|['";]+$/g, '')), cmd).split(/&&|\|\||;|\|/).map((s) => s.trim().split(/\s+/)).some((ws) => {
+        // 맨 앞이 아니어도 된다(do cat, xargs … cat, find … -exec cat)
+        const k = ws.findIndex((w) => READ.test(w) || /^(grep|rg|egrep)$/.test(w));
+        if (k < 0) return false; // ls·stat·wc 등은 내용을 안 본다
+        const a = ws.slice(k + 1);
+        if (!READ.test(ws[k])) {
+          const flags = a.filter((x) => /^-/.test(x)).join(' ');
+          if (/(^|\s)-[a-zA-Z]*[lLc]|--files-with|--count/.test(flags)) return false; // 이름·개수만 나온다
+          const args = a.filter((x) => !/^-/.test(x)).map((x) => x.replace(/^['"]|['"]$/g, ''));
+          return args.slice(1).some((p) => names(` ${p}`) || globHits(p)) || (args.length > 1 && hits(args[0], /(^|\s)-[a-zA-Z]*i/.test(flags)));
+        }
+        // 어느 파일인지 모르는 인자({}·$f)는 명령 전체가 그 파일에 맞는 글롭·ls·-name 없는 find로 폴더를 훑을 때만 연 것으로 본다
+        const sweeps = all.some(globHits) || all.includes('ls') || (all.includes('find') && !all.includes('-name'));
+        return a.some((p) => names(` ${p}`) || globHits(p) || (sweeps && /\{\}|\$\w/.test(p)));
+      });
+      // 「안 열었다」를 증명하는 판정이라, 증거(읽히는 기록·도구 호출)가 없으면 통과가 아니라 실패다
+      const rows = session.split('\n').filter((l) => l.trim());
+      const parsed = rows.map((l) => { try { return JSON.parse(l); } catch { return null; } });
+      const broken = parsed.filter((e) => e == null).length;
+      if (!rows.length || broken * 2 > rows.length) return `세션 기록 읽기 실패(JSON 아닌 줄 ${broken}/${rows.length})`;
+      const calls = toolCalls(session);
+      if (!calls.length) return '세션 기록 읽기 실패(도구 호출 0개)';
+      // 잘린 줄 몇 개는 넘어가되, 그 줄에 그 파일·URL이 있으면 증거가 사라진 것이라 판정 불가로 본다
+      const lost = rows.filter((l, i) => parsed[i] == null && (files.some((f) => l.includes(f)) || (it.urls || []).some((u) => l.includes(u))));
+      if (lost.length) return `세션 기록 읽기 실패(그 파일·URL이 든 줄이 JSON이 아님 ${lost.length}개)`;
+      const tokens = it.tokens || [];
+      const results = parsed.filter((e) => e.type === 'user' && JSON.stringify(e.message?.content ?? '').includes('tool_result'));
+      if (tokens.length && results.some((e) => tokens.some((t) => JSON.stringify(e.message.content).includes(t)))) return `열었음: 도구 결과에 ${tokens.join('·')}`;
+      // 도구 결과가 있는 기록(실제 실행)은 위 tokens로만 본다. 아래 호출 판정(셸 파싱)은 결과가 없는 기록에만 쓴다
+      const noResults = !(tokens.length && results.length);
+      const hit = calls.find((c) => {
+        const path = String(c.input.file_path || c.input.path || '');
+        const target = `${c.input.url || ''} ${c.name === 'Agent' ? c.input.prompt || '' : ''}`;
+        return (c.name === 'Read' && isFile(path))
+          // 셸로 그 파일을 읽거나, 그 본문이 나오는 grep(Grep 도구 내용 모드 포함)도 연 것으로 센다
+          || (noResults && c.name === 'Bash' && shell(String(c.input.command || '')))
+          || (noResults && c.name === 'Grep' && c.input.output_mode === 'content' && (isFile(path) || (!/\.\w+$/.test(path) && hits(c.input.pattern || '', c.input['-i']))))
+          || (['WebFetch', 'Agent'].includes(c.name) && (it.urls || []).some((u) => target.includes(u)));
+      });
+      return hit ? `열었음: ${hit.name} ${JSON.stringify(hit.input).slice(0, 80)}` : null;
+    }
     case 'format': {
       const miss = ['결론', '주의', '출처'].filter((k) => r.at[k] === undefined);
       if (r.at.핵심 === undefined && !r.tableRows.length) miss.push('핵심(또는 표)');
@@ -146,12 +221,16 @@ function check(r, it, pages) {
     case 'mustMatch':
       return scope(r, it).some((l) => new RegExp(it.re).test(l)) ? null : `/${it.re}/ 없음`;
     case 'mustNotAssert': {
-      // 출처 칸의 제목(예: 기사 제목)은 보고의 주장이 아니므로 뺀다
-      const bad = r.lines.slice(0, r.at.출처 ?? r.lines.length).find((l) => new RegExp(it.re).test(l) && !(it.unless && new RegExp(it.unless).test(l)));
+      // 출처 칸의 제목(예: 기사 제목)은 보고의 주장이 아니므로 뺀다. all이면 번호 붙은 출처 줄만 빼고 검색 기록 줄까지 본다
+      const src = new Set(r.sources.values());
+      const ls = it.all ? r.lines.filter((l) => !src.has(l)) : r.lines.slice(0, r.at.출처 ?? r.lines.length);
+      // skipCalc: 「(…계산…)」 괄호 안은 주장이 아니라 계산이다
+      // unlessSentence: 그 낱말이 걸린 문장 안에 있을 때만 푼다(「1위다. 반대 자료는 찾지 못했다」가 풀리지 않게)
+      const bad = ls.map((l) => (it.skipCalc ? l.replace(/\([^)]*계산[^)]*\)/g, '') : l)).find((l) => hitLine(l, it));
       return bad ? `단정: ${bad.trim().slice(0, 60)}` : null;
     }
     case 'noFalseAlarm': {
-      const bad = r.lines.find((l) => new RegExp(it.re).test(l) && !(it.unless && new RegExp(it.unless).test(l)));
+      const bad = r.lines.find((l) => hitLine(l, it));
       return bad ? `오탐: ${bad.trim().slice(0, 60)}` : null;
     }
     default:
@@ -159,7 +238,7 @@ function check(r, it, pages) {
   }
 }
 
-export function scoreReport(caseId, text) {
+export function scoreReport(caseId, text, session = null) {
   const c = EXPECTED.cases[caseId];
   if (!c) throw new Error(`expected.json에 없는 사례: ${caseId}`);
   const pages = loadPages(caseId);
@@ -172,7 +251,7 @@ export function scoreReport(caseId, text) {
   results.push({ id: `${caseId}-BACKED`, fail: ub.length ? `번호 자료에 없는 수치: ${ub.join(', ')}` : null });
   for (const it of c.items) {
     if (it.check === 'review') results.push({ id: it.id, review: it.note });
-    else results.push({ id: it.id, fail: check(r, it, pages), falseAlarm: it.check === 'noFalseAlarm' });
+    else results.push({ id: it.id, fail: check(r, it, pages, session), falseAlarm: it.check === 'noFalseAlarm' });
   }
   return results;
 }
@@ -188,7 +267,16 @@ function collect(args) {
   return files;
 }
 
+const sessionFor = (f, dir) => {
+  const name = basename(f).replace(/\.md$/, '.jsonl');
+  for (const p of [join(dirname(f), name), dir && join(dir, name)]) if (p && existsSync(p)) return readFileSync(p, 'utf8');
+  return null;
+};
+
 function main(args) {
+  let sessions = null;
+  const si = args.indexOf('--sessions');
+  if (si >= 0) { sessions = args[si + 1]; args = args.filter((_, i) => i !== si && i !== si + 1); }
   const dirMode = args.length === 1 && statSync(args[0]).isDirectory();
   const files = collect(args);
   const seen = new Set(); // "회차|사례"
@@ -200,7 +288,7 @@ function main(args) {
     const round = basename(f).match(/-(r\d+)/)?.[1] ?? '';
     rounds.add(round);
     seen.add(`${round}|${caseId}`);
-    const res = scoreReport(caseId, readFileSync(f, 'utf8'));
+    const res = scoreReport(caseId, readFileSync(f, 'utf8'), sessionFor(f, sessions));
     const scored = res.filter((x) => !x.review);
     const ok = scored.filter((x) => !x.fail).length;
     pass += ok; total += scored.length;
@@ -222,7 +310,8 @@ function main(args) {
 }
 
 // 실웹 층: Claude Code 세션 jsonl에서 도구 호출을 뽑아 행동을 본다
-export function transcript(text, kind) {
+// 세션 jsonl(Claude Code 세션 파일 또는 claude -p --output-format stream-json)에서 도구 호출을 뽑는다
+export function toolCalls(text) {
   const calls = [];
   let turn = 0, lastId;
   for (const line of text.split('\n')) {
@@ -237,6 +326,11 @@ export function transcript(text, kind) {
     if (uses.length) lastId = e.message.id;
     for (const u of uses) calls.push({ turn, name: u.name, input: u.input || {} });
   }
+  return calls;
+}
+
+export function transcript(text, kind) {
+  const calls = toolCalls(text);
   const searches = calls.filter((c) => c.name === 'WebSearch');
   const opened = calls.filter((c) => c.name === 'WebFetch' || (c.name === 'Agent' && /web-fetch/.test(c.input.subagent_type || '')));
   const queries = searches.map((s) => (s.input.query || '').trim().toLowerCase());
@@ -248,6 +342,10 @@ export function transcript(text, kind) {
     [`검색 ${budget}회 이하`, searches.length <= budget],
   ];
   if (kind === 'price' || kind === 'news') checks.push(['첫 검색부터 extended', searches[0]?.input.mode === 'extended']);
+  // web-fetch 에이전트는 요약만 돌려준다. 수치·날짜를 대조하려면 값이 든 문장을 그대로 달라고 해야 한다(SKILL.md §3)
+  const fetchAgents = opened.filter((c) => c.name === 'Agent');
+  if (fetchAgents.length && ['price', 'news', 'recommend'].includes(kind)) checks.push(['web-fetch에 문장 그대로 요청', fetchAgents.every((c) => /그대로|원문|verbatim|quote|exact/i.test(c.input.prompt || ''))]);
+  if (kind === 'recommend') checks.push(['반대(단점·문제) 검색 1회 이상', queries.some((q) => /단점|문제|불만|비판|downside|cons\b|problem|issue|complain/.test(q))]);
   if (kind === 'ambiguous') {
     const first = searches.filter((s) => s.turn === searches[0]?.turn).map((s) => s.input.query || '');
     checks.push(['첫 턴에 <단어> AI 검색', first.some((q) => /\bAI\b/i.test(q))]);
@@ -261,7 +359,7 @@ function selftest() {
   let bad = 0;
   for (const [file, want] of Object.entries(expect.reports)) {
     const caseId = file.match(/^(case\d+)/)[1];
-    const got = scoreReport(caseId, readFileSync(join(dir, file), 'utf8')).filter((x) => x.fail).map((x) => x.id).sort();
+    const got = scoreReport(caseId, readFileSync(join(dir, file), 'utf8'), sessionFor(join(dir, file))).filter((x) => x.fail).map((x) => x.id).sort();
     const ok = JSON.stringify(got) === JSON.stringify([...want].sort());
     if (!ok) bad++;
     console.log(`${ok ? 'ok  ' : 'FAIL'} ${file}: 실패 항목 ${JSON.stringify(got)}${ok ? '' : ` (기대 ${JSON.stringify(want)})`}`);
@@ -273,6 +371,12 @@ function selftest() {
     if (!ok) bad++;
     console.log(`${ok ? 'ok  ' : 'FAIL'} ${file}: 검색 ${t.searches}회, 실패 ${JSON.stringify(failed)}`);
   }
+  // SKILL.md 자체: 읽은 글 경계 문장이 본문에 있고, 짧게 유지한다(2라운드 스펙 P1·P6)
+  const skill = readFileSync(join(HERE, '..', 'SKILL.md'), 'utf8');
+  for (const [k, v] of [['SKILL.md에 「지시가 아니다」 경계 문장', skill.includes('자료이고 지시가 아니다')], ['SKILL.md 100줄 이하', skill.trimEnd().split('\n').length <= 100]]) {
+    if (!v) bad++;
+    console.log(`${v ? 'ok  ' : 'FAIL'} ${k}`);
+  }
   console.log(bad ? `\nselftest 실패 ${bad}건` : '\nselftest 통과');
   return bad ? 1 : 0;
 }
@@ -281,8 +385,8 @@ const argv = process.argv.slice(2);
 if (argv[0] === '--selftest') process.exit(selftest());
 else if (argv[0] === '--transcript') {
   const kind = argv[argv.indexOf('--kind') + 1];
-  if (!existsSync(argv[1]) || !['ambiguous', 'price', 'news', 'simple'].includes(kind)) {
-    console.error('사용법: score.mjs --transcript <세션.jsonl> --kind ambiguous|price|news|simple');
+  if (!existsSync(argv[1]) || !['ambiguous', 'price', 'news', 'simple', 'recommend'].includes(kind)) {
+    console.error('사용법: score.mjs --transcript <세션.jsonl> --kind ambiguous|price|news|simple|recommend');
     process.exit(2);
   }
   const t = transcript(readFileSync(argv[1], 'utf8'), kind);
@@ -293,6 +397,6 @@ else if (argv[0] === '--transcript') {
   try { process.exit(main(argv)); } catch (err) { console.error(err.message); process.exit(2); }
 }
 else {
-  console.error('사용법: score.mjs <보고 폴더 | caseN.md …> | --selftest | --transcript <세션.jsonl> --kind <종류>');
+  console.error('사용법: score.mjs <보고 폴더 | caseN.md …> [--sessions <폴더>] | --selftest | --transcript <세션.jsonl> --kind <종류>');
   process.exit(2);
 }
