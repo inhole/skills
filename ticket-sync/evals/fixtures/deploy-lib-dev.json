@@ -1,0 +1,6 @@
+{
+ "service": "lib",
+ "env": "dev",
+ "revision": "@lib:main",
+ "status": "VERIFIED"
+}

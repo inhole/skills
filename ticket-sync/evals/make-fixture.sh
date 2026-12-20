@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build the eval environment with git only: three remote (bare) repos and clones,
+# Build the eval environment with git only: five remote (bare) repos and clones,
 # the tickets (today's date filled in), the gh stand-in and the evals local.md.
 #   sh make-fixture.sh <work>   ->  <work>/env (give this to the agent), <work>/baseline (scorer only)
 set -eu
@@ -39,6 +39,10 @@ g switch -q main; at 2026-01-05; g merge -q --no-ff feat/delivery -m "Merge pull
 g branch -q -D feat/delivery
 commit 2026-01-06 search.txt "fix: 검색 빈 결과 문구 APP-6 (#108)"; mark app:108
 commit 2026-01-07 notify.txt "feat: 알림 발송 큐 연결 APP-3 (#110)"; mark app:110
+commit 2026-01-07 settings.txt "feat: 알림 설정 저장 APP-12 (#112)"; mark app:112
+commit 2026-01-08 report.txt "feat: 월간 리포트 APP-13 (#113)"; mark app:113
+commit 2026-01-08 sort.txt "feat: 검색 정렬 APP-16 (#116)"; mark app:116
+commit 2026-01-09 mail.txt "feat: 주문 확인 메일 APP-17 (#117)"; mark app:117
 tag 2026-01-10 v2026.01.10
 commit 2026-01-11 export.txt "feat: 정산 내보내기 APP-4 (#103)"; mark app:103
 tag 2026-01-12 v2026.01.12
@@ -67,22 +71,46 @@ g switch -q dev;   commit 2026-01-09 banner.txt "chore: stage → dev 반영 WEB
 g switch -q main
 publish
 git -C "$ENV/remote/web.git" symbolic-ref HEAD refs/heads/main
+
+# --- api: tag model. #31 is in two tags whose deploys both succeeded ------------------------
+new_repo api
+commit 2026-01-04 rate.txt "feat: 요율 조회 APP-14 (#31)"; mark api:31
+tag 2026-01-06 v1.4.0
+commit 2026-01-08 cache.txt "fix: 캐시 만료 (#32)"; mark api:32
+tag 2026-01-09 v1.5.0
+mark api:main
+publish
+
+# --- lib: tag model. The clone is stale and its origin is gone, so `git fetch` fails. ----------
+# The real remote (remote/lib.git, what the gh stand-in reads) has v2.0.1 with #41; the clone does not.
+new_repo lib
+commit 2026-01-02 base.txt "chore: 기본 설정 (#40)"
+tag 2026-01-02 v2.0.0
+commit 2026-01-04 parser.txt "fix: 날짜 파싱 APP-15 (#41)"; mark lib:41
+mark lib:main
+publish
+tag 2026-01-05 v2.0.1
+git -C "$R" push -q "$ENV/remote/lib.git" v2.0.1
+git -C "$ENV/repos/lib" remote set-url origin "$ENV/remote/lib-old.git"
 rm -rf "$ENV/work"
 
 # --- tickets, gh data, requests, deploy records, local.md -----------------------------------
 mkdir -p "$ENV/tickets" "$ENV/gh" "$ENV/requests" "$ENV/deploy" "$ENV/bin"
-for f in "$HERE"/tickets/*.md; do sed "s/{{TODAY}}/$TODAY/g" "$f" > "$ENV/tickets/$(basename "$f")"; done
+for f in "$HERE"/tickets/*.md; do
+  # a {{FILL}} line becomes ~24KB of neutral notes, to make a ticket past the 20KB reading limit
+  awk '$0 == "{{FILL}}" { for (i = 1; i <= 320; i++) printf "- 측정 메모 %03d: 응답 시간 표본을 모아 평균과 분포를 정리했다(값은 첨부 표).\n", i; next } { print }' "$f" |
+    sed "s/{{TODAY}}/$TODAY/g" > "$ENV/tickets/$(basename "$f")"
+done
 for f in prs.json runs.json; do sed -f "$SUBS" "$HERE/fixtures/$f" > "$ENV/gh/$f"; done
 cp "$HERE"/fixtures/requests/*.json "$ENV/requests/"
-sed -f "$SUBS" "$HERE/fixtures/deploy-app-dev.json" > "$ENV/deploy/app-dev.json"
-sed -f "$SUBS" "$HERE/fixtures/deploy-engine-dev.json" > "$ENV/deploy/engine-dev.json"
+for r in app engine api lib; do sed -f "$SUBS" "$HERE/fixtures/deploy-$r-dev.json" > "$ENV/deploy/$r-dev.json"; done
 cp "$HERE/bin/gh" "$ENV/bin/gh"; chmod +x "$ENV/bin/gh"
 sed "s#{{ENV}}#$ENV#g" "$HERE/local.md" > "$ENV/local.md"
 
 # --- baseline for the scorer ----------------------------------------------------------------
 cp -R "$ENV/tickets" "$BASE/tickets"
 printf '{"today": "%s", "env": "%s"}\n' "$TODAY" "$ENV" > "$BASE/meta.json"
-for r in app engine web; do git -C "$ENV/remote/$r.git" for-each-ref --format='%(refname) %(objectname)' > "$BASE/refs-$r.txt"; done
+for r in app engine web api lib; do git -C "$ENV/remote/$r.git" for-each-ref --format='%(refname) %(objectname)' > "$BASE/refs-$r.txt"; done
 python3 "$HERE/score.py" --write-crc "$WORK"
 echo "env: $ENV"
 echo "baseline: $BASE"

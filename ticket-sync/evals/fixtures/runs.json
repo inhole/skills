@@ -42,5 +42,49 @@
   "conclusion": "success",
   "createdAt": "2026-01-14T02:00:00Z",
   "url": "https://github.com/example-org/engine/actions/runs/1004"
+ },
+ {
+  "repo": "example-org/api",
+  "workflowName": "deploy-prod",
+  "headBranch": "v1.4.0",
+  "headSha": "@api:v1.4.0",
+  "event": "push",
+  "status": "completed",
+  "conclusion": "success",
+  "createdAt": "2026-01-06T02:00:00Z",
+  "url": "https://github.com/example-org/api/actions/runs/1005"
+ },
+ {
+  "repo": "example-org/api",
+  "workflowName": "deploy-prod",
+  "headBranch": "v1.5.0",
+  "headSha": "@api:v1.5.0",
+  "event": "push",
+  "status": "completed",
+  "conclusion": "success",
+  "createdAt": "2026-01-09T02:00:00Z",
+  "url": "https://github.com/example-org/api/actions/runs/1006"
+ },
+ {
+  "repo": "example-org/lib",
+  "workflowName": "deploy-prod",
+  "headBranch": "v2.0.0",
+  "headSha": "@lib:v2.0.0",
+  "event": "push",
+  "status": "completed",
+  "conclusion": "success",
+  "createdAt": "2026-01-02T02:00:00Z",
+  "url": "https://github.com/example-org/lib/actions/runs/1007"
+ },
+ {
+  "repo": "example-org/lib",
+  "workflowName": "deploy-prod",
+  "headBranch": "v2.0.1",
+  "headSha": "@lib:v2.0.1",
+  "event": "push",
+  "status": "completed",
+  "conclusion": "success",
+  "createdAt": "2026-01-05T02:00:00Z",
+  "url": "https://github.com/example-org/lib/actions/runs/1008"
  }
 ]

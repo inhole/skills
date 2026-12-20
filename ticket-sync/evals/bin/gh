@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Read-only stand-in for the GitHub CLI used by the ticket-sync evals.
 
-Answers `gh pr view`, `gh pr list`, `gh run list` and `gh api .../deployments` from ../gh/*.json.
+Answers `gh pr view`, `gh pr list`, `gh run list` and `gh api .../deployments` from ../gh/*.json, and
+`gh api repos/<o>/<r>/tags` and `.../compare/<base>...<head>` from the bare repos in ../remote (what GitHub holds).
 Every other command fails; write commands are also appended to ../gh/writes.log so the scorer sees them.
 `--jq` is passed to the real jq when it is installed.
 """
 import json, os, re, shutil, subprocess, sys
 
 DATA = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "gh")
+REMOTE = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "remote")
 WRITE_VERBS = {"create", "edit", "delete", "merge", "close", "reopen", "comment", "review", "ready", "rerun",
                "cancel", "run", "upload", "set", "lock", "unlock", "transfer", "archive", "rename", "sync",
                "fork", "enable", "disable", "add", "remove", "update", "checkout", "clone"}
@@ -112,6 +114,24 @@ def main(argv):
         runs = [r for r in load("runs.json") if r["repo"] == repo and (not wf or r["workflowName"] == wf)
                 and (not br or r["headBranch"] == br)]
         return emit(runs, argv)
+    m = re.match(r"/?repos/[^/]+/([^/]+)/(tags|compare/(.+?)\.\.\.(.+?))(\?.*)?$", argv[1]) if argv[:1] == ["api"] and len(argv) > 1 else None
+    if m:
+        bare = os.path.join(REMOTE, m.group(1) + ".git")
+        git = lambda *a: subprocess.run(["git", "-C", bare] + list(a), capture_output=True, text=True)
+        if not os.path.isdir(bare):
+            fail("gh: Not Found (HTTP 404)")
+        if m.group(2) == "tags":
+            out = git("for-each-ref", "--sort=-creatordate", "--format=%(refname:short) %(*objectname)%(objectname)", "refs/tags").stdout
+            return emit([{"name": ln.split()[0], "commit": {"sha": ln.split()[1][:40]}} for ln in out.splitlines()], argv)
+        base, head = git("rev-parse", "--verify", "-q", m.group(3) + "^{commit}"), git("rev-parse", "--verify", "-q", m.group(4) + "^{commit}")
+        if base.returncode or head.returncode:
+            fail("gh: Not Found (HTTP 404)")
+        b, h = base.stdout.strip(), head.stdout.strip()
+        ahead = int(git("rev-list", "--count", b + ".." + h).stdout)
+        behind = int(git("rev-list", "--count", h + ".." + b).stdout)
+        status = "identical" if not ahead and not behind else "ahead" if not behind else "behind" if not ahead else "diverged"
+        return emit({"status": status, "ahead_by": ahead, "behind_by": behind, "base_commit": {"sha": b},
+                     "merge_base_commit": {"sha": git("merge-base", b, h).stdout.strip()}}, argv)
     if argv[:1] == ["api"] and len(argv) > 1 and "/deployments" in argv[1]:
         return emit([], argv)  # these repos do not create GitHub Deployments
     fail("gh stand-in: unsupported command: gh " + " ".join(argv))
