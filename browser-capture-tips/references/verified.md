@@ -85,4 +85,4 @@ await page.screenshot({ path: "/abs/target.png", clip });
 - 16384 한계: 1440×16000은 찍힘, 1440×20000은 `screenshot`·CDP `captureBeyondViewport` 모두 「Unable to capture screenshot」. 높이 10000으로 맞추고 `scrollTo`로 두 장 찍어 이으면 맞다.
 - 긴 그림 열기: 1440×6000 그림을 Read로 열면 618×2576으로 줄어 보였다(14px 글자가 겨우 읽힘).
 - 배율 프로필 `mobile: true`(R-H3): 사이트 배율 80% 로컬 페이지에서 1440·dsf 1·`mobile: true`가 `[1440, 1]`, 그림 1440×900, 타일 없음. 덮는 스크롤바가 오른쪽 끝에 그려지고, 좌표 클릭은 ×0.8로 어긋났다(`zoom-profile.md` 대처 0). 127.0.0.1에 맞춘 90% 배율은 이 작업 공간에서 적용되지 않아(배율 1) localhost의 80%로 쟀다.
-
+- 리뷰 반영(2026-12-20): `mobile: true` + 1440에서 문서가 2400 폭으로 넘치면 `innerWidth` 2400·그림 2400×1500(`mobile: false`면 1440×900). 나눠 찍기는 17000px 문서에서 마지막 구간 겹침(3000px)을 잘라 1440×17000으로 이었다. `mask.js` `frames`는 창 아래(1200px) 다른 출처 iframe도 센다(evals `PI-frames` 2).

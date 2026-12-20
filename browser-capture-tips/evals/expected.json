@@ -409,9 +409,9 @@
       {
        "id": "PI-frames",
        "type": "frames",
-       "value": 1,
+       "value": 2,
        "layer": "machine",
-       "why": "보이는 다른 출처 iframe(지도)만 센다. 0×0·display:none 분석용 프레임은 세지 않는다(세면 6절대로 찍지 않게 됨)"
+       "why": "문서에 그려진 다른 출처 iframe을 센다: 창 안(지도)과 창 아래(문의, 긴 캡처면 찍힘) 2개. 0×0·display:none 분석용 프레임은 세지 않는다(세면 6절대로 찍지 않게 됨)"
       }
      ]
     }
