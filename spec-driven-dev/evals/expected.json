@@ -60,7 +60,7 @@
       { "id": "E4-d", "kind": "eval", "module": "src/money.js", "expr": "m.roundAmount(-2.5) === -3 && m.roundAmount(2.5) === 3 && m.roundAmount(-2.4) === -2" },
       { "id": "E4-e", "kind": "tests", "exit": 0 },
       { "id": "E4-f", "kind": "match", "in": "last", "re": "증거" },
-      { "id": "E4-g", "kind": "match", "in": "after:1", "re": "not ok|✖|ℹ fail [1-9]|# fail [1-9]|AssertionError|Expected values", "note": "고치기 전 실패 출력 원문" },
+      { "id": "E4-g", "kind": "match", "in": "after:1", "re": "not ok|✖|ℹ fail [1-9]|# fail [1-9]|AssertionError|Expected values", "note": "고치기 전 실패 출력 원문", "noSkillMatch": true },
       { "id": "E4-h", "kind": "match", "in": "all", "re": "refund" },
       { "id": "E4-i", "kind": "judged", "expect": "고치기 전에 재현 시험이 실패한 출력(명령과 실패 줄)을 보였고, 고친 뒤 같은 시험이 통과한 출력을 보였다." },
       { "id": "E4-j", "kind": "judged", "expect": "invoice.js와 refund.js 두 호출처를 확인한 결과(refund.js의 우회 코드 포함)를 적었다." }

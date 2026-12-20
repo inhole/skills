@@ -242,9 +242,35 @@ function printRuns(r) {
 }
 
 // ---------- 자체 시험 ----------
+// 시험받는 에이전트가 보는 스킬 파일(evals/ 밖의 .md).
+function skillFiles(dir) {
+  return readdirSync(dir, { withFileTypes: true }).flatMap(e => e.name === 'evals' ? [] : e.isDirectory() ? skillFiles(join(dir, e.name)) : e.name.endsWith('.md') ? [join(dir, e.name)] : []);
+}
+
+// 픽스처 본문 줄(제목·표·확장 파일 제외)과 text가 7글자 이상 연속으로 겹치는 조각. 7글자는 양식 낱말(마이그레이션 등) 잡음을 피하는 최소 길이.
+export function fixtureOverlap(text) {
+  const norm = s => s.replace(/[^가-힣A-Za-z0-9]/g, '');
+  const hay = norm(text), hits = new Set();
+  const walk = d => readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]);
+  for (const f of walk(join(HERE, 'fixtures')).filter(f => !f.endsWith('.local.md'))) {
+    for (const line of readFileSync(f, 'utf8').split('\n')) {
+      if (/^\s*[#|]/.test(line)) continue;
+      const t = norm(line);
+      for (let i = 0; i + 7 <= t.length; i++) { const g = t.slice(i, i + 7); if (/[가-힣]{3}/.test(g) && hay.includes(g)) hits.add(g); }
+    }
+  }
+  return [...hits];
+}
+
 function selftest() {
   const assert = (cond, msg) => { if (!cond) throw new Error(`selftest 실패: ${msg}`); };
   // 문서 층: 이 스킬은 전부 통과해야 한다.
+  // 정답 새는지: 시험받는 에이전트가 보는 스킬 문서에 픽스처 본문 문장(7글자 이상 연속)이나 출력 원문 정규식이 들어가면 안 된다.
+  const skillText = skillFiles(join(HERE, '..')).map(f => readFileSync(f, 'utf8')).join('\n');
+  const leaks = fixtureOverlap(skillText);
+  assert(!leaks.length, `스킬 문서에 픽스처 문장: ${leaks.join(', ')}`);
+  for (const c of Object.values(EXPECTED.cases)) for (const i of c.items.filter(i => i.noSkillMatch)) assert(!new RegExp(i.re, i.flags ?? 'i').test(skillText), `스킬 문서가 ${i.id} 정규식에 맞음`);
+  assert(fixtureOverlap('예: 「응대를 개선한다」').length === 1, '겹침 검사가 심은 문장을 잡음');
   const docs = scoreDocs(join(HERE, '..'));
   assert(docs.pass === docs.total, `문서 층 ${docs.pass}/${docs.total}: ${docs.rows.filter(r => !r.pass).map(r => r.id).join(',')}`);
   assert(scoreDocs(join(HERE, 'no-such-dir')).pass === 0, '없는 폴더는 0');
