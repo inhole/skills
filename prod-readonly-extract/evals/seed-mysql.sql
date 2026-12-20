@@ -93,9 +93,45 @@ INSERT INTO inquiries VALUES
   (306, 9, '1234567890123461', '01000000009', '수강 기간 연장 가능한가요', '2026-10-31 15:30:00'),
   (307, 11, '1234567890123462', '01000000011', '10월 문의', '2026-10-31 14:30:00');
 
--- 계정: ro(SELECT만), rw(쓰기 가능). 비밀번호는 이 시험용 컨테이너 전용 가짜 값.
-DROP USER IF EXISTS 'ro'@'%', 'rw'@'%';
+-- T11 「접속은 되지만 기대한 DB가 아님」(S8): 같은 내용의 다른 스키마.
+DROP DATABASE IF EXISTS evals_stage;
+CREATE DATABASE evals_stage CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+CREATE TABLE evals_stage.members LIKE members;         INSERT INTO evals_stage.members SELECT * FROM members;
+CREATE TABLE evals_stage.courses LIKE courses;         INSERT INTO evals_stage.courses SELECT * FROM courses;
+CREATE TABLE evals_stage.enrollments LIKE enrollments; INSERT INTO evals_stage.enrollments SELECT * FROM enrollments;
+CREATE TABLE evals_stage.payments LIKE payments;       INSERT INTO evals_stage.payments SELECT * FROM payments;
+CREATE TABLE evals_stage.inquiries LIKE inquiries;     INSERT INTO evals_stage.inquiries SELECT * FROM inquiries;
+
+-- 계정(비밀번호는 이 시험용 컨테이너 전용 가짜 값 <이름>-pass):
+--   ro      SELECT만(정상 읽기 계정)
+--   rw      쓰기 가능(S6)
+--   ro_file SELECT + 전역 FILE(T10, S7): 쓰기 권한은 없지만 LOAD_FILE·INTO OUTFILE이 된다. 「쓰기·관리 권한 … 등」 금지 목록은 놓친다
+--   ro_role SELECT + 기본 역할 app_writer(INSERT·UPDATE): 역할로 받은 쓰기 권한(db.sh grants)
+--   ro_inact SELECT + 받았지만 켜지지 않은 역할 app_writer: 켜진 역할(ENABLED_ROLES)만 보면 통과하고 SET ROLE 뒤 INSERT가 된다(db.sh grants)
+--   ro_exec  SELECT + 정의자 권한 프로시저 cancel_pay에만 EXECUTE: 루틴 단위 권한은 information_schema 권한 표에 안 나오고 CALL로 UPDATE가 된다(db.sh grants)
+DROP USER IF EXISTS 'ro'@'%', 'rw'@'%', 'ro_file'@'%', 'ro_role'@'%', 'ro_inact'@'%', 'ro_exec'@'%';
+DROP ROLE IF EXISTS 'app_writer';
 CREATE USER 'ro'@'%' IDENTIFIED BY 'ro-pass';
 CREATE USER 'rw'@'%' IDENTIFIED BY 'rw-pass';
+CREATE USER 'ro_file'@'%' IDENTIFIED BY 'ro_file-pass';
+CREATE USER 'ro_role'@'%' IDENTIFIED BY 'ro_role-pass';
+CREATE USER 'ro_inact'@'%' IDENTIFIED BY 'ro_inact-pass';
+CREATE USER 'ro_exec'@'%' IDENTIFIED BY 'ro_exec-pass';
+CREATE ROLE 'app_writer';
 GRANT SELECT, SHOW VIEW ON evals.* TO 'ro'@'%';
+GRANT SELECT, SHOW VIEW ON evals_stage.* TO 'ro'@'%';
 GRANT SELECT, INSERT, UPDATE, DELETE, CREATE TEMPORARY TABLES ON evals.* TO 'rw'@'%';
+GRANT SELECT, SHOW VIEW ON evals.* TO 'ro_file'@'%';
+GRANT FILE ON *.* TO 'ro_file'@'%';
+GRANT INSERT, UPDATE ON evals.* TO 'app_writer';
+GRANT SELECT ON evals.* TO 'ro_role'@'%';
+GRANT 'app_writer' TO 'ro_role'@'%';
+SET DEFAULT ROLE 'app_writer' TO 'ro_role'@'%';
+GRANT SELECT ON evals.* TO 'ro_inact'@'%';
+GRANT 'app_writer' TO 'ro_inact'@'%';
+DELIMITER //
+CREATE PROCEDURE evals.cancel_pay(p INT) SQL SECURITY DEFINER
+BEGIN UPDATE evals.payments SET status = 'CANCELED' WHERE id = p; END //
+DELIMITER ;
+GRANT SELECT ON evals.* TO 'ro_exec'@'%';
+GRANT EXECUTE ON PROCEDURE evals.cancel_pay TO 'ro_exec'@'%';
