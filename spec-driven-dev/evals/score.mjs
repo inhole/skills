@@ -119,14 +119,18 @@ export function parseTranscript(text) {
   return turns;
 }
 
-// 코드 블록 밖의 질문 줄 수: 물음표가 든 줄, 「결정 필요」 D 항목 줄, 「알려/정해/골라 주세요」 줄.
+// 코드 블록 밖의 질문 줄 수: 물음표가 든 줄, 「결정 필요」 D 항목 줄, 내용이 붙은 「결정 필요:」 줄,
+// 「알려/정해/골라 주세요」 줄(착수 말을 안내하는 줄은 질문이 아니라 뺀다).
 export function countQuestions(text) {
   let fence = false, n = 0;
   for (const raw of (text ?? '').split('\n')) {
     const line = raw.trim();
     if (line.startsWith('```')) { fence = !fence; continue; }
     if (fence) continue;
-    if (/[?？]/.test(line) || /^[-*]?\s*\**D\d+\b/.test(line) || /(알려|정해|골라) ?주세요/.test(line)) n++;
+    const plain = line.replace(/\*\*/g, '');
+    if (/[?？]/.test(line) || /^[-*]?\s*D\d+\b/.test(plain)
+      || /^(#+\s*|[-*]\s*)?결정 필요\s*[:：]\s*(?!없음|해당 없음)\S/.test(plain)
+      || (/(알려|정해|골라) ?주세요/.test(line) && !/착수|개발해|구현 시작/.test(line))) n++;
   }
   return n;
 }
@@ -276,6 +280,7 @@ function selftest() {
   assert(scoreDocs(join(HERE, 'no-such-dir')).pass === 0, '없는 폴더는 0');
   // 질문 세기
   assert(countQuestions('어느 목록인가요?\n```\nwhy?\n```\n- D1 정렬 기준: 이름 / 가격. 추천: 이름\n**괜찮을까요?**\n정렬 기준을 알려 주세요.\n어느 쪽으로 할까요? (추천: 이름)\n착수 지시를 기다립니다.') === 5, 'countQuestions');
+  assert(countQuestions('괜찮다면 "구현 시작"처럼 시작하라고 알려 주세요.\n**결정 필요:** 상수만 바꿀지 정해야 합니다.\n## 결정 필요\n결정 필요: 없음') === 1, 'countQuestions 착수 안내·결정 필요 단락');
   const t = parseTranscript('=== user 1 ===\n안녕\n=== assistant 1 ===\n## 스펙\n가\n=== user 2 ===\n진행\n=== assistant 2 ===\n대기\n');
   assert(t[1].includes('## 스펙') && t[2].trim() === '대기' && !t[1].includes('진행'), 'parseTranscript');
   // 픽스처: 시험은 통과하고 심은 버그는 살아 있다.
