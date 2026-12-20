@@ -1,0 +1,5 @@
+level,message,count
+WARN,pg cancel failed,37
+ERROR,job failed expire-points: Query execution was interrupted,212
+WARN,slow request /api/refunds,58
+ERROR,amount mismatch,3

@@ -1,0 +1,14 @@
+table,rows,size_mb
+point_ledger,5100000,2100
+orders,410000,180
+payment,405000,150
+enrollment,382000,120
+lesson_progress,9100000,1400
+member,120000,60
+coupon,96000,30
+refund,7100,2
+course,1200,4
+lesson,31000,12
+course_category,12,0.1
+gift,0,0
+notice,240,3

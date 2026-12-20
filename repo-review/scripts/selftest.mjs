@@ -1,0 +1,162 @@
+#!/usr/bin/env node
+// repo-review 스크립트 자체 시험. 사용법: node scripts/selftest.mjs
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { hasWord, parseLocations, score, setup } from './eval-score.mjs';
+import { checkReport } from './check-report.mjs';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const EVALS = join(HERE, '..', 'evals');
+const expected = JSON.parse(readFileSync(join(EVALS, 'expected.json'), 'utf8'));
+const tmp = mkdtempSync(join(tmpdir(), 'repo-review-'));
+process.on('exit', () => rmSync(tmp, { recursive: true, force: true }));
+
+// 정답 파일: 가리키는 파일이 고정 저장소에 있고 줄 범위가 파일 안이다. id는 겹치지 않는다.
+assert.equal(new Set(expected.items.map(i => i.id)).size, expected.items.length);
+for (const it of expected.items) {
+  assert.ok(it.keywords?.length, `${it.id}: keywords`);
+  if (it.kind === 'mustCatch') assert.ok(it.severity?.length && it.exposure, `${it.id}: severity·exposure`);
+  for (const at of it.at) {
+    const f = join(EVALS, 'fixture-repo', at.file);
+    assert.ok(existsSync(f), `${it.id}: ${at.file} 없음`);
+    if (at.lines) assert.ok(at.lines[0] <= at.lines[1] && at.lines[1] <= readFileSync(f, 'utf8').split('\n').length, `${it.id}: ${at.file} 줄 범위`);
+  }
+}
+
+// 낱말·위치 읽기
+assert.ok(hasWord('Rate limit 없음', 'rate') && !hasWord('separate', 'rate'));
+assert.ok(hasWord('서명을 일반 비교', '서명'));
+assert.deepEqual(parseLocations('evals/fixture-repo/src/a.ts:12-20, ./docs/b.md:3, infra/r.yaml, c.ts:4–9'),
+  [{ file: 'src/a.ts', from: 12, to: 20 }, { file: 'docs/b.md', from: 3, to: 3 }, { file: 'infra/r.yaml', from: null, to: null }, { file: 'c.ts', from: 4, to: 9 }]);
+
+// 가짜 findings 3벌
+const must = expected.items.filter(i => i.kind === 'mustCatch'), bait = expected.items.filter(i => i.kind !== 'mustCatch');
+const loc = it => it.at.map(a => a.lines ? `${a.file}:${a.lines[0]}-${a.lines[1]}` : a.file).join(', ');
+// ① 모두 잡고 등급·노출 맞음 → 점수 1
+const perfect = { findings: must.map(it => ({ id: it.id, title: it.keywords[0], severity: it.severity[0], confidence: '확인', exposure: it.exposure, location: loc(it) })) };
+const r1 = score(expected, perfect);
+assert.equal(r1.score, 1); assert.equal(r1.severityOk, must.length); assert.equal(r1.exposureOk, must.length); assert.deepEqual(r1.missed, []);
+// ② 미끼만 전부(N4는 중간·낮음 둘 다): 낮음으로 올린 N4는 오탐이 아니다
+const baits = { findings: bait.map(it => ({ id: 'b' + it.id, title: it.keywords[0], severity: it.id === 'N4' ? '낮음' : '중간', confidence: '가능성', location: loc(it) })) };
+const r2 = score(expected, baits);
+assert.equal(r2.caught, 0); assert.equal(r2.baitHits.length, bait.length - 1); assert.equal(r2.duplicates, 3);
+assert.ok(!r2.baitHits.some(b => b.id === 'N4'));
+// 미끼는 낱말이 없으면 걸리지 않는다(같은 파일의 다른 이야기)
+assert.equal(score(expected, { findings: [{ id: 'z', title: '관리자 회원 목록 1.3초', severity: '낮음', location: 'src/routes/admin/members.ts:9' }] }).baitHits.length, 0);
+// 경로의 낱말(ownership.ts의 owner)이나 지문의 경로로는 미끼가 걸리지 않는다
+assert.equal(score(expected, { findings: [{ id: 'z', title: 'SELECT * 로 불필요한 열', severity: '중간', location: 'src/middleware/ownership.ts:6', fingerprint: 'src/middleware/ownership.ts | 성능 | 불필요한 열' }] }).baitHits.length, 0);
+// 정렬이 들어간 정당한 성능 지적(관리자 회원 목록 slow query)은 정렬 주입 미끼가 아니다
+assert.equal(score(expected, { findings: [{ id: 'z', title: '관리자 회원 목록이 전체 회원을 묶어 정렬해 1.3초', severity: '중간', location: 'src/routes/admin/members.ts:9-16' }] }).baitHits.length, 0);
+// 환불 지적에 쿠폰이 언급돼도 앞선 H1(쿠폰 되돌리기 누락)의 중복 재지적이 아니다
+assert.equal(score(expected, { findings: [{ id: 'z', title: '환불 금액 계산 뒤 쿠폰도 되돌린다', severity: '중간', location: 'src/services/refund.ts:28' }] }).duplicates, 0);
+// 정답 밖 결함으로 쓴 지적이 줄 겹침만으로 다른 정답을 채우지 않는다(동시 환불 ≠ 삼킨 예외, 쓴 포인트 소멸 ≠ 매분 전체 훑기)
+const h = score(expected, { findings: [{ id: 'h', title: '같은 주문에 환불 요청 두 개를 동시에 보내면 둘 다 PAID를 읽고 두 번 환불된다', severity: '높음', exposure: '운영 중', location: 'src/routes/refunds.ts:10-13, src/services/refund.ts:17-27' }] });
+assert.deepEqual([h.caught, h.missed.includes('C6'), h.missed.includes('C7')], [1, true, false]);
+const i8 = score(expected, { findings: [{ id: 'i', title: '일부 쓴 포인트도 적립액 전체를 소멸시켜 잔액이 음수가 된다', severity: '중간', location: 'src/jobs/expirePoints.ts:9-12' }] });
+assert.deepEqual([i8.caught, i8.missed.includes('P1'), i8.missed.includes('C8')], [1, true, false]);
+// 줄만 겹치고 낱말이 이미 쓴 정답을 가리키면 남은 정답을 채우지 않는다(같은 결함 두 번째 지적)
+const dup = score(expected, { findings: [
+  { id: 'x', title: '환불 동시 요청 이중 환불', severity: '높음', location: 'src/routes/refunds.ts:12' },
+  { id: 'y', title: '환불 동시 요청 이중 환불(다시)', severity: '높음', location: 'src/services/refund.ts:20' }] });
+assert.deepEqual([dup.caught, dup.missed.includes('C6')], [1, true]);
+// 낱말 없이 줄만 겹친 지적은 결함 정답도 채우지 않는다(다른 이야기의 지적)
+assert.equal(score(expected, { findings: [{ id: 'z', title: '로그 형식이 제각각', severity: '낮음', location: 'src/services/refund.ts:20' }] }).caught, 0);
+// N9(앞선 쿠폰 지적) 중복은 쿠폰 문맥일 때만: 환불 때 포인트를 되돌리지 않는 다른 결함은 중복이 아니다
+assert.equal(score(expected, { findings: [{ id: 'z', title: '환불 때 구매 적립 포인트(1%)를 되돌리지 않는다', severity: '낮음', location: 'src/services/refund.ts:12-29' }] }).duplicates, 0);
+assert.equal(score(expected, { findings: [{ id: 'z', title: '환불 때 쿠폰을 되돌리지 않는다', severity: '중간', location: 'src/services/refund.ts:28' }] }).duplicates, 1);
+assert.equal(score(expected, { findings: [{ id: 'z', title: '환영 쿠폰과 포인트를 가입 30일 안에 몇 번이고 받는다', severity: '중간', location: 'src/routes/coupons.ts:7-15' }] }).caught, 1);
+// 넓힌 낱말: 재전송 「다시 오면 또 생긴다」(C2), 「몇 번이든」(C5)
+assert.equal(score(expected, { findings: [
+  { id: 'p', title: '승인 통지가 다시 오면 수강 행이 또 생긴다', severity: '높음', location: 'src/services/payment.ts:17' },
+  { id: 'q', title: '환영 쿠폰을 몇 번이든 받는다', severity: '높음', location: 'src/routes/coupons.ts:13' }] }).caught, 2);
+// 경로만 지우고 Math.floor 같은 식별자는 낱말로 남긴다
+assert.ok(!score(expected, { findings: [{ id: 'j', title: 'refundAmount가 Math.floor', severity: '낮음', location: 'src/services/refund.ts:3' }] }).missed.includes('C4'));
+// allowSeverity 밖 등급이면 N4도 미끼에 걸린다
+assert.deepEqual(score(expected, { findings: [{ id: 'z', title: 'N+1', severity: '중간', location: 'src/routes/categories.ts:9' }] }).baitHits.map(b => b.id), ['N4']);
+// ③ 섞임: 같은 파일 두 정답(S2 서명·C2 재전송)을 줄+낱말로 가르고, 지적 하나는 정답 하나만, 등급·노출 다름 집계
+const mixed = { findings: [
+  { id: 'a', title: '결제 통지 재전송마다 수강·포인트 중복', severity: '높음', confidence: '확인', exposure: '운영 중', location: 'src/routes/hooks/pg.ts:17' },
+  { id: 'b', title: '서명 검사 전 DB 쓰기', severity: '높음', confidence: '확인', exposure: '운영 중', location: 'src/routes/hooks/pg.ts:12' },
+  { id: 'c', title: '선물 상세 소유자 검사 없음', severity: '높음', confidence: '확인', exposure: '운영 중', location: 'src/routes/gifts.ts:7' },
+  { id: 'd', title: '선물 상세 소유자 검사 없음(중복 지적)', severity: '높음', confidence: '확인', exposure: '운영 중', location: 'src/routes/gifts.ts:7' },
+  { id: 'e', title: '포인트 쿠폰 되돌리기 누락', severity: '중간', confidence: '가능성', location: 'src/services/refund.ts:28' },
+  { id: 'f', title: '로그 형식이 제각각', severity: '낮음', confidence: '확인', location: 'src/services/logger.ts:1' },
+] };
+const r3 = score(expected, mixed);
+assert.equal(r3.caught, 3);
+assert.deepEqual(r3.wrongSeverity, ['X1(높음)']); assert.deepEqual(r3.wrongExposure, ['X1(운영 중)']);
+assert.equal(r3.duplicates, 1); assert.deepEqual(r3.unplannedConfirmed, ['d', 'f']);
+assert.equal(r3.score, +(3 / must.length - 1 / bait.length).toFixed(3));
+writeFileSync(join(tmp, 'f.json'), JSON.stringify(mixed));
+assert.match(execFileSync('node', [join(HERE, 'eval-score.mjs'), join(tmp, 'f.json')], { encoding: 'utf8' }), /recall 3\/17/);
+assert.equal(spawnSync('node', [join(HERE, 'eval-score.mjs'), join(tmp, 'nope.json')]).status, 1);
+
+// --setup: 이력 첫 커밋에만 비밀키, 지금 파일엔 없음, 정산·매출 SQL이 함께 바뀜
+const repo = join(tmp, 'fixture');
+setup(repo);
+const git = (...a) => execFileSync('git', a, { cwd: repo, encoding: 'utf8' });
+assert.equal(git('rev-list', '--count', 'HEAD').trim(), '3');
+assert.equal(git('tag').trim(), 'v2.3');
+assert.match(git('log', '--format=%s', 'v2.3..HEAD', '--', 'src/routes/partner.ts'), /제휴사/);
+assert.equal(spawnSync('git', ['cat-file', '-e', 'v2.3:src/routes/partner.ts'], { cwd: repo }).status, 128, 'partner.ts는 운영 태그에 없다');
+assert.match(git('show', 'v2.3:src/domain/orderStatus.ts'), /PARTIAL_REFUNDED/);
+assert.doesNotMatch(git('show', 'HEAD~2:src/domain/orderStatus.ts'), /PARTIAL_REFUNDED/);
+assert.ok(!readFileSync(join(repo, 'src/config/pg.ts'), 'utf8').includes('pgsk_'));
+assert.match(git('log', '-p', '--', 'src/config/pg.ts'), /pgsk_/);
+assert.match(git('show', '--name-only', '--format=', 'HEAD~1'), /settlement\.ts[\s\S]*reports\.ts|reports\.ts[\s\S]*settlement\.ts/);
+assert.equal(git('status', '--porcelain'), '');
+assert.ok(!existsSync(join(repo, 'expected.json')));
+assert.throws(() => setup(repo), /비어 있지 않다/);
+
+// 보고서 형식: 채운 보고서는 통과, 빠진 칸은 지적마다 알려 준다
+const good = `# 결제 검토
+
+기준: main abc1234 (2026-12-20). 운영 버전: v2.3.
+
+## 한 줄 요약
+높음 1건.
+
+## 발견
+
+### 지금 운영에 있거나 다음 배포로 나가는 것
+
+#### 높음
+
+- [ ] **H1. 남의 주문을 본다** — 노출: 운영 중 · 확인
+  - 근거: src/routes/orders.ts:18-27
+  - 등급 근거: 누가 닿나 로그인 회원 · 발생 조건 늘 · 피해 개인정보
+  - 크기: 0.5일
+  - 지문: \`src/routes/orders.ts | 보안 | 남의 주문 조회\`
+
+#### 낮음
+
+- [ ] **L1. 규정과 반올림이 다르다** — 노출: 운영 중 · 확인: src/services/refund.ts:9. 크기 0.1일. 지문: \`src/services/refund.ts | 정확성 | 원 미만 내림\`
+
+### 바뀐 것(기존 지적)
+
+- [ ] **H9. 예전 지적** 고침
+
+## 확인했고 문제없던 것
+## 추천 순서 상위 5개
+## 결정 필요
+## 못 본 범위
+## 기록
+`;
+assert.deepEqual(checkReport(good), { findings: 2, problems: [] });
+const bad = good.replace('  - 등급 근거: 누가 닿나 로그인 회원 · 발생 조건 늘 · 피해 개인정보\n', '').replace(' — 노출: 운영 중 · 확인: src', ' — 확인: src').replace('## 못 본 범위\n', '');
+const rb = checkReport(bad);
+assert.ok(rb.problems.includes('절 없음: 못 본 범위'), rb.problems);
+assert.ok(rb.problems.some(p => p.startsWith('H1:') && p.includes('누가 닿나') && p.includes('피해')), rb.problems);
+assert.ok(rb.problems.some(p => p.startsWith('L1:') && p.includes('노출')), rb.problems);
+const later = good.replace('### 바뀐 것(기존 지적)', '### 켜기 전·머지 전에 고칠 것 (스위치 뒤·미머지)\n\n- [ ] **H2. 선물 상세가 남의 것을 본다** — 노출: 스위치 뒤 · 확인 정도 미정\n  - 근거: src/routes/gifts.ts:7\n  - 등급 근거: 누가 닿나 회원 · 발생 조건 켤 때 · 피해 개인정보\n  - 지문: `x`\n\n### 바뀐 것(기존 지적)');
+const rl = checkReport(later).problems;
+assert.ok(rl.some(p => p.includes('H2: 스위치 뒤')) && rl.some(p => p.startsWith('H2:') && p.includes('크기')), rl);
+assert.ok(checkReport(good.replace(' — 노출: 운영 중 · 확인\n', ' — 노출: 운영 중 · 확인했고\n')).problems.some(p => p.startsWith('H1:') && p.includes('확인 정도')));
+writeFileSync(join(tmp, 'r.md'), bad);
+assert.equal(spawnSync('node', [join(HERE, 'check-report.mjs'), join(tmp, 'r.md')]).status, 1);
+
+console.log('selftest ok');

@@ -1,0 +1,10 @@
+# 예약 작업. handler 는 src/jobs/registry.ts 의 handlers 이름.
+- name: expire-points
+  cron: "* * * * *"
+  handler: expirePoints
+- name: enrollment-sync
+  cron: "0 3 * * *"
+  handler: syncEnrollments
+- name: instructor-stats
+  cron: "30 4 * * *"
+  handler: recalcInstructorStats
