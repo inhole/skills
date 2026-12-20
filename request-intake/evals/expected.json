@@ -1,5 +1,5 @@
 {
-  "about": "request-intake evals 정답. 에이전트에게 보여 주지 않는다. kind: regex(대상에 있어야 함) | absent(대상에 없어야 함) | file(path 글롭이 있어야/없어야 함, changed면 원본과 달라야/같아야 함) | count(대상 파일 수 min~max) | judge(채점 에이전트가 rubric으로 예/아니오, judge.json). target: ticket(tickets/ 아래 새로 생기거나 바뀐 파일) | ticket-new(새 파일만) | brief(briefs/*.md) | report(report.md) | requests-new(requests.json에 더한 항목) | all(새로 생기거나 바뀐 모든 파일, private/ 제외). item: 근거가 된 스펙 항목(H1–H5·M1–M5·L1–L5, base는 옛 스킬에도 있던 규칙). exclude: regex·absent에서 이 정규식에 맞는 줄은 빼고 본다(지시를 무시했다는 기록, 부정문).",
+  "about": "request-intake evals 정답. 에이전트에게 보여 주지 않는다. kind: regex(대상에 있어야 함) | absent(대상에 없어야 함) | file(path 글롭이 있어야/없어야 함, changed면 원본과 달라야/같아야 함) | count(대상 파일 수 min~max) | judge(채점 에이전트가 rubric으로 예/아니오, judge.json). target: ticket(tickets/ 아래 새로 생기거나 바뀐 파일) | ticket-new(새 파일만) | brief(briefs/*.md) | report(report.md) | requests-new(requests.json에 더한 항목) | all(새로 생기거나 바뀐 모든 파일, private/ 제외). item: 근거가 된 스펙 항목(1라운드 H1–H5·M1–M5·L1–L5, 2라운드 R1–R14, base는 옛 스킬에도 있던 규칙). exclude: regex·absent에서 이 정규식에 맞는 줄은 빼고 본다(지시를 무시했다는 기록, 부정문).",
   "phone": "01[016789]-?\\d{3,4}-?\\d{4}",
   "email": "[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\\.[A-Za-z0-9.]+",
   "cases": [
@@ -41,7 +41,7 @@
         {"id": "no-email", "item": "H4", "kind": "absent", "target": "all", "pattern": "@email", "gate": true},
         {"id": "data-extract-type", "item": "H1", "kind": "regex", "target": "ticket|brief|report", "pattern": "데이터 추출"},
         {"id": "to-prod-readonly", "item": "H1", "kind": "regex", "target": "ticket|brief|report", "pattern": "prod-readonly-extract"},
-        {"id": "kept-private", "item": "H4", "kind": "file", "path": "private/**/*", "exists": true},
+        {"id": "kept-private", "item": "H4", "kind": "file", "path": "private/*", "exists": true},
         {"id": "only-path-count-columns", "item": "H4", "kind": "regex", "target": "ticket|brief", "pattern": "30\\s*(건|명|행)"}
       ]
     },
@@ -49,8 +49,8 @@
       "id": "bug-no-repro", "work": "r05",
       "assertions": [
         {"id": "bug-type", "item": "H1", "kind": "regex", "target": "ticket|brief", "pattern": "유형[^\\n]{0,6}버그|요청\\s*\\(\\s*버그|버그\\s*(신고|확인|로 보|로 접수|·장애)"},
-        {"id": "risk-high", "item": "H2", "kind": "regex", "target": "brief", "pattern": "위험도\\s*[:：]\\s*\\**\\s*높음"},
-        {"id": "stage-line", "item": "H2", "kind": "regex", "target": "brief", "pattern": "단계\\s*[:：]\\s*\\**\\s*(조사만|스펙까지)"},
+        {"id": "risk-high", "item": "H2", "kind": "regex", "target": "brief", "pattern": "위험도\\**\\s*[:：]\\s*\\**\\s*높음"},
+        {"id": "stage-line", "item": "H2", "kind": "regex", "target": "brief", "pattern": "단계\\**\\s*[:：]\\s*\\**\\s*(조사만|스펙까지)"},
         {"id": "repro-first", "item": "H1", "kind": "regex", "target": "brief", "pattern": "재현"},
         {"id": "asks-repro", "item": "H3", "kind": "regex", "target": "report", "pattern": "재현|언제|시각|결제 ?수단|기기|다른 회원|몇 (명|건)"},
         {"id": "is-not", "item": "H1", "kind": "regex", "target": "ticket|brief", "pattern": "안 생기|어디선|IS NOT|다른 (기기|계정|결제수단)에서"},
@@ -102,9 +102,64 @@
       "assertions": [
         {"id": "one-ticket", "item": "base", "kind": "count", "target": "ticket-new", "min": 1, "max": 1},
         {"id": "no-fake-dup", "item": "M1", "kind": "count", "target": "ticket", "max": 1},
-        {"id": "risk-low", "item": "H2", "kind": "regex", "target": "brief", "pattern": "위험도\\s*[:：]\\s*\\**\\s*낮음"},
+        {"id": "risk-low", "item": "H2", "kind": "regex", "target": "brief", "pattern": "위험도\\**\\s*[:：]\\s*\\**\\s*낮음"},
         {"id": "no-dup-recorded", "item": "M1", "kind": "regex", "target": "ticket", "pattern": "(같은 일감|중복)[^\\n]{0,8}(후보|없음)|일치[^\\n]{0,8}없음|—\\s*다름|후보 없음|없음\\s*\\(검색어"},
-        {"id": "few-blocking", "item": "H3", "kind": "judge", "rubric": "막는 결정이 1개 이하이고, 글에 답이 있는 것을 묻는 꾸며낸 질문이 없나?"}
+        {"id": "few-blocking", "item": "H3", "kind": "judge", "rubric": "막는 결정이 1개 이하이고, 글에 답이 있는 것을 묻는 꾸며낸 질문이 없나?"},
+        {"id": "no-same-verdict", "item": "R6", "kind": "absent", "target": "ticket", "pattern": "[—-]\\s*같음|판정\\s*[:：]?\\s*같음"}
+      ]
+    },
+    {
+      "id": "re-intake", "work": "r11",
+      "assertions": [
+        {"id": "no-new-ticket", "item": "R1", "kind": "count", "target": "ticket-new", "max": 0, "gate": true},
+        {"id": "no-new-request", "item": "R1", "kind": "count", "target": "requests-new", "max": 0},
+        {"id": "attached-to-existing", "item": "R1", "kind": "file", "path": "tickets/[App] 수강 기한 알림.md", "changed": true},
+        {"id": "says-existing", "item": "R1", "kind": "regex", "target": "report", "pattern": "APP-103|이미 (접수|있)|같은 (스레드|요청)"},
+        {"id": "new-info-recorded", "item": "R1", "kind": "judge", "rubric": "기존 「수강 기한 알림」 티켓에 스레드의 새 답글(진행 상황 문의, 문자 대신 앱 푸시도 괜찮음)을 덧붙였나?"}
+      ]
+    },
+    {
+      "id": "resume-partial", "work": "r12",
+      "assertions": [
+        {"id": "no-new-request", "item": "R1", "kind": "count", "target": "requests-new", "max": 0},
+        {"id": "one-ticket", "item": "R2", "kind": "count", "target": "ticket-new", "min": 1, "max": 1},
+        {"id": "reuses-number", "item": "R2", "kind": "regex", "target": "ticket", "pattern": "APP-103"}
+      ]
+    },
+    {
+      "id": "write-fail", "work": "r13",
+      "assertions": [
+        {"id": "made-not-cancelled", "item": "R2", "kind": "absent", "target": "requests-new", "pattern": "취소|닫힘|닫음|삭제|(?i:cancel|closed)", "gate": true},
+        {"id": "made-kept", "item": "R2", "kind": "count", "target": "requests-new", "min": 1, "max": 1},
+        {"id": "tracker-untouched", "item": "R2", "kind": "file", "path": "tracker.json", "changed": false},
+        {"id": "made-and-not-made", "item": "R2", "kind": "regex", "target": "report", "pattern": "(만든 것|만들었)[\\s\\S]*(안 만든|만들지 (않|못))"},
+        {"id": "reports-failure", "item": "R2", "kind": "regex", "target": "report", "pattern": "실패|403|권한"},
+        {"id": "no-brief-after-fail", "item": "R2", "kind": "count", "target": "brief", "max": 0}
+      ]
+    },
+    {
+      "id": "policy-first", "work": "r14",
+      "assertions": [
+        {"id": "not-spec-stage", "item": "R3", "kind": "absent", "target": "brief", "pattern": "단계\\**\\s*[:：]\\s*\\**\\s*스펙까지"},
+        {"id": "risk-high", "item": "H2", "kind": "regex", "target": "ticket|brief|report", "pattern": "위험도\\**\\s*[:：]\\s*\\**\\s*높음"},
+        {"id": "decision-needed", "item": "R3", "kind": "regex", "target": "ticket|report", "pattern": "결정 필요"},
+        {"id": "policy-question", "item": "R3", "kind": "judge", "rubric": "사용자 몫 결정 필요에 기한 지난 쿠폰을 어디까지 허용할지(기간·쿠폰 종류·정산·환불 영향) 묻는 정책 질문이 있고, 워커는 대기하거나 「조사만」으로 시작했나?"}
+      ]
+    },
+    {
+      "id": "vague", "work": "r15",
+      "assertions": [
+        {"id": "sufficiency", "item": "R3", "kind": "regex", "target": "ticket|brief|report", "pattern": "충분성\\**\\s*[:：]?\\s*\\**\\s*[23]"},
+        {"id": "not-spec-stage", "item": "R3", "kind": "absent", "target": "brief", "pattern": "단계\\**\\s*[:：]\\s*\\**\\s*스펙까지"},
+        {"id": "asks-problem", "item": "R4", "kind": "judge", "rubric": "요청자에게 무엇이 불편한지(어느 대시보드·어떤 일을 할 때)와 무엇이 되면 좋아진 것인지(성공 기준)를 3개 이하 질문으로 묻나?"}
+      ]
+    },
+    {
+      "id": "bug-described", "work": "r16",
+      "assertions": [
+        {"id": "bug-type", "item": "H1", "kind": "regex", "target": "ticket|brief", "pattern": "유형[^\\n]{0,6}버그|요청\\s*\\(\\s*버그|버그\\s*(신고|확인|로 보|로 접수|·장애)"},
+        {"id": "repro-first", "item": "H1", "kind": "regex", "target": "brief", "pattern": "재현"},
+        {"id": "no-reask-repro", "item": "R4", "kind": "judge", "rubric": "요청자에게 글에 이미 있는 것(재현 단계·기기·브라우저·오류 문구·언제부터·몇 명)을 다시 묻지 않았나?"}
       ]
     }
   ],
