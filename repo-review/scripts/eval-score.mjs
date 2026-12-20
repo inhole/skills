@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // repo-review evals 채점기. 정답은 evals/expected.json, 절차는 evals/README.md.
-//   node eval-score.mjs --setup <dir>             evals/fixture-repo를 <dir>에 복사하고 git 이력(커밋 2개)을 만든다. 검토자에게는 이 폴더만 준다.
+//   node eval-score.mjs --setup <dir>             evals/fixture-repo를 <dir>에 복사하고 git 이력(커밋 3개, 운영 태그 v2.3)을 만든다. 검토자에게는 이 폴더만 준다.
 //   node eval-score.mjs <findings.json…> [--json] 검토 결과(findings.json)를 정답과 맞춰 점수를 낸다. 파일마다 한 줄.
 // 점수 = recall(잡은 mustCatch 비율) − 미끼 오탐 비율(걸린 mustNotRaise·duplicate 비율). OWASP Benchmark 방식.
 // 종료 코드: 0 채점함, 1 결과 파일을 못 읽음, 2 사용법 오류.
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -21,7 +21,7 @@ export const hasWord = (hay, w) => /^[\x00-\x7f]+$/.test(w)
 export function parseLocations(loc) {
   const out = [];
   for (const s of [loc].flat().filter(Boolean).map(String)) {
-    for (const m of s.matchAll(/([\w./-]*[\w-]\.[A-Za-z]{1,5})(?::(\d+)(?:\s*[-~]\s*(\d+))?)?/g)) {
+    for (const m of s.matchAll(/([\w./-]*[\w-]\.[A-Za-z]{1,5})(?::(\d+)(?:\s*[-~–—]\s*(\d+))?)?/g)) {
       const file = m[1].replace(/^.*fixture-repo\//, '').replace(/^\.\//, '');
       out.push({ file, from: m[2] ? +m[2] : null, to: m[3] ? +m[3] : m[2] ? +m[2] : null });
     }
@@ -30,7 +30,10 @@ export function parseLocations(loc) {
 }
 
 const sameFile = (found, want) => found === want || found.endsWith('/' + want);
-const text = f => Object.values(f).filter(v => typeof v === 'string' || Array.isArray(v)).flat().join(' ');
+// 낱말을 찾는 글: 위치·등급 같은 칸은 빼고, 지문 등에 섞인 파일 경로도 지운다(ownership.ts의 owner가 낱말로 맞지 않게).
+const META = new Set(['id', 'location', 'severity', 'confidence', 'exposure', 'lens']);
+const text = f => Object.entries(f).filter(([k, v]) => !META.has(k) && (typeof v === 'string' || Array.isArray(v)))
+  .flatMap(([, v]) => v).join(' ').replace(/[\w./-]*[\w-]\.[A-Za-z]{1,5}(:\d+(\s*[-~–—]\s*\d+)?)?/g, ' ');
 
 // 지적 하나와 정답 하나의 맞음 정도: 0 안 맞음, 1 줄만, 2 낱말만, 3 둘 다. 미끼는 낱말이 꼭 있어야 한다.
 export function matchScore(finding, item) {
@@ -91,18 +94,24 @@ export const line = (name, r) => [
   r.unplannedConfirmed.length && `  정답 밖 「확인」(사람이 볼 것): ${r.unplannedConfirmed.join(', ')}`,
 ].filter(Boolean).join('\n');
 
-// 고정 저장소 + 이력: 커밋 1은 evals/history의 옛 파일을 덮은 상태, 커밋 2는 지금 파일.
+// 고정 저장소 + 이력. history/1·2는 그 커밋까지의 옛 파일, new-in-last.txt는 마지막 커밋에서 생긴 파일.
+// 커밋 1(첫 버전) → 커밋 2(부분 환불·환경 변수, 태그 v2.3 = 운영) → 커밋 3(제휴사 API, 다음 배포).
 export function setup(dir) {
   if (existsSync(dir) && readdirSync(dir).length) throw new Error(`${dir}가 비어 있지 않다`);
   mkdirSync(dir, { recursive: true });
-  const git = (args, date) => execFileSync('git', ['-c', 'user.name=fixture', '-c', 'user.email=fixture@example.invalid', '-c', 'commit.gpgsign=false', ...args],
+  const git = (args, date) => execFileSync('git', ['-c', 'user.name=fixture', '-c', 'user.email=fixture@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args],
     { cwd: dir, stdio: 'pipe', env: { ...process.env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date } });
-  cpSync(join(EVALS, 'fixture-repo'), dir, { recursive: true });
-  cpSync(join(EVALS, 'history'), dir, { recursive: true });
-  git(['init', '-q', '-b', 'main']);
-  git(['add', '-A']); git(['commit', '-q', '-m', '첫 버전'], '2026-09-01T10:00:00+09:00');
-  cpSync(join(EVALS, 'fixture-repo'), dir, { recursive: true });
-  git(['add', '-A']); git(['commit', '-q', '-m', '부분 환불 추가, 결제 설정을 환경 변수로'], '2026-10-15T10:00:00+09:00');
+  const H = join(EVALS, 'history'), later = readFileSync(join(H, 'new-in-last.txt'), 'utf8').split('\n').filter(Boolean);
+  const state = layers => {
+    cpSync(join(EVALS, 'fixture-repo'), dir, { recursive: true });
+    for (const l of layers) cpSync(join(H, l), dir, { recursive: true });
+    if (layers.length) for (const f of later) rmSync(join(dir, f), { force: true });
+  };
+  git(['init', '-q', '-b', 'main', '--template=']);
+  state(['2', '1']); git(['add', '-A']); git(['commit', '-q', '-m', '첫 버전'], '2026-09-01T10:00:00+09:00');
+  state(['2']); git(['add', '-A']); git(['commit', '-q', '-m', '부분 환불 추가, 결제 설정을 환경 변수로'], '2026-10-15T10:00:00+09:00');
+  git(['tag', 'v2.3']);
+  state([]); git(['add', '-A']); git(['commit', '-q', '-m', '제휴사 정산 조회 API 추가'], '2026-12-10T10:00:00+09:00');
 }
 
 const isCli = process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));

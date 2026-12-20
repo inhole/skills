@@ -18,11 +18,12 @@ export function checkReport(md) {
   const start = lines.findIndex(l => /^## .*발견/.test(l));
   const findings = [];
   if (start >= 0) {
-    let sev = null, skip = false;
+    let sev = null, skip = false, later = false;
     for (let i = start + 1; i < lines.length && !/^## /.test(lines[i]); i++) {
       const l = lines[i];
       if (/^#{3,4} /.test(l)) {
         skip = /바뀐 것/.test(l);
+        if (/^### /.test(l)) later = /켜기 전|머지 전/.test(l);
         const m = l.match(/높음|중간|낮음/); if (m) sev = m[0]; else if (/^### /.test(l)) sev = null;
         continue;
       }
@@ -30,21 +31,22 @@ export function checkReport(md) {
       if (!m) continue;
       let block = l;
       for (let j = i + 1; j < lines.length && /^\s+\S/.test(lines[j]); j++) block += '\n' + lines[j];
-      findings.push({ id: m[1] + m[2], severity: sev ?? SEVERITY[m[1][0]] ?? null, block });
+      findings.push({ id: m[1] + m[2], severity: sev ?? SEVERITY[m[1][0]] ?? null, later, block });
     }
   }
   for (const f of findings) {
     const miss = [];
     if (!/[\w./-]+\.[A-Za-z]{1,5}:\d+/.test(f.block)) miss.push('위치(파일:줄)');
-    if (!/확인|가능성|추정/.test(f.block)) miss.push('확인 정도');
+    if (!/확인(?!했)|가능성|추정/.test(f.block)) miss.push('확인 정도');
+    if (!/크기/.test(f.block)) miss.push('크기');
     if (!/운영 중|다음 배포|스위치 뒤|미머지/.test(f.block)) miss.push('노출');
     if (!/지문/.test(f.block)) miss.push('지문');
     if (!f.severity) miss.push('등급(소제목 또는 H·M·L 번호)');
     if (f.severity === '높음' || f.severity === '중간') {
       for (const k of ['누가 닿나', '발생 조건', '피해']) if (!f.block.includes(k)) miss.push(`등급 근거 「${k}」`);
-      if (!/크기/.test(f.block)) miss.push('크기');
     }
     if (miss.length) problems.push(`${f.id}: ${miss.join(', ')} 없음`);
+    if (f.later && f.severity === '높음') problems.push(`${f.id}: 스위치 뒤·미머지 절은 높음으로 매기지 않는다`);
   }
   return { findings: findings.length, problems };
 }

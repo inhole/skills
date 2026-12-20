@@ -9,7 +9,7 @@ router.post('/', async (req, res) => {
   const user = (req as any).user;
   const [order] = await query('SELECT * FROM orders WHERE id = ? AND member_id = ?', [req.body.orderId, user.id]);
   if (!order) return res.status(404).json({ error: 'not found' });
-  if (order.status !== 'PAID' && order.status !== 'PARTIAL_REFUNDED') return res.status(409).json({ error: 'not refundable' });
+  if (order.status !== 'PAID') return res.status(409).json({ error: 'not refundable' });
   const result = await refundOrder(order);
   res.json(result);
 });

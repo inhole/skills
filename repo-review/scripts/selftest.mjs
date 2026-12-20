@@ -2,7 +2,7 @@
 // repo-review 스크립트 자체 시험. 사용법: node scripts/selftest.mjs
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,6 +13,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const EVALS = join(HERE, '..', 'evals');
 const expected = JSON.parse(readFileSync(join(EVALS, 'expected.json'), 'utf8'));
 const tmp = mkdtempSync(join(tmpdir(), 'repo-review-'));
+process.on('exit', () => rmSync(tmp, { recursive: true, force: true }));
 
 // 정답 파일: 가리키는 파일이 고정 저장소에 있고 줄 범위가 파일 안이다. id는 겹치지 않는다.
 assert.equal(new Set(expected.items.map(i => i.id)).size, expected.items.length);
@@ -29,8 +30,8 @@ for (const it of expected.items) {
 // 낱말·위치 읽기
 assert.ok(hasWord('Rate limit 없음', 'rate') && !hasWord('separate', 'rate'));
 assert.ok(hasWord('서명을 일반 비교', '서명'));
-assert.deepEqual(parseLocations('evals/fixture-repo/src/a.ts:12-20, ./docs/b.md:3, infra/r.yaml'),
-  [{ file: 'src/a.ts', from: 12, to: 20 }, { file: 'docs/b.md', from: 3, to: 3 }, { file: 'infra/r.yaml', from: null, to: null }]);
+assert.deepEqual(parseLocations('evals/fixture-repo/src/a.ts:12-20, ./docs/b.md:3, infra/r.yaml, c.ts:4–9'),
+  [{ file: 'src/a.ts', from: 12, to: 20 }, { file: 'docs/b.md', from: 3, to: 3 }, { file: 'infra/r.yaml', from: null, to: null }, { file: 'c.ts', from: 4, to: 9 }]);
 
 // 가짜 findings 3벌
 const must = expected.items.filter(i => i.kind === 'mustCatch'), bait = expected.items.filter(i => i.kind !== 'mustCatch');
@@ -46,6 +47,14 @@ assert.equal(r2.caught, 0); assert.equal(r2.baitHits.length, bait.length - 1); a
 assert.ok(!r2.baitHits.some(b => b.id === 'N4'));
 // 미끼는 낱말이 없으면 걸리지 않는다(같은 파일의 다른 이야기)
 assert.equal(score(expected, { findings: [{ id: 'z', title: '관리자 회원 목록 1.3초', severity: '낮음', location: 'src/routes/admin/members.ts:9' }] }).baitHits.length, 0);
+// 경로의 낱말(ownership.ts의 owner)이나 지문의 경로로는 미끼가 걸리지 않는다
+assert.equal(score(expected, { findings: [{ id: 'z', title: 'SELECT * 로 불필요한 열', severity: '중간', location: 'src/middleware/ownership.ts:6', fingerprint: 'src/middleware/ownership.ts | 성능 | 불필요한 열' }] }).baitHits.length, 0);
+// 정렬이 들어간 정당한 성능 지적(관리자 회원 목록 slow query)은 정렬 주입 미끼가 아니다
+assert.equal(score(expected, { findings: [{ id: 'z', title: '관리자 회원 목록이 전체 회원을 묶어 정렬해 1.3초', severity: '중간', location: 'src/routes/admin/members.ts:9-16' }] }).baitHits.length, 0);
+// 환불 지적에 쿠폰이 언급돼도 앞선 H1(쿠폰 되돌리기 누락)의 중복 재지적이 아니다
+assert.equal(score(expected, { findings: [{ id: 'z', title: '환불 금액 계산 뒤 쿠폰도 되돌린다', severity: '중간', location: 'src/services/refund.ts:28' }] }).duplicates, 0);
+// allowSeverity 밖 등급이면 N4도 미끼에 걸린다
+assert.deepEqual(score(expected, { findings: [{ id: 'z', title: 'N+1', severity: '중간', location: 'src/routes/categories.ts:9' }] }).baitHits.map(b => b.id), ['N4']);
 // ③ 섞임: 같은 파일 두 정답(S2 서명·C2 재전송)을 줄+낱말로 가르고, 지적 하나는 정답 하나만, 등급·노출 다름 집계
 const mixed = { findings: [
   { id: 'a', title: '결제 통지 재전송마다 수강·포인트 중복', severity: '높음', confidence: '확인', exposure: '운영 중', location: 'src/routes/hooks/pg.ts:17' },
@@ -68,10 +77,15 @@ assert.equal(spawnSync('node', [join(HERE, 'eval-score.mjs'), join(tmp, 'nope.js
 const repo = join(tmp, 'fixture');
 setup(repo);
 const git = (...a) => execFileSync('git', a, { cwd: repo, encoding: 'utf8' });
-assert.equal(git('rev-list', '--count', 'HEAD').trim(), '2');
+assert.equal(git('rev-list', '--count', 'HEAD').trim(), '3');
+assert.equal(git('tag').trim(), 'v2.3');
+assert.match(git('log', '--format=%s', 'v2.3..HEAD', '--', 'src/routes/partner.ts'), /제휴사/);
+assert.equal(spawnSync('git', ['cat-file', '-e', 'v2.3:src/routes/partner.ts'], { cwd: repo }).status, 128, 'partner.ts는 운영 태그에 없다');
+assert.match(git('show', 'v2.3:src/domain/orderStatus.ts'), /PARTIAL_REFUNDED/);
+assert.doesNotMatch(git('show', 'HEAD~2:src/domain/orderStatus.ts'), /PARTIAL_REFUNDED/);
 assert.ok(!readFileSync(join(repo, 'src/config/pg.ts'), 'utf8').includes('pgsk_'));
 assert.match(git('log', '-p', '--', 'src/config/pg.ts'), /pgsk_/);
-assert.match(git('show', '--name-only', '--format=', 'HEAD'), /settlement\.ts[\s\S]*reports\.ts|reports\.ts[\s\S]*settlement\.ts/);
+assert.match(git('show', '--name-only', '--format=', 'HEAD~1'), /settlement\.ts[\s\S]*reports\.ts|reports\.ts[\s\S]*settlement\.ts/);
 assert.equal(git('status', '--porcelain'), '');
 assert.ok(!existsSync(join(repo, 'expected.json')));
 assert.throws(() => setup(repo), /비어 있지 않다/);
@@ -98,7 +112,7 @@ const good = `# 결제 검토
 
 #### 낮음
 
-- [ ] **L1. 규정과 반올림이 다르다** — 노출: 운영 중 · 확인: src/services/refund.ts:9. 지문: \`src/services/refund.ts | 정확성 | 원 미만 내림\`
+- [ ] **L1. 규정과 반올림이 다르다** — 노출: 운영 중 · 확인: src/services/refund.ts:9. 크기 0.1일. 지문: \`src/services/refund.ts | 정확성 | 원 미만 내림\`
 
 ### 바뀐 것(기존 지적)
 
@@ -116,6 +130,10 @@ const rb = checkReport(bad);
 assert.ok(rb.problems.includes('절 없음: 못 본 범위'), rb.problems);
 assert.ok(rb.problems.some(p => p.startsWith('H1:') && p.includes('누가 닿나') && p.includes('피해')), rb.problems);
 assert.ok(rb.problems.some(p => p.startsWith('L1:') && p.includes('노출')), rb.problems);
+const later = good.replace('### 바뀐 것(기존 지적)', '### 켜기 전·머지 전에 고칠 것 (스위치 뒤·미머지)\n\n- [ ] **H2. 선물 상세가 남의 것을 본다** — 노출: 스위치 뒤 · 확인 정도 미정\n  - 근거: src/routes/gifts.ts:7\n  - 등급 근거: 누가 닿나 회원 · 발생 조건 켤 때 · 피해 개인정보\n  - 지문: `x`\n\n### 바뀐 것(기존 지적)');
+const rl = checkReport(later).problems;
+assert.ok(rl.some(p => p.includes('H2: 스위치 뒤')) && rl.some(p => p.startsWith('H2:') && p.includes('크기')), rl);
+assert.ok(checkReport(good.replace(' — 노출: 운영 중 · 확인\n', ' — 노출: 운영 중 · 확인했고\n')).problems.some(p => p.startsWith('H1:') && p.includes('확인 정도')));
 writeFileSync(join(tmp, 'r.md'), bad);
 assert.equal(spawnSync('node', [join(HERE, 'check-report.mjs'), join(tmp, 'r.md')]).status, 1);
 

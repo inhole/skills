@@ -40,5 +40,5 @@ app.use('/hooks/pg', pgHook);
 app.use('/hooks/video', videoHook);
 app.use('/api/admin', requireLogin, requireAdmin, adminMembers, adminNotices, adminReports);
 
-startJobs();
+if (process.env.RUN_JOBS === 'true') startJobs(); // 예약 작업은 작업 전용 컨테이너(한 대)에서만
 app.listen(Number(process.env.PORT ?? 8080));
