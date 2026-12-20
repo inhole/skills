@@ -6,7 +6,8 @@
   "decisions": [
     {"id": "D1", "question": "D1. 캐시 위치", "options": ["각 서버 메모리", "공용 저장 서버"], "recommend": "각 서버 메모리"},
     {"id": "D2", "question": "알림을 언제 보낼까", "options": ["바로", "하루 모아서"], "recommend": "하루에 모아서", "why": "끄는 사람이 줄어든다."},
-    {"id": "D3", "question": "모아 보내는 시각은 언제로 할까", "options": ["아침 9시", "저녁 6시"], "recommend": "아침 9시"}
+    {"id": "D3", "question": "모아 보내는 시각은 언제로 할까", "options": ["아침 9시", "저녁 6시"], "recommend": "아침 9시"},
+    {"id": "D4", "question": "D4: 끄는 사람에게 다시 묻기", "options": ["묻는다", "묻지 않는다"], "recommend": "묻지 않는다"}
   ],
   "sections": [
     {"title": "누가 알림을 끄나", "blocks": [{"type": "text", "text": "하루에 다섯 통 넘게 받는 사람이 가장 많이 끈다."}]},

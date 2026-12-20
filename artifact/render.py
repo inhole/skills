@@ -58,12 +58,35 @@ def image_uri(src, base):
         return f"data:{mime};base64," + base64.b64encode(f.read()).decode()
 
 
-def png_size(src, base):
-    with open(src if os.path.isabs(src) else os.path.join(base, src), "rb") as f:
-        head = f.read(24)
-    if head[12:16] != b"IHDR":
-        raise SystemExit(f"marks는 PNG 이미지만: {src}")
-    return int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
+def img_size(src, base):
+    """(가로, 세로) 픽셀. PNG·JPEG만 읽고, 그 밖의 형식이나 읽을 수 없으면 None(marks 좌표 비율에 쓴다)."""
+    try:
+        with open(src if os.path.isabs(src) else os.path.join(base, src), "rb") as f:
+            b = f.read()
+    except OSError:
+        return None
+    if b[12:16] == b"IHDR":
+        return int.from_bytes(b[16:20], "big"), int.from_bytes(b[20:24], "big")
+    i = 2 if b[:2] == b"\xff\xd8" else len(b)
+    while i + 9 < len(b):  # JPEG: SOF 마커(C0~CF, C4·C8·CC 제외)에 높이·너비
+        if b[i] != 0xFF:
+            return None
+        m, n = b[i + 1], int.from_bytes(b[i + 2:i + 4], "big")
+        if 0xC0 <= m <= 0xCF and m not in (0xC4, 0xC8, 0xCC):
+            return int.from_bytes(b[i + 7:i + 9], "big"), int.from_bytes(b[i + 5:i + 7], "big")
+        i += 2 + n
+    return None
+
+
+def marks_errors(data, base):
+    """marks를 준 이미지가 PNG·JPEG인지(좌표를 크기 비율로 바꾼다). 렌더 전에 데이터 오류로 알린다. 없는 파일은 렌더가 따로 알린다."""
+    imgs = [(f"boards[{i}].images[{j}]", im) for i, b in enumerate(data.get("boards", [])) for j, im in enumerate(b.get("images", []))]
+    for i, s in enumerate(data.get("sections", [])):
+        for k, b in enumerate(s["blocks"]):
+            p = f"sections[{i}].blocks[{k}]"
+            imgs += [(p, b)] + [(f"{p}.{side}", b[side]) for side in ("before", "after") if isinstance(b.get(side), dict)]
+    return [f"{p}.marks: PNG·JPEG 이미지만(좌표를 이미지 크기로 바꾼다), 지금 {im['src']}" for p, im in imgs
+            if im.get("marks") and os.path.isfile(os.path.join(base, im["src"])) and not img_size(im["src"], base)]
 
 
 def stat_cards(items):
@@ -103,7 +126,7 @@ def block(b, base):
         cap = f'<figcaption>{inline(b["caption"])}</figcaption>' if b.get("caption") else ""
         img = f'<img src="{image_uri(b["src"], base)}" alt="{e(b["alt"])}">'
         if b.get("marks"):  # 지적 위치 상자(이미지 픽셀 좌표) → 크기에 따라 같이 줄도록 %로 둔다
-            w, h = png_size(b["src"], base)
+            w, h = img_size(b["src"], base)
             pct = lambda v, d: f"{v / d * 100:.3f}%"
             img = '<div class="pins">' + img + "".join(
                 f'<span class="pin {e(m.get("tone", "danger"))}" style="left:{pct(m["x"], w)};top:{pct(m["y"], h)};width:{pct(m["w"], w)};height:{pct(m["h"], h)}">'
@@ -168,7 +191,7 @@ def render_report(data, base):
             opts = "".join(f'<li class="rec"><span class="badge">추천</span>{inline(o)}</li>' if o == rec else f"<li>{inline(o)}</li>" for o in d["options"])
             why = ""
             if rec and rec not in d["options"]:
-                why = f'<p class="why"><b>추천</b> {inline(rec)}{" · " + inline(d["why"]) if d.get("why") else ""}</p>'
+                why = f'<p class="why"><b>추천</b> {inline(rec)}</p>' + (f'<p class="why">{inline(d["why"])}</p>' if d.get("why") else "")
             elif d.get("why"):
                 why = f'<p class="why">{inline(d["why"])}</p>'
             rows.append(f'<article class="decision" id="{e(d["id"])}"><div class="q">{inline(d["question"])}</div><ul class="opts">{opts}</ul>{why}</article>')
@@ -253,7 +276,7 @@ def canvas_board(b, imgs, base="."):
         alt = c(im.get("alt") or im.get("label") or b["title"])
         img = f'<img src="{placeholder(name)}" alt="{alt}" style="width: {dw}px; height: {full}px; display: block">'
         if im.get("marks"):  # 번호 상자: 원본 PNG 픽셀 좌표 × 판에 보일 폭 비율(Design 판은 스크립트 금지라 정적 상자)
-            k = dw / png_size(im["src"], base)[0]
+            k = dw / img_size(im["src"], base)[0]
             img += "".join(
                 f'<span style="position: absolute; left: {round(m["x"] * k)}px; top: {round(m["y"] * k)}px; width: {round(m["w"] * k)}px; '
                 f'height: {round(m["h"] * k)}px; border: 2px solid {MARK_COLOR[m.get("tone", "danger")]}; box-sizing: border-box">'
@@ -424,8 +447,8 @@ def outline(data):
     out += [f"요점: {p(x)}" for x in s]
     for d in data.get("decisions", []):
         opts = " / ".join(p(o) + (" (추천)" if o == d.get("recommend") else "") for o in d.get("options", []))
-        rec = f" · 추천 {p(d['recommend'])}" if d.get("recommend") and d["recommend"] not in d.get("options", []) else ""
-        out.append(f"정할 것: {p(d['question'])} → {opts}{rec}" + (f" · {p(d['why'])}" if d.get("why") else ""))
+        rec = f". 추천: {p(d['recommend'])}" if d.get("recommend") and d["recommend"] not in d.get("options", []) else ""
+        out.append(f"정할 것: {p(d['question'])} → {opts}{rec}" + (f". 이유: {p(d['why'])}" if d.get("why") else ""))
     out += [f"절: {p(x['title'])}" + (f" — {p(x['lead'])}" if x.get("lead") else "") for x in data.get("sections", [])]
     out += [f"항목: {p(x['id'])} {p(x['title'])}" for x in data.get("items", [])]
     return "\n".join(out)
@@ -490,8 +513,9 @@ def main(argv):
             print("데이터 오류:", x)
         print(f"렌더하지 않음: {a.data} 오류 {len(errs)}개")
         return 2
-    if a.kind == "report" and report_errors(data):
-        for x in report_errors(data):
+    errs = (report_errors(data) if a.kind == "report" else []) + marks_errors(data, os.path.dirname(os.path.abspath(a.data)))
+    if errs:
+        for x in errs:
             print("데이터 오류:", x)
         print(f"렌더하지 않음: {a.data} 오류")
         return 2
@@ -585,7 +609,7 @@ def selftest():
         assert doc.index("<dt>날짜</dt>") > doc.index('id="plan"') and '<details class="more refs">' in doc
         # 따라 하기 안내(guide, #60): 기준 안이면 경고 없음, 절·단계·표·안내 상자·긴 단계 설명이 넘치면 하나씩 경고(렌더는 통과)
         step = lambda t: {"title": "버튼을 누릅니다", "text": t}
-        g = {"title": "설치 안내", "guide": True, "sections": [{"title": "따라 하기", "blocks": [
+        g = {"title": "설치 안내", "lead": "끝나면 예약할 수 있다.", "guide": True, "sections": [{"title": "따라 하기", "blocks": [
             {"type": "steps", "items": [step("화면 오른쪽 위에 있습니다.")] * 5},
             {"type": "callout", "tone": "warn", "text": "도중에 창을 닫지 마세요."},
             {"type": "details", "title": "잘 안 될 때", "items": ["다시 시작합니다"]}]}]}
@@ -600,7 +624,9 @@ def selftest():
             assert msg in r.stdout, (msg, r.stdout)
         g["guide"] = False
         assert "따라 하기 안내" not in run("report", j("g3.json", g), "-o", os.path.join(tmp, "g3.html")).stdout  # guide가 아니면 분량 경고 없음
-        r = run("report", j("st.json", {"title": "t", "sections": [{"title": "s", "blocks": [{"type": "stats", "items": [{"title": "값 없음"}]}]}]}), "-o", os.path.join(tmp, "st.html"))
+        r = run("report", j("nl.json", {"title": "t", "sections": [{"title": "s", "blocks": [{"type": "text", "text": "x"}]}]}), "-o", os.path.join(tmp, "nl.html"))
+        assert r.returncode == 2 and "lead: 필수" in r.stdout, r.stdout  # 한 줄 결론은 스키마 필수(guide도)
+        r = run("report", j("st.json", {"title": "t", "lead": "l", "sections": [{"title": "s", "blocks": [{"type": "stats", "items": [{"title": "값 없음"}]}]}]}), "-o", os.path.join(tmp, "st.html"))
         assert r.returncode == 2 and "items[0].value: 필수" in r.stdout, r.stdout
         assert not contract(doc) and not check(doc, len(doc))[0]
         # 빈·잘린 캡처 경고(렌더는 통과): 전부 한 색, 아래 40% 흰색, 오른쪽 60% 흰색 → 경고 / 끝까지 무늬 → 경고 없음
@@ -612,7 +638,7 @@ def selftest():
             png(os.path.join(tmp, "cut_b.png"), 300, 400, lambda x, y: tile(x, y) if y < 240 else (255, 255, 255))
             png(os.path.join(tmp, "cut_r.png"), 300, 400, lambda x, y: tile(x, y) if x < 120 else (255, 255, 255))
             blocks = [{"type": "image", "src": n + ".png", "alt": n} for n in ("ok", "flat", "cut_b", "cut_r")]
-            r = run("report", j("bl.json", {"title": "t", "sections": [{"title": "s", "blocks": blocks}]}), "-o", os.path.join(tmp, "bl.html"))
+            r = run("report", j("bl.json", {"title": "t", "lead": "l", "sections": [{"title": "s", "blocks": blocks}]}), "-o", os.path.join(tmp, "bl.html"))
             assert r.returncode == 0, r.stdout + r.stderr
             assert "ok.png" not in r.stdout and "flat.png: 전부 한 색" in r.stdout, r.stdout
             assert re.search(r"cut_b\.png: 아래 4\d%가", r.stdout) and re.search(r"cut_r\.png: 오른쪽 [56]\d%가", r.stdout), r.stdout

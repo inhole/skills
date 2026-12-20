@@ -1,12 +1,14 @@
 {
-  "about": "evals/fixtures에 심은 결함. 렌더 출력의 `경고: 내용(<rule>) <path>:` 줄이나 `데이터 오류: <path>:` 줄(rule 「스키마」)이 같은 rule이고 path가 같거나 그 조상이면 잡은 것. 줄 하나는 항목 하나만 잡는다. clean.json에는 결함이 없어 나오는 경고는 모두 헛경고. 첫 화면 독자 시험·틀 결함(인쇄·탭 키·대비·막대 가림·가로 넘침)은 여기서 세지 않는다(selftest/render-view.mjs, evals/README 에이전트 층).",
+  "about": "evals/fixtures에 심은 결함. 렌더 출력의 `경고: 내용(<rule>) <path>:` 줄이나 `데이터 오류: <path>:` 줄(rule 「스키마」)이 같은 rule이고 path가 같거나 그 조상이면 잡은 것. 줄 하나는 항목 하나만 잡는다. fixture에 exit가 있으면 렌더 종료 코드도 한 항목으로 센다(다르면 놓침 EXIT). clean.json에는 결함이 없어 나오는 경고는 모두 헛경고. 첫 화면 독자 시험·틀 결함(인쇄·탭 키·대비·막대 가림·가로 넘침)은 여기서 세지 않는다(selftest/render-view.mjs, evals/README 에이전트 층).",
   "fixtures": {
     "report-paths.json": {"kind": "report", "defects": [
       {"id": "P1", "rule": "작업 정보", "path": "sections[0].blocks[0].text", "note": "본문에 파일 경로"},
       {"id": "P2", "rule": "작업 정보", "path": "sections[0].blocks[1].text", "note": "본문에 file:line"},
       {"id": "P3", "rule": "작업 정보", "path": "sections[1].blocks[0].text", "note": "본문에 커밋 해시"},
       {"id": "P4", "rule": "작업 정보", "path": "sections[1].blocks[1].items[0]", "note": "본문에 브랜치"},
-      {"id": "P5", "rule": "작업 정보", "path": "sections[2].blocks[1].text", "note": "본문에 날짜"}
+      {"id": "P5", "rule": "작업 정보", "path": "sections[2].blocks[1].text", "note": "본문에 날짜"},
+      {"id": "P6", "rule": "작업 정보", "path": "sections[2].blocks[2].text", "note": "본문에 대문자 파일 이름 `OrderList.js`(백틱 안)"},
+      {"id": "P7", "rule": "작업 정보", "path": "sections[2].blocks[3].items[0]", "note": "본문에 src/OrderList.js(슬래시 하나)"}
     ], "note": "같은 값이 meta·refs·details에 있는 것은 정상(경고 나면 헛경고)"},
     "report-hero.json": {"kind": "report", "defects": [
       {"id": "H1", "rule": "첫 화면", "path": "lead", "note": "lead 세 문장"},
@@ -21,12 +23,21 @@
     ], "note": "sections[3]의 8행·4열 표는 기준 안(정상)"},
     "report-decisions.json": {"kind": "report", "defects": [
       {"id": "D1", "rule": "결정", "path": "decisions[0].question", "note": "질문이 「D1.」 번호표로 시작"},
-      {"id": "D2", "rule": "결정", "path": "decisions[1].recommend", "note": "추천이 options에 없음(오타)"}
+      {"id": "D2", "rule": "결정", "path": "decisions[1].recommend", "note": "추천이 options에 없음(오타)"},
+      {"id": "D3", "rule": "결정", "path": "decisions[3].question", "note": "질문이 「D4:」 콜론 번호표로 시작"}
     ], "note": "decisions[2]는 정상"},
     "report-ai-tone.json": {"kind": "report", "defects": [
       {"id": "A1", "rule": "굵게", "path": "$", "note": "본문 줄 대부분이 **굵게**로 시작"},
       {"id": "A3", "rule": "쉬운 말", "path": "sections[1]", "note": "한 절에 영어 약어·코드 8종"}
     ], "note": "120자 넘는 문장이 여럿 있지만 정상(긴 문장 규칙은 한국어 실측과 반대라 넣지 않음, 경고 나면 헛경고)"},
+    "report-tone-ko.json": {"kind": "report", "defects": [
+      {"id": "K1", "rule": "글투·대비", "path": "$", "note": "「A가 아니라 B」·「A라기보다 B」 3회"},
+      {"id": "K2", "rule": "글투·쉼표", "path": "$", "note": "연결어미 뒤 쉼표 6회"},
+      {"id": "K3", "rule": "글투·뼈대", "path": "sections", "note": "절 제목 개요·배경·결론"},
+      {"id": "K4", "rule": "글투·예고", "path": "sections[0].blocks[0].text", "note": "「이 절에서는 … 살펴보겠다」"},
+      {"id": "K5", "rule": "글투·부풀림", "path": "sections[2].blocks[0].text", "note": "「시사하는 바가 크다」"},
+      {"id": "K6", "rule": "글투·기호", "path": "sections[2].blocks[1].items[0]", "note": "이모지 ✅"}
+    ]},
     "compare-typos.json": {"kind": "compare", "defects": [
       {"id": "C1", "rule": "스키마", "path": "items[0].acceptence", "note": "항목 안 오타 칸"},
       {"id": "C2", "rule": "스키마", "path": "items[1].asis.higlight", "note": "캡처 블록 안 오타 칸"},
@@ -37,6 +48,10 @@
       {"id": "S2", "rule": "스키마", "path": "screens[0].fullpage", "note": "화면 안 오타 칸(fullPage)"},
       {"id": "S3", "rule": "스키마", "path": "screens[1].actions[0]", "note": "동작 칸 오타(fil)"}
     ]},
-    "clean.json": {"kind": "report", "defects": []}
+    "clean.json": {"kind": "report", "defects": [], "note": "슬래시 나열 낱말(A/B/C·PDF/PNG/JPG·iOS/Android/Web), 「A가 아니라 B」 2회, 「~를 통해」·「것이다」, 120자 넘는 문장은 정상(경고 나면 헛경고)"},
+    "report-marks-jpeg.json": {"kind": "report", "exit": 0, "defects": [], "note": "marks를 JPEG에 줌(canvas reference가 JPEG로 줄이라고 함). 렌더돼야 한다(종료 0)"},
+    "report-marks-gif.json": {"kind": "report", "exit": 2, "defects": [
+      {"id": "M1", "rule": "스키마", "path": "sections[0].blocks[0].marks", "note": "크기를 못 읽는 형식(GIF)에 marks → 렌더 전 데이터 오류(종료 2)"}
+    ]}
   }
 }

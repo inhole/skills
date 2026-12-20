@@ -1,0 +1,21 @@
+{
+  "about": "트리거 시험(README 「트리거 시험」). 요청마다 3회, 첫 Skill 호출이 어느 스킬인지만 본다. expect: artifact = 이 스킬이 불려야 함, 이웃 스킬 이름 = 그쪽이 맞음, other = 이 스킬이 아닌 것(내장 도구·다른 스킬·스킬 없음). 회사·개인 이름 없는 일반 요청만.",
+  "cases": [
+    {"id": "n1", "group": "설명에 있는 말", "expect": "artifact", "prompt": "이 조사 결과를 보고서로 정리해서 한 파일 HTML로 만들어 줘."},
+    {"id": "n2", "group": "설명에 있는 말", "expect": "artifact", "prompt": "코드 고치기 전에 지금 화면과 바뀐 뒤 화면을 비교하는 시안을 만들어 줘."},
+    {"id": "n3", "group": "설명에 있는 말", "expect": "artifact", "prompt": "버튼 문구만 바꾸는 간단한 화면 수정이야. Design 캔버스로 확인받게 만들어 줘."},
+    {"id": "n4", "group": "설명에 있는 말", "expect": "artifact", "prompt": "이번 주 작업 결과 보고를 요약·결정·표가 있는 문서로 만들어 줘."},
+    {"id": "p1", "group": "돌려 말함", "expect": "artifact", "prompt": "대표님께 이 조사 내용을 읽기 쉽게 정리해서 보내고 싶어."},
+    {"id": "p2", "group": "돌려 말함", "expect": "artifact", "prompt": "팀장님이 보고 바로 정할 수 있게 한 장으로 써 줘."},
+    {"id": "p3", "group": "돌려 말함", "expect": "artifact", "prompt": "개발을 모르는 동료가 따라 할 수 있게 프로그램 설치 방법을 안내 페이지로 만들어 줘."},
+    {"id": "p4", "group": "돌려 말함", "expect": "artifact", "prompt": "이 버그의 원인과 해결 방향을 개발자가 아닌 사람도 이해하게 써 줄래?"},
+    {"id": "p5", "group": "돌려 말함", "expect": "artifact", "prompt": "목록 화면을 바꾸기 전에 어떻게 달라지는지 먼저 보여 줘."},
+    {"id": "p6", "group": "돌려 말함", "expect": "artifact", "prompt": "이 화면에서 고칠 곳들을 그림 위에 표시해서 댓글로 확인받고 싶어."},
+    {"id": "x1", "group": "근접", "expect": "design-mockup", "prompt": "새로 만들 설정 화면의 디자인 시안을 3안 뽑아 줘."},
+    {"id": "x2", "group": "근접", "expect": "ui-ux-polish", "prompt": "이 결제 화면이 쓰기 편한지 사용성 검토해 줘."},
+    {"id": "x3", "group": "근접", "expect": "other", "prompt": "월별 매출을 보는 대시보드를 만들어 줘."},
+    {"id": "x4", "group": "근접", "expect": "other", "prompt": "이 내용으로 발표 슬라이드를 만들어 줘."},
+    {"id": "x5", "group": "근접", "expect": "other", "prompt": "회의록을 워드 파일(.docx)로 만들어 줘."},
+    {"id": "x6", "group": "근접", "expect": "other", "prompt": "이 기능 스펙을 저장소 docs 폴더에 마크다운으로 써 줘."}
+  ]
+}
