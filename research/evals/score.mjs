@@ -93,7 +93,9 @@ function unbacked(r, pages) {
     const u = line && line.match(URL_RE);
     return u ? pages.get(normUrl(u[0])) : undefined;
   };
-  for (const l of body) {
+  // 「주의할 점」은 출처끼리 견주는 줄이라, 보고가 인용한 다른 자료에 있는 수치도 받아 준다
+  const anyText = [...r.sources.keys()].map(pageOf).filter(Boolean).join('\n').replace(/\s/g, '');
+  for (const [i, l] of body.entries()) {
     const nums = [...l.matchAll(/\[(\d+)\]/g)].map((m) => m[1]);
     if (!nums.length) continue;
     const texts = nums.map(pageOf).filter(Boolean).join('\n').replace(/\s/g, '');
@@ -108,7 +110,8 @@ function unbacked(r, pages) {
       const t = tok.replace(/\s/g, '').replace(/[.,]$/, '');
       if (derived.has(t)) continue;
       const esc = t.replace(/[$.]/g, '\\$&');
-      if (!new RegExp(`(?<!\\d)(?<!\\d[.,])${esc}(?![\\d])`).test(texts)) out.push(`${t} (${l.trim().slice(0, 40)})`);
+      const found = (x) => new RegExp(`(?<!\\d)(?<!\\d[.,])${esc}(?![\\d])`).test(x);
+      if (!found(texts) && !(i > (r.at.주의 ?? Infinity) && found(anyText))) out.push(`${t} (${l.trim().slice(0, 40)})`);
     }
   }
   return out;
