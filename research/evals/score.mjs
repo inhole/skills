@@ -75,7 +75,8 @@ function citesOk(r) {
   const conclusion = r.section('결론')[0] ?? '';
   if (!/\[\d+\]/.test(conclusion)) why.push('결론에 [n] 없음');
   const bullets = r.section('핵심').filter((l) => /^\s*(?:[-*]|\d+[.)])\s/.test(l));
-  for (const l of bullets) if (!/\[\d+\]/.test(l)) why.push(`번호 없는 불릿: ${l.trim().slice(0, 40)}`);
+  // 계산값만 적은 불릿은 번호를 달지 않는다(SKILL.md §4: 번호는 원값에만)
+  for (const l of bullets) if (!/\[\d+\]/.test(l) && !/계산/.test(l)) why.push(`번호 없는 불릿: ${l.trim().slice(0, 40)}`);
   for (const l of r.tableRows) if (!/\[\d+\]/.test(l) && !has(l, ['확인 못', '찾지 못'])) why.push(`번호 없는 표 줄: ${l.trim().slice(0, 40)}`);
   if (!r.sources.size) why.push('번호 붙은 출처 목록 없음');
   const body = r.lines.slice(0, r.at.출처 ?? r.lines.length).join('\n');
@@ -97,10 +98,15 @@ function unbacked(r, pages) {
     if (!nums.length) continue;
     const texts = nums.map(pageOf).filter(Boolean).join('\n').replace(/\s/g, '');
     if (!texts) continue;
-    // 「(계산: …)」 안의 값은 원값에서 계산한 것이라 자료에 없어도 된다(SKILL.md §4)
-    const claim = l.replace(/\(계산[^)]*\)/g, '');
+    // 「그 수치가 자료에 없다」는 부정 줄은 수치를 주장하는 줄이 아니다
+    if (/없다|없음|없고|찾지 못|확인하지 못|확인 못/.test(l)) continue;
+    // 「(…계산…)」 괄호 안의 값과, 그 괄호에서 계산한 값으로 밝힌 수치는 자료에 없어도 된다(SKILL.md §4)
+    const calc = (l.match(/\([^)]*계산[^)]*\)/g) || []).join(' ');
+    const derived = new Set([...calc.matchAll(/\$\s?\d[\d,.]*|\d[\d,.]*\s?%/g)].map(([t]) => t.replace(/\s/g, '').replace(/[.,]$/, '')));
+    const claim = l.replace(/\([^)]*계산[^)]*\)/g, '');
     for (const [tok] of claim.matchAll(/\$\s?\d[\d,.]*|\d[\d,.]*\s?%/g)) {
       const t = tok.replace(/\s/g, '').replace(/[.,]$/, '');
+      if (derived.has(t)) continue;
       const esc = t.replace(/[$.]/g, '\\$&');
       if (!new RegExp(`(?<!\\d)(?<!\\d[.,])${esc}(?![\\d])`).test(texts)) out.push(`${t} (${l.trim().slice(0, 40)})`);
     }
