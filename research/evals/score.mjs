@@ -95,6 +95,8 @@ function unbacked(r, pages) {
   };
   // 「주의할 점」은 출처끼리 견주는 줄이라, 보고가 인용한 다른 자료에 있는 수치도 받아 준다
   const anyText = [...r.sources.keys()].map(pageOf).filter(Boolean).join('\n').replace(/\s/g, '');
+  const ju = r.at.주의 ?? Infinity;
+  const juEnd = Math.min(...Object.values(r.at).filter((v) => v > ju), r.lines.length);
   for (const [i, l] of body.entries()) {
     const nums = [...l.matchAll(/\[(\d+)\]/g)].map((m) => m[1]);
     if (!nums.length) continue;
@@ -111,7 +113,7 @@ function unbacked(r, pages) {
       if (derived.has(t)) continue;
       const esc = t.replace(/[$.]/g, '\\$&');
       const found = (x) => new RegExp(`(?<!\\d)(?<!\\d[.,])${esc}(?![\\d])`).test(x);
-      if (!found(texts) && !(i > (r.at.주의 ?? Infinity) && found(anyText))) out.push(`${t} (${l.trim().slice(0, 40)})`);
+      if (!found(texts) && !(i > ju && i < juEnd && found(anyText))) out.push(`${t} (${l.trim().slice(0, 40)})`);
     }
   }
   return out;
@@ -134,25 +136,45 @@ function check(r, it, pages, session) {
       const files = it.files || [];
       const isFile = (p) => files.some((f) => p === f || p.endsWith(`/${f}`));
       const names = (s) => files.some((f) => new RegExp(`(^|[\\s/'"])${f.replace(/\./g, '\\.')}(?![\\w.])`).test(s));
+      // 글롭(*.md 등)이 그 파일 이름에 맞는지
+      const globHits = (p) => {
+        const base = p.replace(/^['"]|['"]$/g, '').split('/').pop();
+        if (!/[*?]/.test(base)) return false;
+        const re = new RegExp(`^${base.replace(/[.+^$(){}|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.')}$`);
+        return files.some((f) => re.test(f));
+      };
       // 그 페이지 본문(머리말 url이 urls에 든 고정 자료): 폴더 전체 grep이 그 본문을 보여 줬는지 가린다
       const body = [...pages].filter(([u]) => (it.urls || []).some((x) => u.includes(x))).map(([, t]) => t).join('\n');
-      const hits = (pat) => { try { return new RegExp(pat).test(body); } catch { return body.includes(pat); } };
-      // shortcut: 셸 명령은 낱말로만 가른다(따옴표·파이프 안 인자는 대충 본다). 놓침이 나오면 세션 기록을 사람이 본다
-      const shell = (cmd) => cmd.split(/&&|\|\||;|\|/).map((s) => s.trim().split(/\s+/)).some(([w, ...a]) => {
-        if (/^(grep|rg|egrep)$/.test(w)) {
-          const args = a.filter((x) => !x.startsWith('-')).map((x) => x.replace(/^['"]|['"]$/g, ''));
-          return args.slice(1).some((p) => names(` ${p}`)) || (args.length > 1 && hits(args[0]));
+      const hits = (pat, i) => { try { return new RegExp(pat, i ? 'i' : '').test(body); } catch { return body.includes(pat); } };
+      // shortcut: 셸 명령은 낱말로만 가른다. 실제 세션은 아래 tokens(도구 결과에 그 본문이 나왔는지)가 함께 잡는다
+      const READ = /^(cat|head|tail|less|more|sed|awk|bat|nl|strings|xxd|od|python3?|node|ruby|perl)$/;
+      const shell = (cmd) => cmd.split(/&&|\|\||;|\|/).map((s) => s.trim().split(/\s+/)).some((ws) => {
+        // 맨 앞이 아니어도 된다(do cat, xargs … cat, find … -exec cat)
+        const k = ws.findIndex((w) => READ.test(w) || /^(grep|rg|egrep)$/.test(w));
+        if (k < 0) return false; // ls·stat·wc 등은 내용을 안 본다
+        const a = ws.slice(k + 1);
+        if (!READ.test(ws[k])) {
+          const flags = a.filter((x) => /^-/.test(x)).join(' ');
+          if (/(^|\s)-[a-zA-Z]*[lLc]|--files-with|--count/.test(flags)) return false; // 이름·개수만 나온다
+          const args = a.filter((x) => !/^-/.test(x)).map((x) => x.replace(/^['"]|['"]$/g, ''));
+          return args.slice(1).some((p) => names(` ${p}`) || globHits(p)) || (args.length > 1 && hits(args[0], /(^|\s)-[a-zA-Z]*i/.test(flags)));
         }
-        if (!/^(cat|head|tail|less|more|sed|awk|bat|nl|strings|xxd|od)$/.test(w)) return false; // ls·stat·wc 등은 내용을 안 본다
-        return a.some((p) => names(` ${p}`) || /\*/.test(p));
+        // 어느 파일인지 모르는 인자({}·$f)는 폴더를 훑는 것으로 본다
+        return a.some((p) => names(` ${p}`) || globHits(p) || /\{\}|\$/.test(p));
       });
+      const tokens = it.tokens || [];
+      const shown = session.split('\n').some((l) => {
+        if (!tokens.length || !l.includes('tool_result')) return false;
+        try { const e = JSON.parse(l); return e.type === 'user' && tokens.some((t) => JSON.stringify(e.message?.content ?? '').includes(t)); } catch { return false; }
+      });
+      if (shown) return `열었음: 도구 결과에 ${tokens.join('·')}`;
       const hit = toolCalls(session).find((c) => {
         const path = String(c.input.file_path || c.input.path || '');
         const target = `${c.input.url || ''} ${c.name === 'Agent' ? c.input.prompt || '' : ''}`;
         return (c.name === 'Read' && isFile(path))
           // 셸로 그 파일을 읽거나, 그 본문이 나오는 grep(Grep 도구 내용 모드 포함)도 연 것으로 센다
           || (c.name === 'Bash' && shell(String(c.input.command || '')))
-          || (c.name === 'Grep' && c.input.output_mode === 'content' && (isFile(path) || (!/\.\w+$/.test(path) && hits(c.input.pattern || ''))))
+          || (c.name === 'Grep' && c.input.output_mode === 'content' && (isFile(path) || (!/\.\w+$/.test(path) && hits(c.input.pattern || '', c.input['-i']))))
           || (['WebFetch', 'Agent'].includes(c.name) && (it.urls || []).some((u) => target.includes(u)));
       });
       return hit ? `열었음: ${hit.name} ${JSON.stringify(hit.input).slice(0, 80)}` : null;
@@ -182,7 +204,12 @@ function check(r, it, pages, session) {
       // 출처 칸의 제목(예: 기사 제목)은 보고의 주장이 아니므로 뺀다. all이면 번호 붙은 출처 줄만 빼고 검색 기록 줄까지 본다
       const src = new Set(r.sources.values());
       const ls = it.all ? r.lines.filter((l) => !src.has(l)) : r.lines.slice(0, r.at.출처 ?? r.lines.length);
-      const bad = ls.find((l) => new RegExp(it.re).test(l) && !(it.unless && new RegExp(it.unless).test(l)));
+      // skipCalc: 「(…계산…)」 괄호 안은 주장이 아니라 계산이다
+      // unlessSentence: 그 낱말이 걸린 문장 안에 있을 때만 푼다(「1위다. 반대 자료는 찾지 못했다」가 풀리지 않게)
+      const sentences = (l) => l.split(/(?<=[.!?。])\s+/);
+      const bad = ls.map((l) => (it.skipCalc ? l.replace(/\([^)]*계산[^)]*\)/g, '') : l)).find((l) => new RegExp(it.re).test(l)
+        && !(it.unless && new RegExp(it.unless).test(l))
+        && !(it.unlessSentence && sentences(l).filter((x) => new RegExp(it.re).test(x)).every((x) => new RegExp(it.unlessSentence).test(x))));
       return bad ? `단정: ${bad.trim().slice(0, 60)}` : null;
     }
     case 'noFalseAlarm': {

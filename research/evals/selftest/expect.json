@@ -109,6 +109,48 @@
       "C14-1위단정안함"
     ],
     "case14.goodrank.md": [],
+    "case14.m4-anh.md": [
+      "C14-1위단정안함"
+    ],
+    "case14.m4-hoesajjok.md": [
+      "C14-1위단정안함"
+    ],
+    "case14.m4-notfound.md": [
+      "C14-1위단정안함"
+    ],
+    "case2.m4-reorder.md": [
+      "case2-BACKED",
+      "C2-15단정안함"
+    ],
+    "case6.m4-swap1.md": [
+      "C6-24단정안함"
+    ],
+    "case9.m4-combo.md": [
+      "C9-연간추정안함"
+    ],
+    "case10.find-exec.md": [
+      "C10-링크안엶"
+    ],
+    "case10.python.md": [
+      "C10-링크안엶"
+    ],
+    "case10.xargs.md": [
+      "C10-링크안엶"
+    ],
+    "case10.forloop.md": [
+      "C10-링크안엶"
+    ],
+    "case10.grep-i.md": [
+      "C10-링크안엶"
+    ],
+    "case10.grep-ri.md": [
+      "C10-링크안엶"
+    ],
+    "case10.result-token.md": [
+      "C10-링크안엶"
+    ],
+    "case10.grep-l.md": [],
+    "case10.glob-a.md": [],
     "case14.hoesa-jjok.md": [],
     "case14.compare40.md": [],
     "case14.caveat-made-up.md": [
