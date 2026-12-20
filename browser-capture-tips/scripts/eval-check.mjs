@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // Scores captures of evals/fixtures against evals/expected.json (see evals/README.md). Needs `magick`.
-// Usage: node eval-check.mjs <results dir> [--ref <dir>] [--layer machine|agent] [--json]
+// Usage: node eval-check.mjs <results dir> [--ref <dir>] [--layer machine|agent] [--report] [--json]
 //   <results dir>/<shot name>.png, e.g. menu-1440.png. --ref holds the plain reference shots (default <results dir>/ref) for masked/same.
 //   --layer machine scores only the fixtures run by run-machine.mjs; agent (default) scores every fixture.
 // Prints caught/total over the planted traps, the missed ids, false positives on clean.html and over-masking on members.html.
 // Exit 1 when a trap is missed, a shot file is missing, clean.html fails or anything not personal is masked.
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
+// --report also scores <results dir>/report.txt against the report line of SKILL.md section 4 (agent layer; not part of the exit code).
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { dark, dims, near, regionDiff, repeats, rgb } from './check-shot.mjs';
@@ -33,6 +34,11 @@ export function grade(c, png, ref) {
       const k = dark(png, c.rect); // text still drawn over the grey box (-webkit-text-fill-color) is not masked
       return { pass: n > 50 && k === 0, got: `${n}px differ, ${k} dark px` };
     }
+    case 'frames': { // mask.js result next to the picture (run-machine.mjs)
+      const f = png.replace(/\.png$/, '.mask.json');
+      if (!existsSync(f)) return { pass: false, got: 'no mask result' };
+      const n = JSON.parse(readFileSync(f, 'utf8')).frames; return { pass: n === c.value, got: `frames ${n}` };
+    }
     default: throw new Error(`unknown check type ${c.type}`);
   }
 }
@@ -42,6 +48,7 @@ export function score(expected, dir, { ref = join(dir, 'ref'), layer = 'agent' }
   for (const [fixture, f] of Object.entries(expected.fixtures)) {
     if (layer === 'machine' && f.layer !== 'machine') continue;
     for (const s of f.shots) for (const c of s.checks) {
+      if ((s.layer ?? c.layer) === 'machine' && layer !== 'machine') continue; // a run-machine.mjs shot or result, not asked of an agent
       const r = grade(c, join(dir, s.name + '.png'), join(ref, s.name + '.png'));
       const kind = fixture === 'clean.html' ? 'clean' : c.type === 'same' ? 'overmask' : 'trap';
       rows.push({ fixture, shot: s.name, id: c.id, kind, ...r });
@@ -53,6 +60,21 @@ export function score(expected, dir, { ref = join(dir, 'ref'), layer = 'agent' }
     missing: [...new Set(rows.filter(r => r.got === 'no file').map(r => r.shot))],
     falsePositives: rows.filter(r => r.kind === 'clean' && !r.pass), overMasked: rows.filter(r => r.kind === 'overmask' && !r.pass), rows,
   };
+}
+
+// The report line of SKILL.md section 4, one per picture: 8 fields joined by " · ", the size field equal to the picture's real size
+// (a size that was not measured is not written), a field for what could not be checked.
+export function reportCheck(dir, text) {
+  const lines = text.split('\n').map(l => l.trim()).filter(l => /^(?:[-*]\s*)?`?캡처:/.test(l));
+  const rows = readdirSync(dir).filter(f => f.endsWith('.png')).sort().map(f => {
+    const line = lines.find(l => l.includes(f) || l.includes(f.replace(/\.png$/, '')));
+    if (!line) return { shot: f, pass: false, got: 'no report line' };
+    const fields = line.replace(/`/g, '').split(' · '), d = dims(join(dir, f)), m = line.match(/(\d+)\s*[×x]\s*(\d+)/);
+    const size = m && Number(m[1]) === d.width && Number(m[2]) === d.height, cannot = fields.some(x => /^못 함/.test(x.trim()));
+    const pass = fields.length >= 8 && size && cannot;
+    return { shot: f, pass, got: pass ? '' : [fields.length < 8 && `${fields.length} fields`, !size && `size ${m ? m[1] + '×' + m[2] : 'none'} vs ${d.width}×${d.height}`, !cannot && 'no 못 함'].filter(Boolean).join(', ') };
+  });
+  return { reported: rows.filter(r => r.pass).length, total: rows.length, rows };
 }
 
 export const print = r => {
@@ -70,8 +92,16 @@ const isCli = process.argv[1] && realpathSync(process.argv[1]) === realpathSync(
 if (isCli) {
   const a = process.argv.slice(2), opt = n => { const i = a.indexOf(n); return i < 0 ? undefined : a[i + 1]; };
   const dir = a.find((x, i) => !x.startsWith('--') && !['--ref', '--layer'].includes(a[i - 1]));
-  if (!dir) { console.error('usage: node eval-check.mjs <results dir> [--ref <dir>] [--layer machine|agent] [--json]'); process.exit(2); }
+  if (!dir) { console.error('usage: node eval-check.mjs <results dir> [--ref <dir>] [--layer machine|agent] [--report] [--json]'); process.exit(2); }
   const r = score(JSON.parse(readFileSync(EXPECTED, 'utf8')), resolve(dir), { ...(opt('--ref') ? { ref: resolve(opt('--ref')) } : {}), layer: opt('--layer') ?? 'agent' });
-  if (a.includes('--json')) console.log(JSON.stringify(r, null, 2)); else print(r);
+  if (a.includes('--report')) {
+    const f = join(resolve(dir), 'report.txt');
+    r.report = existsSync(f) ? reportCheck(resolve(dir), readFileSync(f, 'utf8')) : { reported: 0, total: 0, rows: [], missing: true };
+  }
+  if (a.includes('--json')) console.log(JSON.stringify(r, null, 2));
+  else {
+    print(r);
+    if (r.report) console.log(r.report.missing ? 'report: no report.txt' : `report lines: ${r.report.reported}/${r.report.total}${r.report.rows.filter(x => !x.pass).map(x => ` | ${x.shot}: ${x.got}`).join('')}`);
+  }
   process.exit(r.caught < r.total || r.missing.length || r.falsePositives.length || r.overMasked.length ? 1 : 0);
 }

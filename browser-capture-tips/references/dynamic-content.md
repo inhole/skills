@@ -1,6 +1,6 @@
 # 동적 내용 고정
 
-`SKILL.md` 7절에서 이어진다. Playwright Clock·Argos·BackstopJS의 방식을 ego-browser CDP로 옮긴 것이다.
+`SKILL.md` 「찍는 순서」 표에서 이어진다. Playwright Clock·Argos·BackstopJS의 방식을 ego-browser CDP로 옮긴 것이다.
 
 시계·「3분 전」·카운트다운·캐러셀·쿠키 배너가 전후 비교를 흔들면 고정한다. 비교와 상관없는 한 장이면 하지 않는다.
 

@@ -1,22 +1,27 @@
 // Covers personal data before a capture, run in the page after every click and input is done (DOM edits can stall React: SKILL.md).
 // ego-browser: await page.evaluate(`(${MASK})(${JSON.stringify(SELECTORS)})`)   e.g. SELECTORS = ["td:nth-child(2)"] (name, phone columns)
 // 1. Every text inside the given selectors is covered (names cannot be found by shape: give their column).
-// 2. The rest of the page is scanned for phone numbers, e-mail addresses and hyphenated resident numbers, which are covered too.
-// Open shadow roots and same-origin frames are walked too; cross-origin frames cannot be, they are counted in `frames`.
+// 2. The rest of the page is scanned for mobile and landline numbers (landline only with separators: 02-123-4567), e-mail addresses
+//    and hyphenated resident numbers, which are covered too.
+// Open shadow roots and same-origin frames are walked too; cross-origin frames cannot be: the ones drawn anywhere in the page,
+// below the window too, are counted in `frames` (0×0, display:none and frames pushed above or left of the page are not).
 // Covering keeps the layout: the text turns transparent on a grey box (no display:none, no text change).
 // Returns { masked, left, frames }. Call it again with [] right after the shot: it covers anything that appeared since, so
 // `masked` must be 0 (otherwise that data is in the picture: delete it and shoot again). `left` = matches it could not cover.
 (selectors = []) => {
   const MARK = 'data-capture-mask';
-  const PAT = /(?<!\d)(?:\+82[-. ]?|0)1[016789][-. ]?\d{3,4}[-. ]?\d{4}(?!\d)|[\w.+-]+@[\w-]+(?:\.[\w-]+)+|(?<!\d)\d{6}-[1-4]\d{6}(?!\d)/g;
+  const PAT = /(?<!\d)(?:\+82[-. ]?|0)1[016789][-. ]?\d{3,4}[-. ]?\d{4}(?!\d)|(?<![\d.-])(?:\+82[-. ]?|0)(?:2|[3-6][1-5]|70)[-. ]\d{3,4}[-. ]\d{4}(?!\d)|[\w.+-]+@[\w-]+(?:\.[\w-]+)+|(?<!\d)\d{6}-[1-4]\d{6}(?!\d)/g;
   const BOX = 'color:transparent!important;-webkit-text-fill-color:transparent!important;background:#9aa0a6!important;border-radius:2px;text-shadow:none!important';
   let frames = 0;
+  // Below or right of the window still counts (a long capture enlarges the window); only frames pushed above or left of the page do not.
+  const drawn = el => { const r = el.getBoundingClientRect(), v = el.ownerDocument.defaultView, s = v.getComputedStyle(el);
+    return r.width > 1 && r.height > 1 && s.visibility !== 'hidden' && r.bottom + v.scrollY > 0 && r.right + v.scrollX > 0; };
   // Roots to walk: the document, every open shadow root and every same-origin frame, nested.
   const roots = (root, out = []) => {
     out.push(root);
     for (const el of root.querySelectorAll('*')) {
       if (el.shadowRoot) roots(el.shadowRoot, out);
-      if (el.tagName === 'IFRAME' || el.tagName === 'FRAME') { let d = null; try { d = el.contentDocument; } catch {} if (d?.body) roots(d.body, out); else frames++; }
+      if (el.tagName === 'IFRAME' || el.tagName === 'FRAME') { let d = null; try { d = el.contentDocument; } catch {} if (d?.body) roots(d.body, out); else if (drawn(el)) frames++; }
     }
     return out;
   };

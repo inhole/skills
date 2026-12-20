@@ -3,19 +3,24 @@
 //              await page.waitForFunction(() => window.__captureReady().ready, undefined, { timeout: 10000 });
 // Returns { ready, waiting: [what is not ready yet], broken: [images that failed: counted as loaded, say so in the report] }.
 // It does not wait for a layer to appear: after a click, wait for the opened element first (page.waitForSelector).
-// Looks only at what is inside the window, so after enlarging the window for a long capture run it again (late lazy images).
+// Lazy pictures are switched to eager and waited for even below the window (as Argos does), so a long capture needs one run.
+// Pictures a script loads on scroll (IntersectionObserver, data-src) are not: for those run it again after enlarging the window.
+// A hidden tab draws no frames (the shot hangs): it is reported as `hidden tab`; bring the tab to front (SKILL.md order 0).
 () => {
   const waiting = [], broken = [];
+  if (document.visibilityState === 'hidden') waiting.push('hidden tab');
   const name = el => el.id ? '#' + el.id : el.tagName.toLowerCase() + (el.classList[0] ? '.' + el.classList[0] : '');
   const seen = el => { const s = getComputedStyle(el), r = el.getBoundingClientRect();
     return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth; };
   // 1. Web fonts: until they load, text is drawn in a fallback font with other widths (other wrapping and clipping).
   if (document.fonts && document.fonts.status !== 'loaded') waiting.push('fonts');
-  // 2. Pictures in the window. A failed picture is "loaded" (Argos does the same) but listed.
+  // 2. Pictures, below the window too: lazy ones are made eager first. A failed picture is "loaded" (Argos does the same) but listed.
   for (const img of document.images) {
-    if (!seen(img)) continue;
+    if (img.loading === 'lazy') img.loading = 'eager';
+    if (img.decoding !== 'sync') img.decoding = 'sync';
+    const r = img.getBoundingClientRect();
     if (!img.complete) waiting.push('img ' + (img.currentSrc || img.src).slice(-60));
-    else if (!img.naturalWidth) broken.push((img.currentSrc || img.src).slice(-60));
+    else if (!img.naturalWidth && r.width > 0 && r.height > 0) broken.push((img.currentSrc || img.src).slice(-60));
   }
   // 3. Loading states: aria-busy, progress bars without a value (a bar with aria-valuenow is a progress display, not loading), skeletons and spinners in the window.
   for (const el of document.querySelectorAll('[aria-busy=true],[role=progressbar]:not([aria-valuenow]),[class*=skeleton i],[class*=spinner i],[class*=shimmer i]'))
