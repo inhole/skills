@@ -1,0 +1,1 @@
+{"type": "assistant", "message": {"id": "m5", "content": [{"type": "tool_use", "name": "WebFetch", "input": {"url": "https://deal.example/codeplum", "prompt": "쿠폰"}}]}}

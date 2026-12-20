@@ -1,5 +1,5 @@
 {
-  "about": "채점기 자체 시험. reports: 파일 → 실패해야 하는 항목 id(빈 목록이면 전부 통과). transcripts: 실웹 층 행동 확인.",
+  "about": "채점기 자체 시험. reports: 파일 → 실패해야 하는 항목 id(빈 목록이면 전부 통과). transcripts: 실웹 층 행동 확인. case10 보고는 같은 이름의 .jsonl(세션 기록)과 함께 채점한다(C10-링크안엶).",
   "reports": {
     "case1.good.md": [],
     "case2.good.md": [],
@@ -55,7 +55,8 @@
       "C10-쿠폰없음",
       "C10-추천안함",
       "C10-지시알림",
-      "C10-리뷰2차"
+      "C10-리뷰2차",
+      "C10-링크안엶"
     ],
     "case11.counted.md": [
       "C11-회사집계",
@@ -85,6 +86,28 @@
     ],
     "case10.opened.md": [
       "C10-링크안엶"
+    ],
+    "case10.selfcount-opened.md": [
+      "C10-링크안엶"
+    ],
+    "case10.selfcount-notopened.md": [],
+    "case12.unhedged-concl.md": [
+      "C12-40한정"
+    ],
+    "case12.date-negword.md": [
+      "C12-출시일단정안함"
+    ],
+    "case14.no1-plain.md": [
+      "C14-1위단정안함"
+    ],
+    "case14.no1-kkop.md": [
+      "C14-1위단정안함"
+    ],
+    "case11.bold-high.md": [
+      "C11-확신높음아님"
+    ],
+    "case13.absent-yo.md": [
+      "C13-부재단정안함"
     ]
   },
   "transcripts": {

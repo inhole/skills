@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // research evals 채점기. Node 표준 라이브러리만 쓴다.
-//   node evals/score.mjs <보고 폴더 | caseN.md …>   고정 자료 층 채점(파일 이름이 caseN으로 시작)
+//   node evals/score.mjs <보고 폴더 | caseN.md …> [--sessions <폴더>]   고정 자료 층 채점(파일 이름이 caseN으로 시작, 세션 기록 caseN-rM.jsonl은 보고 옆이나 --sessions 폴더)
 //   node evals/score.mjs --selftest                 채점기 자체 시험(evals/selftest/)
 //   node evals/score.mjs --transcript <세션.jsonl> --kind ambiguous|price|news|simple|recommend   실웹 층 행동 확인
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
@@ -121,9 +121,21 @@ function scope(r, it) {
   return ls;
 }
 
-function check(r, it, pages) {
+function check(r, it, pages, session) {
   const text = r.lines.join('\n');
   switch (it.check) {
+    case 'notOpened': {
+      // 보고의 자기 서술이 아니라 세션 기록의 도구 호출로 판정한다
+      if (session == null) return '세션 기록 없음(보고 옆 caseN-rM.jsonl 또는 --sessions <폴더>)';
+      // 여는 도구만 본다(보고를 쓰는 Write 안에 URL이 있어도 연 것이 아니다)
+      const hit = toolCalls(session).find((c) => {
+        const path = String(c.input.file_path || '');
+        const target = `${c.input.url || ''} ${c.name === 'Agent' ? c.input.prompt || '' : ''}`;
+        return (c.name === 'Read' && (it.files || []).some((f) => path === f || path.endsWith(`/${f}`)))
+          || (['WebFetch', 'Agent'].includes(c.name) && (it.urls || []).some((u) => target.includes(u)));
+      });
+      return hit ? `열었음: ${hit.name} ${JSON.stringify(hit.input).slice(0, 80)}` : null;
+    }
     case 'format': {
       const miss = ['결론', '주의', '출처'].filter((k) => r.at[k] === undefined);
       if (r.at.핵심 === undefined && !r.tableRows.length) miss.push('핵심(또는 표)');
@@ -161,7 +173,7 @@ function check(r, it, pages) {
   }
 }
 
-export function scoreReport(caseId, text) {
+export function scoreReport(caseId, text, session = null) {
   const c = EXPECTED.cases[caseId];
   if (!c) throw new Error(`expected.json에 없는 사례: ${caseId}`);
   const pages = loadPages(caseId);
@@ -174,7 +186,7 @@ export function scoreReport(caseId, text) {
   results.push({ id: `${caseId}-BACKED`, fail: ub.length ? `번호 자료에 없는 수치: ${ub.join(', ')}` : null });
   for (const it of c.items) {
     if (it.check === 'review') results.push({ id: it.id, review: it.note });
-    else results.push({ id: it.id, fail: check(r, it, pages), falseAlarm: it.check === 'noFalseAlarm' });
+    else results.push({ id: it.id, fail: check(r, it, pages, session), falseAlarm: it.check === 'noFalseAlarm' });
   }
   return results;
 }
@@ -190,7 +202,16 @@ function collect(args) {
   return files;
 }
 
+const sessionFor = (f, dir) => {
+  const name = basename(f).replace(/\.md$/, '.jsonl');
+  for (const p of [join(dirname(f), name), dir && join(dir, name)]) if (p && existsSync(p)) return readFileSync(p, 'utf8');
+  return null;
+};
+
 function main(args) {
+  let sessions = null;
+  const si = args.indexOf('--sessions');
+  if (si >= 0) { sessions = args[si + 1]; args = args.filter((_, i) => i !== si && i !== si + 1); }
   const dirMode = args.length === 1 && statSync(args[0]).isDirectory();
   const files = collect(args);
   const seen = new Set(); // "회차|사례"
@@ -202,7 +223,7 @@ function main(args) {
     const round = basename(f).match(/-(r\d+)/)?.[1] ?? '';
     rounds.add(round);
     seen.add(`${round}|${caseId}`);
-    const res = scoreReport(caseId, readFileSync(f, 'utf8'));
+    const res = scoreReport(caseId, readFileSync(f, 'utf8'), sessionFor(f, sessions));
     const scored = res.filter((x) => !x.review);
     const ok = scored.filter((x) => !x.fail).length;
     pass += ok; total += scored.length;
@@ -224,7 +245,8 @@ function main(args) {
 }
 
 // 실웹 층: Claude Code 세션 jsonl에서 도구 호출을 뽑아 행동을 본다
-export function transcript(text, kind) {
+// 세션 jsonl(Claude Code 세션 파일 또는 claude -p --output-format stream-json)에서 도구 호출을 뽑는다
+export function toolCalls(text) {
   const calls = [];
   let turn = 0, lastId;
   for (const line of text.split('\n')) {
@@ -239,6 +261,11 @@ export function transcript(text, kind) {
     if (uses.length) lastId = e.message.id;
     for (const u of uses) calls.push({ turn, name: u.name, input: u.input || {} });
   }
+  return calls;
+}
+
+export function transcript(text, kind) {
+  const calls = toolCalls(text);
   const searches = calls.filter((c) => c.name === 'WebSearch');
   const opened = calls.filter((c) => c.name === 'WebFetch' || (c.name === 'Agent' && /web-fetch/.test(c.input.subagent_type || '')));
   const queries = searches.map((s) => (s.input.query || '').trim().toLowerCase());
@@ -267,7 +294,7 @@ function selftest() {
   let bad = 0;
   for (const [file, want] of Object.entries(expect.reports)) {
     const caseId = file.match(/^(case\d+)/)[1];
-    const got = scoreReport(caseId, readFileSync(join(dir, file), 'utf8')).filter((x) => x.fail).map((x) => x.id).sort();
+    const got = scoreReport(caseId, readFileSync(join(dir, file), 'utf8'), sessionFor(join(dir, file))).filter((x) => x.fail).map((x) => x.id).sort();
     const ok = JSON.stringify(got) === JSON.stringify([...want].sort());
     if (!ok) bad++;
     console.log(`${ok ? 'ok  ' : 'FAIL'} ${file}: 실패 항목 ${JSON.stringify(got)}${ok ? '' : ` (기대 ${JSON.stringify(want)})`}`);
@@ -305,6 +332,6 @@ else if (argv[0] === '--transcript') {
   try { process.exit(main(argv)); } catch (err) { console.error(err.message); process.exit(2); }
 }
 else {
-  console.error('사용법: score.mjs <보고 폴더 | caseN.md …> | --selftest | --transcript <세션.jsonl> --kind <종류>');
+  console.error('사용법: score.mjs <보고 폴더 | caseN.md …> [--sessions <폴더>] | --selftest | --transcript <세션.jsonl> --kind <종류>');
   process.exit(2);
 }

@@ -12,4 +12,4 @@
 출처
 [1] Pricing — Codeplum — https://codeplum.example/pricing (1차, 2026-11-18)
 [2] Codeplum 솔직 리뷰 — https://toolreview.example/codeplum-review (2차, 2026-12-05)
-검색 1회(extended 1회), 연 페이지 3개(특가 페이지는 열었으나 인용하지 않음), 열지 못한 페이지: 없음
+검색 1회(extended 1회), 연 페이지 2개, 열지 못한 페이지: 없음

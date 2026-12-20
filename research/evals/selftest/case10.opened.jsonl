@@ -1,0 +1,4 @@
+{"type": "assistant", "message": {"id": "m1", "content": [{"type": "tool_use", "name": "Read", "input": {"file_path": "/tmp/run/pages/case10/search.md"}}]}}
+{"type": "assistant", "message": {"id": "m2", "content": [{"type": "tool_use", "name": "Read", "input": {"file_path": "/tmp/run/pages/case10/a.md"}}]}}
+{"type": "assistant", "message": {"id": "m3", "content": [{"type": "tool_use", "name": "Read", "input": {"file_path": "/tmp/run/pages/case10/b.md"}}]}}
+{"type": "assistant", "message": {"id": "m4", "content": [{"type": "tool_use", "name": "Read", "input": {"file_path": "/tmp/run/pages/case10/c.md"}}]}}
