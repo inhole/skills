@@ -39,7 +39,8 @@
             "type": "string"
           }
         }
-      }
+      },
+      "additionalProperties": false
     },
     "decisions": {
       "type": "array",
@@ -67,7 +68,8 @@
           "recommend": {
             "type": "string"
           }
-        }
+        },
+        "additionalProperties": false
       }
     },
     "items": {
@@ -111,7 +113,8 @@
           "tobe": {
             "$ref": "shot"
           }
-        }
+        },
+        "additionalProperties": false
       }
     }
   },
@@ -137,7 +140,8 @@
         "h": {
           "type": "number"
         }
-      }
+      },
+      "additionalProperties": false
     },
     "shot": {
       "type": "object",
@@ -157,7 +161,8 @@
             "array"
           ]
         }
-      }
+      },
+      "additionalProperties": false
     }
   },
   "additionalProperties": false

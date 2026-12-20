@@ -1,0 +1,96 @@
+#!/usr/bin/env node
+// 렌더 화면 시험: report·compare 결과를 실제 브라우저 폭(390·1440)에서 연다. 스킬을 고칠 때만 돈다(compare가 설치한 Playwright 재사용).
+// 사용: node selftest/render-view.mjs [--skill <다른 판의 스킬 폴더>]   결과 HTML은 selftest/out/view. 실패가 있으면 종료 1.
+// 보는 것: 가로 넘침 0(「휴대폰」 전환 뒤 포함), compare 탭 ←/→/Home/End, 인쇄하면 모든 항목, 목차로 옮긴 절 제목이 위 막대에 안 가림.
+import { chromium } from 'playwright';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const i = process.argv.indexOf('--skill');
+const SKILL = i < 0 ? join(HERE, '..') : process.argv[i + 1];
+const OUT = join(HERE, 'out', 'view');
+rmSync(OUT, { recursive: true, force: true });
+mkdirSync(OUT, { recursive: true });
+
+const long = '가'.repeat(3) + 'averyveryverylongidentifierwithoutanybreakopportunity'.repeat(2);
+const wide = {
+  title: '넓은 내용', lead: '긴 표·긴 코드·긴 숫자가 있어도 휴대폰 폭에서 옆으로 넘치지 않는다.',
+  stats: [{ value: '123,456,789,012,345원', title: '아주 긴 금액' }, { value: '99.99%', title: '비율' }],
+  sections: [
+    { title: '긴 표', blocks: [{ type: 'table', columns: ['가', '나', '다', '라', '마', '바'], rows: [[long, '1', '2', '3', '4', '5'], ['a', `\`${long}\``, 'c', 'd', 'e', 'f']] }] },
+    { title: '긴 코드', blocks: [{ type: 'text', text: `\`${long}\` 그리고 ${'1234567890'.repeat(6)}` }] },
+    { title: '단계', blocks: [{ type: 'steps', items: ['하나', '둘', '셋', '넷', '다섯'] }] },
+    { title: '접힌 것', blocks: [{ type: 'details', title: '더 보기', text: long }] },
+  ],
+};
+const mk = n => ({ id: String(n), severity: '변경', title: `항목 ${n}`, why: '이유', tobe: { html: `<div class="mk">바뀐 뒤 ${n}</div>` } });
+const cmp = { title: '비교', decisions: [{ id: 'D1', question: '어느 쪽으로 할까', options: ['가', '나'], recommend: '가' }], items: [1, 2, 3, 4].map(mk) };
+const render = (kind, src, name) => {
+  const out = join(OUT, name);
+  try { execFileSync('python3', [join(SKILL, 'render.py'), kind, src, '-o', out], { stdio: 'pipe' }); } catch (x) { if (x.status !== 0 && x.status !== null && x.status > 1) throw x; }
+  return out;
+};
+writeFileSync(join(OUT, 'wide.json'), JSON.stringify(wide));
+writeFileSync(join(OUT, 'cmp.json'), JSON.stringify(cmp));
+const docs = {
+  example: render('report', join(HERE, '..', 'kinds', 'report', 'example.json'), 'example.html'), // 문서는 이 판 것, 틀만 --skill 것
+  wide: render('report', join(OUT, 'wide.json'), 'wide.html'),
+  compare: render('compare', join(OUT, 'cmp.json'), 'cmp.html'),
+};
+
+const fails = [];
+const ok = (cond, msg) => { if (!cond) fails.push(msg); };
+const browser = await chromium.launch({ headless: true, ...(process.env.CAPTURE_CHANNEL === 'chromium' ? {} : { channel: process.env.CAPTURE_CHANNEL ?? 'chrome' }) });
+try {
+  for (const width of [390, 1440]) {
+    const page = await browser.newPage({ viewport: { width, height: width === 390 ? 844 : 900 } });
+    for (const [name, file] of Object.entries(docs)) {
+      await page.goto(pathToFileURL(file).href);
+      const over = () => page.evaluate(() => [document.scrollingElement.scrollWidth - innerWidth, document.querySelector('.page').scrollWidth - document.querySelector('.page').clientWidth]);
+      const [doc, inner] = await over();
+      ok(doc <= 0 && inner <= 0, `${name} ${width}: 가로 넘침 문서 ${doc}px · 본문 ${inner}px`);
+      await page.click('.toolbar [data-w=phone]');
+      const [doc2, inner2] = await over();
+      ok(doc2 <= 0 && inner2 <= 0, `${name} ${width} 휴대폰 전환: 가로 넘침 문서 ${doc2}px · 본문 ${inner2}px`);
+      await page.click('.toolbar [data-w=pc]');
+    }
+    // 목차로 옮긴 절 제목이 위 고정 막대 밑에 숨지 않는다(WCAG 2.4.11)
+    await page.goto(pathToFileURL(docs.example).href);
+    await page.click('.toc a[href="#plan"]');
+    await page.waitForTimeout(100);
+    const [bar, h2] = await page.evaluate(() => [document.querySelector('.toolbar').getBoundingClientRect().bottom, document.querySelector('#plan h2').getBoundingClientRect().top]);
+    ok(h2 >= bar, `example ${width}: 목차 이동 뒤 절 제목(top ${Math.round(h2)})이 막대(bottom ${Math.round(bar)}) 밑에 가림`);
+    // compare 탭: ←/→(끝에서 돌기)·Home·End, 선택 탭만 Tab 순서, 패널 이름
+    await page.goto(pathToFileURL(docs.compare).href);
+    const state = () => page.evaluate(() => ({
+      sel: [...document.querySelectorAll('[role=tab]')].findIndex(t => t.getAttribute('aria-selected') === 'true'),
+      focus: [...document.querySelectorAll('[role=tab]')].indexOf(document.activeElement),
+      shown: [...document.querySelectorAll('.panel')].findIndex(p => !p.hidden),
+      tabbable: [...document.querySelectorAll('[role=tab]')].filter(t => t.tabIndex === 0).length,
+      named: [...document.querySelectorAll('.panel')].every(p => p.getAttribute('aria-labelledby')),
+    }));
+    await page.focus('[role=tab]');
+    for (const [key, want] of [['ArrowRight', 1], ['End', 3], ['ArrowRight', 0], ['ArrowLeft', 3], ['Home', 0]]) {
+      await page.keyboard.press(key);
+      const s = await state();
+      ok(s.sel === want && s.focus === want && s.shown === want, `compare ${width}: ${key} 뒤 선택 ${s.sel}·포커스 ${s.focus}·보이는 패널 ${s.shown} (기대 ${want})`);
+    }
+    const s = await state();
+    ok(s.tabbable === 1 && s.named, `compare ${width}: Tab으로 들어오는 탭 ${s.tabbable}개(기대 1)·패널 aria-labelledby ${s.named}`);
+    // 인쇄: 탭 줄은 숨고 모든 항목이 보인다
+    await page.emulateMedia({ media: 'print' });
+    const shown = await page.evaluate(() => [...document.querySelectorAll('.panel')].filter(p => getComputedStyle(p).display !== 'none').length);
+    ok(shown === 4, `compare ${width}: 인쇄하면 항목 ${shown}/4개만 보임`);
+    ok(await page.evaluate(() => getComputedStyle(document.querySelector('.tabs')).display === 'none'), `compare ${width}: 인쇄에 탭 줄이 남음`);
+    await page.emulateMedia({ media: 'screen' });
+    await page.close();
+  }
+} finally {
+  await browser.close();
+}
+for (const f of fails) console.log('실패:', f);
+console.log(fails.length ? `렌더 화면 시험 실패 ${fails.length}개 (${OUT})` : `렌더 화면 시험 통과 (${OUT})`);
+process.exit(fails.length ? 1 : 0);

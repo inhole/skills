@@ -50,8 +50,8 @@
       "tobe": { "html": "<div class=\"mk\">…</div>", "caption": "목업 설명" } } ] }
 ```
 - 문서는 report와 같은 틀이다. `ticket`·`date`·`spec`은 맨 아래 「참고」.
-- `title`은 렌더한 문서의 `<title>`과 머리 제목이 된다. 게시할 때 넘기는 title 인자는 HTML에 `<title>`이 있으면 쓰이지 않으므로, 원하는 제목은 data.json `title`에 적는다.
-- 필수: `title`, `items`, 항목마다 `id`·`title`. `id` 중복·모르는 `severity`·최상위의 모르는 칸은 오류(종료 2).
+- `title`은 문서의 `<title>`과 머리 제목이 된다. 게시 때 title 인자는 쓰이지 않으니 원하는 제목은 data.json `title`에.
+- 필수: `title`, `items`, 항목마다 `id`·`title`. `id` 중복·모르는 `severity`·모르는 칸(항목·screens 안도)은 오류(종료 2). 작업 정보·결정·굵게·약어 경고는 report와 같다.
 - asis·tobe는 `image` 또는 `html`, 둘 다 없으면 「캡처 없음」. `highlight`는 이미지 대비 퍼센트, 객체 또는 배열.
-- 목업 조각 클래스: `mk` 카드, `mk-big` 큰 금액, `mk-sub` 회색 작은 글, `mk-btn` 버튼, `mk-new` 새로 생김(파랑 점선), `mk-tbd` 문구 미정(노랑 점선), `mk-del` 빠짐(빨강 취소선). 색은 클래스로만, 인라인 style은 크기·여백만. 요소를 모두 닫고 `{{`를 쓰지 않는다.
-- 캡처는 가로 1200 JPEG q70으로 자동 축소(macOS `sips`). 가능하면 1440 이하 창으로 찍는다.
+- 목업 조각 클래스: `mk` 카드, `mk-big` 큰 금액, `mk-sub` 회색 작은 글, `mk-btn` 버튼, `mk-new` 새로 생김(파랑 점선), `mk-tbd` 문구 미정(노랑 점선), `mk-del` 빠짐(빨강 취소선). 색은 클래스로만, 인라인 style은 크기·여백만. 요소를 모두 닫고 `{{`를 쓰지 않는다(안 닫힘·인라인 색은 경고).
+- 캡처는 가로 1200 JPEG로 자동 축소(macOS `sips`). 1440 이하 창으로 찍는다.
