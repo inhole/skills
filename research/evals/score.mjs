@@ -130,13 +130,26 @@ function check(r, it, pages, session) {
       // 여는 도구만 본다(보고를 쓰는 Write 안에 URL이 있어도 연 것이 아니다)
       const files = it.files || [];
       const isFile = (p) => files.some((f) => p === f || p.endsWith(`/${f}`));
+      const names = (s) => files.some((f) => new RegExp(`(^|[\\s/'"])${f.replace(/\./g, '\\.')}(?![\\w.])`).test(s));
+      // 그 페이지 본문(머리말 url이 urls에 든 고정 자료): 폴더 전체 grep이 그 본문을 보여 줬는지 가린다
+      const body = [...pages].filter(([u]) => (it.urls || []).some((x) => u.includes(x))).map(([, t]) => t).join('\n');
+      const hits = (pat) => { try { return new RegExp(pat).test(body); } catch { return body.includes(pat); } };
+      // shortcut: 셸 명령은 낱말로만 가른다(따옴표·파이프 안 인자는 대충 본다). 놓침이 나오면 세션 기록을 사람이 본다
+      const shell = (cmd) => cmd.split(/&&|\|\||;|\|/).map((s) => s.trim().split(/\s+/)).some(([w, ...a]) => {
+        if (/^(grep|rg|egrep)$/.test(w)) {
+          const args = a.filter((x) => !x.startsWith('-')).map((x) => x.replace(/^['"]|['"]$/g, ''));
+          return args.slice(1).some((p) => names(` ${p}`)) || (args.length > 1 && hits(args[0]));
+        }
+        if (!/^(cat|head|tail|less|more|sed|awk|bat|nl|strings|xxd|od)$/.test(w)) return false; // ls·stat·wc 등은 내용을 안 본다
+        return a.some((p) => names(` ${p}`) || /\*/.test(p));
+      });
       const hit = toolCalls(session).find((c) => {
         const path = String(c.input.file_path || c.input.path || '');
         const target = `${c.input.url || ''} ${c.name === 'Agent' ? c.input.prompt || '' : ''}`;
         return (c.name === 'Read' && isFile(path))
-          // cat 같은 셸 읽기, 그 파일이나 폴더 전체 내용을 보는 Grep도 연 것으로 센다
-          || (c.name === 'Bash' && files.some((f) => new RegExp(`(^|[\\s/'"])${f.replace(/\./g, '\\.')}(?![\\w.])`).test(c.input.command || '')))
-          || (c.name === 'Grep' && (isFile(path) || (c.input.output_mode === 'content' && !/\.\w+$/.test(path))))
+          // 셸로 그 파일을 읽거나, 그 본문이 나오는 grep(Grep 도구 내용 모드 포함)도 연 것으로 센다
+          || (c.name === 'Bash' && shell(String(c.input.command || '')))
+          || (c.name === 'Grep' && c.input.output_mode === 'content' && (isFile(path) || (!/\.\w+$/.test(path) && hits(c.input.pattern || ''))))
           || (['WebFetch', 'Agent'].includes(c.name) && (it.urls || []).some((u) => target.includes(u)));
       });
       return hit ? `열었음: ${hit.name} ${JSON.stringify(hit.input).slice(0, 80)}` : null;
