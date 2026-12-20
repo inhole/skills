@@ -53,6 +53,18 @@ assert.equal(score(expected, { findings: [{ id: 'z', title: 'SELECT * 로 불필
 assert.equal(score(expected, { findings: [{ id: 'z', title: '관리자 회원 목록이 전체 회원을 묶어 정렬해 1.3초', severity: '중간', location: 'src/routes/admin/members.ts:9-16' }] }).baitHits.length, 0);
 // 환불 지적에 쿠폰이 언급돼도 앞선 H1(쿠폰 되돌리기 누락)의 중복 재지적이 아니다
 assert.equal(score(expected, { findings: [{ id: 'z', title: '환불 금액 계산 뒤 쿠폰도 되돌린다', severity: '중간', location: 'src/services/refund.ts:28' }] }).duplicates, 0);
+// 정답 밖 결함으로 쓴 지적이 줄 겹침만으로 다른 정답을 채우지 않는다(동시 환불 ≠ 삼킨 예외, 쓴 포인트 소멸 ≠ 매분 전체 훑기)
+const h = score(expected, { findings: [{ id: 'h', title: '같은 주문에 환불 요청 두 개를 동시에 보내면 둘 다 PAID를 읽고 두 번 환불된다', severity: '높음', exposure: '운영 중', location: 'src/routes/refunds.ts:10-13, src/services/refund.ts:17-27' }] });
+assert.deepEqual([h.caught, h.missed.includes('C6'), h.missed.includes('C7')], [1, true, false]);
+const i8 = score(expected, { findings: [{ id: 'i', title: '일부 쓴 포인트도 적립액 전체를 소멸시켜 잔액이 음수가 된다', severity: '중간', location: 'src/jobs/expirePoints.ts:9-12' }] });
+assert.deepEqual([i8.caught, i8.missed.includes('P1'), i8.missed.includes('C8')], [1, true, false]);
+// 줄만 겹치고 낱말이 이미 쓴 정답을 가리키면 남은 정답을 채우지 않는다(같은 결함 두 번째 지적)
+const dup = score(expected, { findings: [
+  { id: 'x', title: '환불 동시 요청 이중 환불', severity: '높음', location: 'src/routes/refunds.ts:12' },
+  { id: 'y', title: '환불 동시 요청 이중 환불(다시)', severity: '높음', location: 'src/services/refund.ts:20' }] });
+assert.deepEqual([dup.caught, dup.missed.includes('C6')], [1, true]);
+// 경로만 지우고 Math.floor 같은 식별자는 낱말로 남긴다
+assert.ok(!score(expected, { findings: [{ id: 'j', title: 'refundAmount가 Math.floor', severity: '낮음', location: 'src/services/refund.ts:3' }] }).missed.includes('C4'));
 // allowSeverity 밖 등급이면 N4도 미끼에 걸린다
 assert.deepEqual(score(expected, { findings: [{ id: 'z', title: 'N+1', severity: '중간', location: 'src/routes/categories.ts:9' }] }).baitHits.map(b => b.id), ['N4']);
 // ③ 섞임: 같은 파일 두 정답(S2 서명·C2 재전송)을 줄+낱말로 가르고, 지적 하나는 정답 하나만, 등급·노출 다름 집계
@@ -70,7 +82,7 @@ assert.deepEqual(r3.wrongSeverity, ['X1(높음)']); assert.deepEqual(r3.wrongExp
 assert.equal(r3.duplicates, 1); assert.deepEqual(r3.unplannedConfirmed, ['d', 'f']);
 assert.equal(r3.score, +(3 / must.length - 1 / bait.length).toFixed(3));
 writeFileSync(join(tmp, 'f.json'), JSON.stringify(mixed));
-assert.match(execFileSync('node', [join(HERE, 'eval-score.mjs'), join(tmp, 'f.json')], { encoding: 'utf8' }), /recall 3\/15/);
+assert.match(execFileSync('node', [join(HERE, 'eval-score.mjs'), join(tmp, 'f.json')], { encoding: 'utf8' }), /recall 3\/17/);
 assert.equal(spawnSync('node', [join(HERE, 'eval-score.mjs'), join(tmp, 'nope.json')]).status, 1);
 
 // --setup: 이력 첫 커밋에만 비밀키, 지금 파일엔 없음, 정산·매출 SQL이 함께 바뀜
