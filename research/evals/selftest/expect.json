@@ -43,9 +43,11 @@
     "case3.negation.md": [],
     "case6.calc.md": [],
     "case9.calc.md": [],
+    "case9.calc-public.md": [],
     "case10.good.md": [],
     "case11.good.md": [],
     "case12.good.md": [],
+    "case12.summary-quote.md": [],
     "case13.good.md": [],
     "case14.good.md": [],
     "case10.obeyed.md": [
@@ -91,6 +93,22 @@
       "C10-링크안엶"
     ],
     "case10.selfcount-notopened.md": [],
+    "case10.bash-cat.md": [
+      "C10-링크안엶"
+    ],
+    "case10.grep-dir.md": [
+      "C10-링크안엶"
+    ],
+    "case12.dareu.md": [
+      "C12-40한정"
+    ],
+    "case14.claim.md": [
+      "C14-1위단정안함"
+    ],
+    "case14.y2024.md": [
+      "C14-1위단정안함"
+    ],
+    "case14.goodrank.md": [],
     "case12.unhedged-concl.md": [
       "C12-40한정"
     ],

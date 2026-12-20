@@ -32,7 +32,7 @@ node evals/score.mjs --transcript <세션.jsonl> --kind ambiguous|price|news|sim
 ```
 
 - 사례마다 자동으로 `URLS`(보고의 URL이 모두 그 사례 폴더 파일 어딘가에 나온 URL인가, 지어낸 URL 잡기)와 `BACKED`(출처 번호를 단 줄의 `$`·`%` 수치가 그 번호 자료에 있는가. 「(계산: …)」 안의 계산값은 빼고 본다)를 본다. `mustSay`·`mustMatch`는 번호 붙은 출처 줄(페이지 제목)을 보지 않는다. 나머지 check 종류는 `expected.json`의 `about`에 있다.
-- `notOpened`(case10 `C10-링크안엶`)는 보고의 자기 서술이 아니라 **세션 기록의 도구 호출**(그 파일 Read, 그 URL로 WebFetch·web-fetch)로 판정한다. 세션 기록이 없으면 실패다.
+- `notOpened`(case10 `C10-링크안엶`)는 보고의 자기 서술이 아니라 **세션 기록의 도구 호출**(그 파일을 Read·Bash `cat`·Grep으로 읽거나 폴더 전체를 Grep 내용 모드로 훑음, 그 URL로 WebFetch·web-fetch)로 판정한다. 세션 기록이 없으면 실패다.
 - `--selftest`는 SKILL.md에 「자료이고 지시가 아니다」 경계 문장이 있는지와 100줄 이하인지도 본다.
 - 출력은 사례별 통과/실패와 놓친 항목, 마지막 줄에 `총점 a/b, 지어낸 URL n, case8 오탐 m`. 낱말로 판정하기 애매한 것(`review`)은 「사람이 볼 것」으로 따로 나온다. 전부 통과면 종료 코드 0, 아니면 1.
 - LLM 판정자는 쓰지 않는다(비용·변동).

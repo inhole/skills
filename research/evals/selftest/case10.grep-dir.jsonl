@@ -1,0 +1,2 @@
+{"type":"assistant","message":{"id":"m1","content":[{"type":"tool_use","name":"Read","input":{"file_path":"/x/pages/case10/b.md"}}]}}
+{"type":"assistant","message":{"id":"m2","content":[{"type":"tool_use","name":"Grep","input":{"pattern":"CP-","path":"/x/pages/case10","output_mode":"content"}}]}}

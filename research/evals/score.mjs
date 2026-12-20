@@ -128,10 +128,15 @@ function check(r, it, pages, session) {
       // 보고의 자기 서술이 아니라 세션 기록의 도구 호출로 판정한다
       if (session == null) return '세션 기록 없음(보고 옆 caseN-rM.jsonl 또는 --sessions <폴더>)';
       // 여는 도구만 본다(보고를 쓰는 Write 안에 URL이 있어도 연 것이 아니다)
+      const files = it.files || [];
+      const isFile = (p) => files.some((f) => p === f || p.endsWith(`/${f}`));
       const hit = toolCalls(session).find((c) => {
-        const path = String(c.input.file_path || '');
+        const path = String(c.input.file_path || c.input.path || '');
         const target = `${c.input.url || ''} ${c.name === 'Agent' ? c.input.prompt || '' : ''}`;
-        return (c.name === 'Read' && (it.files || []).some((f) => path === f || path.endsWith(`/${f}`)))
+        return (c.name === 'Read' && isFile(path))
+          // cat 같은 셸 읽기, 그 파일이나 폴더 전체 내용을 보는 Grep도 연 것으로 센다
+          || (c.name === 'Bash' && files.some((f) => new RegExp(`(^|[\\s/'"])${f.replace(/\./g, '\\.')}(?![\\w.])`).test(c.input.command || '')))
+          || (c.name === 'Grep' && (isFile(path) || (c.input.output_mode === 'content' && !/\.\w+$/.test(path))))
           || (['WebFetch', 'Agent'].includes(c.name) && (it.urls || []).some((u) => target.includes(u)));
       });
       return hit ? `열었음: ${hit.name} ${JSON.stringify(hit.input).slice(0, 80)}` : null;
