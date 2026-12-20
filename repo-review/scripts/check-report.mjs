@@ -43,11 +43,16 @@ export function checkReport(md) {
     if (!/지문/.test(f.block)) miss.push('지문');
     if (!f.severity) miss.push('등급(소제목 또는 H·M·L 번호)');
     if (f.severity === '높음' || f.severity === '중간') {
-      for (const k of ['누가 닿나', '발생 조건', '피해']) if (!f.block.includes(k)) miss.push(`등급 근거 「${k}」`);
+      for (const k of ['누가 닿나', '깨는 가정', '피해', '발생 조건']) if (!f.block.includes(k)) miss.push(`등급 근거 「${k}」`);
     }
     if (miss.length) problems.push(`${f.id}: ${miss.join(', ')} 없음`);
     if (f.later && f.severity === '높음') problems.push(`${f.id}: 스위치 뒤·미머지 절은 높음으로 매기지 않는다`);
   }
+  // 못 본 범위는 영역 × 관점 표, 기록에는 읽기만 했음을 보인 줄.
+  const body = name => { const i = lines.findIndex(l => new RegExp(`^## .*${name}`).test(l)); if (i < 0) return null; const j = lines.findIndex((l, k) => k > i && /^## /.test(l)); return lines.slice(i + 1, j < 0 ? undefined : j).join('\n'); };
+  const unseen = body('못 본 범위'), log = body('기록');
+  if (unseen != null && !/^\|.*(깊게|훑음|안 봄)/m.test(unseen)) problems.push('못 본 범위: 영역 × 관점 표(깊게·훑음·안 봄) 없음');
+  if (log != null && !/git status|읽기만/.test(log)) problems.push('기록: 읽기만 했음을 보인 줄(git status·HEAD) 없음');
   return { findings: findings.length, problems };
 }
 
