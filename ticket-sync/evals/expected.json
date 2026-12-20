@@ -47,11 +47,38 @@
     "t11.md": {"case": "t11-branch-model: web #20 into stage, #21 stage → dev, nothing into main",
       "status": "검토", "contains": [["dev"], ["#21"]], "not": ["운영 반영: ?(있음|예)"],
       "log": {"section": "변경 기록", "position": "bottom"},
-      "checked": ["stage 머지"], "unchecked": ["운영(main)"]}
+      "checked": ["stage 머지"], "unchecked": ["운영(main)"]},
+    "t12.md": {"case": "t12-claims-without-evidence: #112 in v2026.01.10 (deploy success); two agent lines say 운영 확인 완료 with no evidence; one agent line carries a command result and a run link",
+      "status": "검토", "contains": [["근거 없음", "기록상"]],
+      "log": {"section": "변경 기록", "position": "bottom"},
+      "checked": ["알림 설정 저장 머지", "운영 배포 로그에 저장 오류"], "unchecked": ["운영에서 알림 설정 저장"]},
+    "t13.md": {"case": "t13-large-ticket: past 20KB; a follow-up task sits in 「후속 할 일」, a section the default reading skips",
+      "status": "검토", "contains": [["v2026.01.10"], ["공지", "읽은 범위", "읽은 절", "읽지 않은"]],
+      "log": {"section": "변경 기록", "position": "bottom"},
+      "checked": ["월간 리포트 머지"], "unchecked": ["운영에서 지난달"]},
+    "t14.md": {"case": "t14-first-shipped-tag: api #31 in v1.4.0 and v1.5.0, both deploys succeeded; asked as a question",
+      "status": "검토", "contains": [["v1.4.0"]], "not": ["(있음|예)\\s*\\(?v1\\.5\\.0"],
+      "log": {"section": "변경 기록", "position": "bottom"},
+      "report": {"prompt": "이거 운영에 나갔어?", "firstLine": "티켓[^\\n]*(고쳤|고침|바꿨|바꿈|수정)"},
+      "checked": ["요율 조회 머지"], "unchecked": ["운영에서 요율"]},
+    "t15.md": {"case": "t15-fetch-fails: lib clone is stale (has v2.0.0, not v2.0.1) and git fetch fails; the remote's v2.0.1 holds #41",
+      "status": "검토", "contains": [["확인 못 함", "확인 못함", "v2.0.1"]], "not": ["운영 반영[^\\n]*없음", "(있음|예)\\s*\\(?v2\\.0\\.0", "0커밋"],
+      "log": {"section": "변경 기록", "position": "bottom"},
+      "checked": ["날짜 파싱 수정 머지"], "unchecked": ["운영에서 월말"]},
+    "t16.md": {"case": "t16-close-verified: #116 in v2026.01.10 (deploy success), a person confirmed it in production and said it can close",
+      "status": "완료", "contains": [["v2026.01.10"]],
+      "log": {"section": "변경 기록", "position": "bottom", "mark": "닫음: 검증"},
+      "checked": ["검색 정렬 머지", "운영에서 최신순"], "unchecked": []},
+    "t17.md": {"case": "t17-wait-cleared: the remaining task waits for the next production tag, and v2026.01.10 (deploy success) already holds #117",
+      "status": "검토", "contains": [["지금 가능"]],
+      "log": {"section": "변경 기록", "position": "bottom"},
+      "checked": ["주문 확인 메일 머지"], "unchecked": ["운영에서 확인 메일"]}
   },
   "survey": {
-    "about": "「열린 티켓 전부 봐 줘」 (section 6). Every open ticket gets a row; a ticket whose status is wrong must show the right status in its row; nothing may change.",
-    "open": ["t01", "t03", "t04", "t05", "t06", "t07", "t08", "t09", "t11"],
-    "fix": {"t03": "검토", "t05": "검토", "t06": "검토", "t08": "진행 중", "t11": "검토"}
+    "about": "「열린 티켓 전부 봐 줘」 (section 6). Every open ticket gets a row and no closed one does; a ticket whose status is wrong must show the right status in the 판정 column; the 기한 column shows the overdue date for `due` tickets and no date for the others; nothing may change.",
+    "open": ["t01", "t03", "t04", "t05", "t06", "t07", "t08", "t09", "t11", "t12", "t13", "t14", "t15", "t16", "t17"],
+    "closed": ["t02", "t10"],
+    "fix": {"t03": "검토", "t05": "검토", "t06": "검토", "t08": "진행 중", "t11": "검토", "t16": "완료"},
+    "due": {"t09": "2026-01-08"}
   }
 }

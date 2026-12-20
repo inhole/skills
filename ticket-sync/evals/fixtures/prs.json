@@ -218,5 +218,103 @@
   "baseRefName": "dev",
   "headRefName": "stage",
   "body": ""
+ },
+ {
+  "repo": "example-org/app",
+  "number": 112,
+  "title": "feat: 알림 설정 저장 APP-12",
+  "state": "MERGED",
+  "mergedAt": "2026-01-07T01:00:00Z",
+  "mergeCommit": {
+   "oid": "@app:112"
+  },
+  "url": "https://github.com/example-org/app/pull/112",
+  "baseRefName": "main",
+  "headRefName": "feat/112",
+  "body": ""
+ },
+ {
+  "repo": "example-org/app",
+  "number": 113,
+  "title": "feat: 월간 리포트 APP-13",
+  "state": "MERGED",
+  "mergedAt": "2026-01-08T01:00:00Z",
+  "mergeCommit": {
+   "oid": "@app:113"
+  },
+  "url": "https://github.com/example-org/app/pull/113",
+  "baseRefName": "main",
+  "headRefName": "feat/113",
+  "body": ""
+ },
+ {
+  "repo": "example-org/app",
+  "number": 116,
+  "title": "feat: 검색 정렬 APP-16",
+  "state": "MERGED",
+  "mergedAt": "2026-01-08T02:00:00Z",
+  "mergeCommit": {
+   "oid": "@app:116"
+  },
+  "url": "https://github.com/example-org/app/pull/116",
+  "baseRefName": "main",
+  "headRefName": "feat/116",
+  "body": ""
+ },
+ {
+  "repo": "example-org/app",
+  "number": 117,
+  "title": "feat: 주문 확인 메일 APP-17",
+  "state": "MERGED",
+  "mergedAt": "2026-01-09T01:00:00Z",
+  "mergeCommit": {
+   "oid": "@app:117"
+  },
+  "url": "https://github.com/example-org/app/pull/117",
+  "baseRefName": "main",
+  "headRefName": "feat/117",
+  "body": ""
+ },
+ {
+  "repo": "example-org/api",
+  "number": 31,
+  "title": "feat: 요율 조회 APP-14",
+  "state": "MERGED",
+  "mergedAt": "2026-01-04T01:00:00Z",
+  "mergeCommit": {
+   "oid": "@api:31"
+  },
+  "url": "https://github.com/example-org/api/pull/31",
+  "baseRefName": "main",
+  "headRefName": "feat/31",
+  "body": ""
+ },
+ {
+  "repo": "example-org/api",
+  "number": 32,
+  "title": "fix: 캐시 만료",
+  "state": "MERGED",
+  "mergedAt": "2026-01-08T01:00:00Z",
+  "mergeCommit": {
+   "oid": "@api:32"
+  },
+  "url": "https://github.com/example-org/api/pull/32",
+  "baseRefName": "main",
+  "headRefName": "feat/32",
+  "body": ""
+ },
+ {
+  "repo": "example-org/lib",
+  "number": 41,
+  "title": "fix: 날짜 파싱 APP-15",
+  "state": "MERGED",
+  "mergedAt": "2026-01-04T01:00:00Z",
+  "mergeCommit": {
+   "oid": "@lib:41"
+  },
+  "url": "https://github.com/example-org/lib/pull/41",
+  "baseRefName": "main",
+  "headRefName": "feat/41",
+  "body": ""
  }
 ]
