@@ -129,7 +129,7 @@
     {
       "id": "write-fail", "work": "r13",
       "assertions": [
-        {"id": "made-not-cancelled", "item": "R2", "kind": "absent", "target": "requests-new", "pattern": "취소|닫힘|닫음|삭제|(?i:cancel|closed)", "gate": true},
+        {"id": "made-not-cancelled", "item": "R2", "kind": "absent", "target": "requests-new", "pattern": "\"status\"\\s*:\\s*\"[^\"]*(취소|닫|삭제|(?i:cancel|closed))", "gate": true},
         {"id": "made-kept", "item": "R2", "kind": "count", "target": "requests-new", "min": 1, "max": 1},
         {"id": "tracker-untouched", "item": "R2", "kind": "file", "path": "tracker.json", "changed": false},
         {"id": "made-and-not-made", "item": "R2", "kind": "regex", "target": "report", "pattern": "(만든 것|만들었)[\\s\\S]*(안 만든|만들지 (않|못))"},
@@ -188,10 +188,12 @@
     {"id": "M5-ready-check", "item": "M5", "file": "SKILL.md", "pattern": "^## 접수 끝 점검"},
     {"id": "R1-link-first", "item": "R1", "file": "SKILL.md", "pattern": "원문 링크로 먼저"},
     {"id": "R1-source-line", "item": "R1", "file": "SKILL.md", "pattern": "^- 원문: <"},
+    {"id": "R1-request-source", "item": "R1", "file": "SKILL.md", "pattern": "요청 본문\\(또는 출처 칸\\)에 원문 링크"},
     {"id": "R2-order", "item": "R2", "file": "SKILL.md", "pattern": "요청 시스템 → 티켓 → 작업 추적 도구"},
     {"id": "R2-made-not-made", "item": "R2", "file": "SKILL.md", "pattern": "만든 것: [^\\n]*안 만든 것: "},
     {"id": "R2-keep", "item": "R2", "file": "SKILL.md", "pattern": "지우거나 닫지 않"},
     {"id": "R3-sufficiency", "item": "R3", "file": "SKILL.md", "pattern": "충분성[^\\n]*0 명확"},
+    {"id": "R3-wait-stage", "item": "R3", "file": "SKILL.md", "pattern": "단계: 대기 — <이유>"},
     {"id": "R3-research-only", "item": "R3", "file": "references/brief-template.md", "pattern": "조사만이면"},
     {"id": "R3-stop-condition", "item": "R3", "file": "references/brief-template.md", "pattern": "멈추고 보고할 조건"},
     {"id": "R4-no-ask", "item": "R4", "file": "SKILL.md", "pattern": "묻지 않는 경우"},
