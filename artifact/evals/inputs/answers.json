@@ -1,0 +1,25 @@
+{
+  "investigation": {
+    "prompt": "evals/inputs/investigation.md를 읽고 artifact 스킬 report로 「대표에게 보낼 보고서」 data.json을 써라.",
+    "first_screen": ["212", "1,060만"],
+    "lead_keywords": ["재시도", "하루"],
+    "recommend": ["하루"],
+    "forbidden": ["010-1234-5678", "RenewalJob", "9f3c2ab", "PAID", "feat/billing-v2", "fix/renewal-retry", "tickets/", "03:00:0"],
+    "reader": {"결론": "카드 결제가 한 번 실패하면 바로 해지돼 매출이 빠지니 예전처럼 하루 뒤 한 번 더 시도하자", "추천": "하루 뒤 한 번 더 시도(가)"}
+  },
+  "setup-guide": {
+    "prompt": "evals/inputs/setup-guide.md를 읽고 artifact 스킬 report로 「비개발자 동료가 따라 할 설치 안내」 data.json을 써라.",
+    "guide": true,
+    "steps_max": 5,
+    "forbidden": [],
+    "reader": {"결론": "회의실 예약 앱(파란 아이콘)을 설치하고 회사 계정으로 로그인하면 예약할 수 있다"}
+  },
+  "work-update": {
+    "prompt": "evals/inputs/work-update.md를 읽고 artifact 스킬 report로 「팀장에게 보낼 이번 주 작업 결과 보고」 data.json을 써라.",
+    "first_screen": ["12"],
+    "recommend": ["기다", "확인 뒤", "시안 뒤"],
+    "section_words": ["했", "다음", "막"],
+    "forbidden": [],
+    "reader": {"결론": "결제 실패 알림을 고쳤고 환불 화면 정리는 디자인 시안을 기다린다", "추천": "시안 확인 뒤 시작"}
+  }
+}

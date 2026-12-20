@@ -1,0 +1,8 @@
+{
+  "base_url_after": "http://127.0.0.1:3001",
+  "base_url_befor": "http://127.0.0.1:3000",
+  "screens": [
+    {"id": "orders", "url": "/orders", "width": 1440, "fullpage": true},
+    {"id": "orders-m", "url": "/orders", "width": 390, "actions": [{"fil": ["#q", "홍길동"]}, {"click": "#search"}]}
+  ]
+}

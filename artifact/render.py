@@ -6,6 +6,7 @@
   python3 render.py canvas  <data.json> --canvas-out <폴더> [--doc-url U] [--batch 5]
   python3 render.py compare --screens <screens.json>     (screens.json 검증만)
   python3 render.py --check <out.html>                   (이미 만든 파일 검사)
+  python3 render.py --outline <data.json>                (첫 화면·절 제목만 글로: 자기 비평·독자 시험용)
   python3 render.py --selftest
 -o를 빼면 ./<kind>-<slug>-<YYYYMMDD-HHmm>/index.html. 종료 코드: 0 통과, 1 검사 실패, 2 데이터 오류(렌더하지 않음).
 """
@@ -17,6 +18,7 @@ from core.check import check, contract  # noqa: E402
 from core.validate import validate  # noqa: E402
 from core.check import LINK_OK  # noqa: E402
 from core.canvas import c, check_canvas, dc_page, placeholder, prepare, warn_blank, write_canvas  # noqa: E402
+from core.content import content_warnings  # noqa: E402
 
 KINDS = ("report", "compare", "canvas")
 e = lambda s: html.escape(str(s if s is not None else ""), quote=True)
@@ -233,7 +235,10 @@ def thin_after(data):
     return [b["id"] for b in after if not b.get("images") and len(re.findall(r"<(?:tr|li)[\s>]", b.get("html", ""))) < 10]
 
 
-def canvas_board(b, imgs):
+MARK_COLOR = {"danger": "#cf272f", "warn": "#9a6700", "info": "#2065e2", "ok": "#14804a"}
+
+
+def canvas_board(b, imgs, base="."):
     """판 하나 → (w, h, body). 이미지 판은 PC·휴대폰 캡처를 가로로, 목업 판은 html 조각 그대로."""
     head = f'<h1 style="margin: 0; font-size: 28px">{c(b["title"])}</h1>'
     if b.get("kind") == "mockup":
@@ -247,9 +252,17 @@ def canvas_board(b, imgs):
         dh = min(full, im.get("crop_h", full))
         alt = c(im.get("alt") or im.get("label") or b["title"])
         img = f'<img src="{placeholder(name)}" alt="{alt}" style="width: {dw}px; height: {full}px; display: block">'
+        if im.get("marks"):  # 번호 상자: 원본 PNG 픽셀 좌표 × 판에 보일 폭 비율(Design 판은 스크립트 금지라 정적 상자)
+            k = dw / png_size(im["src"], base)[0]
+            img += "".join(
+                f'<span style="position: absolute; left: {round(m["x"] * k)}px; top: {round(m["y"] * k)}px; width: {round(m["w"] * k)}px; '
+                f'height: {round(m["h"] * k)}px; border: 2px solid {MARK_COLOR[m.get("tone", "danger")]}; box-sizing: border-box">'
+                f'<b style="position: absolute; left: 0; top: 0; background: {MARK_COLOR[m.get("tone", "danger")]}; color: #ffffff; '
+                f'font-size: 11px; line-height: 1; padding: 3px 5px">{c(m["label"])}</b></span>' for m in im["marks"])
+        rel = "position: relative; " if im.get("marks") else ""
         figs.append('<figure style="margin: 0; display: flex; flex-direction: column; gap: 8px">'
                     f'<figcaption style="font-size: 14px; color: #444444">{c(im.get("label"))}</figcaption>'
-                    f'<div style="width: {dw}px; height: {dh}px; overflow: hidden; border: 1px solid #d0d0d6">{img}</div></figure>')
+                    f'<div style="{rel}width: {dw}px; height: {dh}px; overflow: hidden; border: 1px solid #d0d0d6">{img}</div></figure>')
         ws.append(dw)
         hs.append(dh)
     w = b.get("w", 96 + sum(ws) + 40 * (len(ws) - 1))
@@ -311,7 +324,7 @@ def render_canvas(data, base, folder):
         elif path.lower() in {p.lower() for p in files}:  # macOS 파일 시스템은 대소문자를 가리지 않는다
             path = f"B{n}-{path[2:]}"
         note_key[path] = f"b{n}"
-        w, h, body = canvas_board(b, imgs)
+        w, h, body = canvas_board(b, imgs, base)
         files[path], sizes[path] = dc_page(b["title"], w, h, body), (w, h)
         boards[path] = {"x": 0, "y": 0, "w": w, "h": h, "title": b["title"]}
         if h > 4000:
@@ -397,6 +410,29 @@ def default_out(kind, data):
     return os.path.join(os.getcwd(), f"{kind}-{slug}-{stamp}", "index.html")
 
 
+def outline(data):
+    """첫 화면(제목·결론·숫자·요점·정해 줄 것)과 절 제목을 일반 글로. HTML을 읽지 않고 4절 비평·독자 시험을 한다."""
+    p = lambda x: re.sub(r"`|\*\*", "", str(x))
+    out = [f"제목: {p(data['title'])}"]
+    if data.get("lead"):
+        out.append(f"결론: {p(data['lead'])}")
+    out += [f"숫자: {p(x['value'])} {p(x['title'])}" + (f" ({p(x['text'])})" if x.get("text") else "") for x in data.get("stats", [])]
+    s = data.get("summary") or []
+    if isinstance(s, dict):  # compare summary
+        s = [f"{k} {s[f]}" for k, f in (("범위", "scope"), ("PR", "prs"), ("일정", "schedule")) if s.get(f)] + [f"주의 {n}" for n in s.get("notes", [])]
+    out += [f"요점: {p(x)}" for x in s]
+    for d in data.get("decisions", []):
+        if isinstance(d, str):  # canvas decisions는 한 줄 글
+            out.append(f"정할 것: {p(d)}")
+            continue
+        opts = " / ".join(p(o) + (" (추천)" if o == d.get("recommend") else "") for o in d.get("options", []))
+        rec = f" · 추천 {p(d['recommend'])}" if d.get("recommend") and d["recommend"] not in d.get("options", []) else ""
+        out.append(f"정할 것: {p(d['question'])} → {opts}{rec}" + (f" · {p(d['why'])}" if d.get("why") else ""))
+    out += [f"절: {p(x['title'])}" + (f" — {p(x['lead'])}" if x.get("lead") else "") for x in data.get("sections", [])]
+    out += [f"항목: {p(x['id'])} {p(x['title'])}" for x in data.get("items", [])]
+    return "\n".join(out)
+
+
 def check_file(path, quiet=False):
     """경로·크기·오류만 짧게 출력. 0 통과, 1 실패."""
     with open(path, encoding="utf-8") as f:
@@ -420,12 +456,23 @@ def main(argv):
     ap.add_argument("-o", "--out")
     ap.add_argument("--screens", help="compare: screens.json 검증만")
     ap.add_argument("--check")
+    ap.add_argument("--outline", metavar="DATA", help="첫 화면·절 제목만 글로 출력(검증 뒤)")
     ap.add_argument("--selftest", action="store_true")
     a, rest = ap.parse_known_args(argv)
     if a.selftest:
         return selftest()
     if a.check:
         return check_file(a.check)
+    if a.outline:
+        with open(a.outline, encoding="utf-8") as f:
+            d = json.load(f)
+        kind = "compare" if "items" in d else "canvas" if "boards" in d else "report"
+        errs = validate(d, load_schema(kind))
+        for x in errs:
+            print("데이터 오류:", x)
+        if not errs:
+            print(outline(d))
+        return 2 if errs else 0
     if a.kind == "compare" and a.screens:
         _, errs = validate_file(a.screens, load_schema("compare", "screens.schema.json"))
         for x in errs:
@@ -455,7 +502,7 @@ def main(argv):
         cmd = [sys.executable, os.path.join(HERE, "kinds", "compare", "build.py"), a.data] + (["-o", out] if out else []) + rest
         rc = subprocess.run(cmd).returncode
         return rc or (check_file(out, quiet=True) if out else 0)
-    for w in guide_warnings(data) if a.kind == "report" else []:
+    for w in guide_warnings(data) + content_warnings(data):
         print("경고:", w)
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     text = render_report(data, os.path.dirname(os.path.abspath(a.data)))
@@ -465,6 +512,23 @@ def main(argv):
 
 
 # ---------- 자체 시험 ----------
+
+TEXT_PAIRS = [("text", "bg"), ("text", "card"), ("sub", "card"), ("sub", "bg"), ("sub", "chip"), ("muted", "card"), ("muted", "bg"), ("muted", "chip"),
+              ("blue", "card"), ("blue", "bg"), ("blue", "blue-bg"), ("red", "red-bg"), ("yellow", "yellow-bg"), ("red", "card"), ("yellow", "card"),
+              ("green", "card"), ("on-accent", "blue"), ("on-accent", "red"), ("on-accent", "yellow"), ("on-accent", "green")]  # 틀에서 작은 글자로 쓰는 (글자, 배경)
+
+
+def contrast(a, b):
+    """WCAG 대비(상대 휘도)."""
+    def lum(h):
+        h = h.lstrip("#")
+        h = "".join(ch * 2 for ch in h) if len(h) == 3 else h
+        c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+        c = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+    hi, lo = sorted((lum(a), lum(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
 
 PNG_1PX = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")
 
@@ -630,6 +694,48 @@ def selftest():
         assert r.returncode == 2 and "doc_url:" in r.stdout, r.stdout
         r = run("compare", "--screens", j("s.json", {"screens": [{"id": "a"}, {"id": "a"}]}))
         assert r.returncode == 2 and "screens[1].id: 중복" in r.stdout, r.stdout
+        # compare·screens 안쪽 오타 칸도 오류(M3): 조용히 버리지 않는다
+        r = run("compare", j("ct.json", {"title": "t", "summary": {"note": []}, "items": [{"id": "a", "title": "x", "acceptence": ["y"], "asis": {"higlight": {}}}]}), "-o", os.path.join(tmp, "ct.html"))
+        assert r.returncode == 2 and all(m in r.stdout for m in ("items[0].acceptence: 모르는 칸", "items[0].asis.higlight: 모르는 칸", "summary.note: 모르는 칸")), r.stdout
+        r = run("compare", "--screens", j("s2.json", {"screens": [{"id": "a", "fullpage": True, "actions": [{"click": "#a"}, {"fil": ["#q", "x"]}]}]}))
+        assert r.returncode == 2 and "screens[0].fullpage: 모르는 칸" in r.stdout and "screens[0].actions[1]: fill·click·text·wait 중 정확히 하나" in r.stdout, r.stdout
+        # 내용 경고(4절 「쓰기 전 점검」): 규칙별 걸림은 core/content.py selftest, 예시 보고서 둘은 경고 0
+        from core import content
+        content.selftest()
+        for name in ("example.json", "example-update.json"):
+            r = run("report", os.path.join(HERE, "kinds", "report", name), "-o", os.path.join(tmp, name + ".html"))
+            assert r.returncode == 0 and "경고:" not in r.stdout, (name, r.stdout)
+        r = run("compare", j("cw.json", {"title": "t", "items": [{"id": "a", "title": "x", "why": "`src/a/b.ts:3` 때문", "tobe": {"html": "<div class=\"mk\"><span>열림</div>"}}]}), "-o", os.path.join(tmp, "cw.html"))
+        assert r.returncode == 0 and "경고: 내용(작업 정보) items[0].why:" in r.stdout and "경고: 목업 items[0].tobe.html: 안 닫힌 <span>" in r.stdout, r.stdout
+        # --outline: HTML을 읽지 않고 첫 화면(결론·추천)과 절 제목을 본다(M1)
+        r = run("--outline", os.path.join(HERE, "kinds", "report", "example.json"))
+        assert r.returncode == 0 and "결론: 같은 조회" in r.stdout and "각 서버 메모리 (추천)" in r.stdout and "절: 어떻게 바꾸나" in r.stdout, r.stdout
+        # 틀 접근성(H3): 작은 글자로 쓰는 글자/배경 쌍이 라이트·다크 모두 4.5:1 이상, compare 탭은 이름·키·인쇄 규칙을 갖춘다(동작은 selftest/render-view.mjs)
+        shell = open(os.path.join(HERE, "core", "shell.html"), encoding="utf-8").read()
+        toks = lambda rx: dict(re.findall(r"--([\w-]+):(#[0-9a-fA-F]{3,6})", re.search(rx, shell, re.S).group(1)))
+        light, dark = toks(r":root\{(.*?)\}"), toks(r':root\[data-theme="dark"\]\{(.*?)\}')
+        assert dark == toks(r':root:not\(\[data-theme="light"\]\)\{(.*?)\}')  # 두 다크 블록은 같아야 한다
+        for name, t in (("라이트", light), ("다크", dark)):
+            for fg, bg in TEXT_PAIRS:
+                assert contrast(t[fg], t[bg]) >= 4.5, (name, fg, bg, round(contrast(t[fg], t[bg]), 2))
+        assert 'aria-labelledby="t0" tabindex="0"' in cdoc and ".panel[hidden]{display:block}" in cdoc and "ArrowRight" in cdoc and "[id]{scroll-margin-top:" in cdoc
+        # reference 예시가 스키마와 어긋나지 않는다(M4). 「a | b」 같은 자리표시 때문에 enum만 건너뛴다
+        for kind in KINDS:
+            ref = open(os.path.join(HERE, "kinds", kind, "reference.md"), encoding="utf-8").read()
+            blocks = re.findall(r"```json\n(.*?)\n```", ref, re.S)
+            assert blocks, kind
+            for blk in blocks:
+                d = json.loads(blk)
+                errs = validate(d, load_schema(kind, "screens.schema.json" if "screens" in d else "schema.json"), enums=False)
+                assert not errs, (kind, errs)
+        # canvas 이미지 번호 상자(M5): 원본 픽셀 좌표 × 판에 보일 폭 비율, 판 검사 통과
+        if blank_edges(os.path.join(tmp, "p.png")) is not None:
+            png(os.path.join(tmp, "wide.png"), 1440, 300, tile)
+            mb = {"id": "a", "title": "a", "images": [{"src": "wide.png", "width": 855, "marks": [{"x": 144, "y": 30, "w": 288, "h": 60, "label": "F1"}, {"x": 0, "y": 0, "w": 10, "h": 10, "label": "F2", "tone": "info"}]}]}
+            r = run("canvas", j("cm.json", {"title": "t", "boards": [mb]}), "--canvas-out", os.path.join(tmp, "cm"))
+            assert r.returncode == 0, r.stdout
+            t = open(os.path.join(tmp, "cm", "project", "B-a.dc.html"), encoding="utf-8").read()
+            assert "left: 86px; top: 18px; width: 171px; height: 36px; border: 2px solid #cf272f" in t and ">F1</b>" in t and "border: 2px solid #2065e2" in t, t
     print("selftest 통과")
     return 0
 

@@ -1,0 +1,12 @@
+{
+  "title": "주문 목록 정리",
+  "summary": {"scope": "주문 목록 화면", "note": ["실제 결제 정보는 바꾸지 않는다"]},
+  "items": [
+    {"id": "1", "severity": "변경", "title": "상태 칸 이름", "why": "상태 이름이 실제와 달라 헷갈린다",
+      "acceptence": ["상태 칸이 결제 완료·취소로 보인다"],
+      "tobe": {"html": "<div class=\"mk\">결제 완료</div>"}},
+    {"id": "2", "severity": "변경", "title": "금액 정렬", "why": "금액이 왼쪽 정렬이라 비교가 어렵다",
+      "asis": {"html": "<div class=\"mk\">1,000원</div>", "higlight": {"x": 1, "y": 1, "w": 5, "h": 5}},
+      "tobe": {"html": "<div class=\"mk\" style=\"text-align: right\">1,000원</div>"}}
+  ]
+}

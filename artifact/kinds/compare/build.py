@@ -7,12 +7,14 @@
       python3 build.py --selftest
 표준 라이브러리만 쓴다. 이미지 줄이기는 macOS sips.
 """
-import argparse, html, json, os, sys, tempfile
+import argparse, html, json, os, re, sys, tempfile
+from html.parser import HTMLParser
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
 from core.check import LINK_OK, MAX_BYTES, check, report  # 문서 검사는 공통(core/check.py)
 from core.canvas import Images, c, check_canvas, dc_page, placeholder, prepare, write_canvas  # 캔버스 판은 공통(core/canvas.py)
+from core.content import content_warnings  # 내용 경고는 report와 공통
 SHELL = os.path.join(HERE, "..", "..", "core", "shell.html")  # report와 같은 틀·색
 SEVERITY_CLASS = {"높음": "high", "중간": "mid", "변경": "change", "새 기능": "change"}
 MAIN = (880, 560)
@@ -24,6 +26,45 @@ e = lambda s: html.escape(str(s or ""), quote=True)
 def highlights(block):
     hls = block.get("highlight") or []
     return [hls] if isinstance(hls, dict) else hls
+
+
+VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
+COLOR = re.compile(r"#[0-9a-fA-F]{3,8}\b|\b(?:rgb|hsl)a?\(|(?<![\w-])color\s*:")
+
+
+class Tags(HTMLParser):
+    """목업 조각: 안 닫힌·짝 안 맞는 태그, 인라인 style 안의 색."""
+
+    def __init__(self):
+        super().__init__()
+        self.stack, self.bad = [], []
+
+    def handle_starttag(self, tag, attrs):
+        if tag not in VOID:
+            self.stack.append(tag)
+        if COLOR.search(dict(attrs).get("style") or ""):
+            self.bad.append(f"<{tag}> 인라인 style에 색 → 색은 클래스(mk-*)로만")
+
+    def handle_endtag(self, tag):
+        if tag not in self.stack:
+            self.bad.append(f"짝 없는 </{tag}>")
+            return
+        while (x := self.stack.pop()) != tag:
+            self.bad.append(f"안 닫힌 <{x}>")
+
+
+def fragment_warnings(data):
+    """items[].asis·tobe.html 조각마다 경고 줄(렌더는 계속)."""
+    out = []
+    for i, it in enumerate(data.get("items", [])):
+        for side in ("asis", "tobe"):
+            frag = (it.get(side) or {}).get("html")
+            if frag:
+                t = Tags()
+                t.feed(frag)
+                t.close()
+                out += [f"목업 items[{i}].{side}.html: {x}" for x in t.bad + [f"안 닫힌 <{x}>" for x in t.stack]]
+    return out
 
 
 # ---------- 자동 캡처 비교 합치기 ----------
@@ -115,11 +156,12 @@ def render(data, imgs, canvas_url=None):
     tabs, panels = [], []
     for i, it in enumerate(data.get("items", [])):
         pid = f"p{i}"
-        tabs.append(f'<button type="button" role="tab" aria-controls="{pid}" aria-selected="{str(i == 0).lower()}">{e(it.get("id"))} {e(it.get("title"))}</button>')
+        tabs.append(f'<button type="button" role="tab" id="t{i}" aria-controls="{pid}" aria-selected="{str(i == 0).lower()}" tabindex="{0 if i == 0 else -1}">'
+                    f'{e(it.get("id"))} {e(it.get("title"))}</button>')
         sev = it.get("severity", "")
         acc = "".join(f"<li>{e(a)}</li>" for a in it.get("acceptance", []))
         panels.append(
-            f'<div class="panel" role="tabpanel" id="{pid}"{"" if i == 0 else " hidden"}>'
+            f'<div class="panel" role="tabpanel" id="{pid}" aria-labelledby="t{i}" tabindex="0"{"" if i == 0 else " hidden"}>'
             f'<div class="item-head"><span class="sev {SEVERITY_CLASS.get(sev, "")}">{e(sev)}</span>'
             f'<span class="sev">{e(it.get("id"))}</span><h3>{e(it.get("title"))}</h3></div>'
             f'<p class="sec-lead">{e(it.get("why"))}</p>'
@@ -127,7 +169,7 @@ def render(data, imgs, canvas_url=None):
             f'<div><div class="col-label">바뀐 뒤</div>{shot(it.get("tobe") or {}, imgs)}</div></div>'
             + (f'<div class="acc"><div class="col-label">수용 기준</div><ul>{acc}</ul></div>' if acc else "")
             + "</div>")
-    parts.append(f'<section class="sec" id="items"><h2>바뀌는 곳</h2><div class="tabs" role="tablist">{"".join(tabs)}</div>{"".join(panels)}</section>')
+    parts.append(f'<section class="sec" id="items"><h2>바뀌는 곳</h2><div class="tabs" role="tablist" aria-label="바뀌는 곳">{"".join(tabs)}</div>{"".join(panels)}</section>')
     parts.append('<section class="sec"><h2>범례</h2><div class="legend">'
                  '<span><i class="sw" style="border:3px solid var(--red)"></i>지금 화면에서 바뀌는 곳</span>'
                  '<span><i class="sw" style="outline:2px dashed var(--blue);outline-offset:-2px"></i>새로 생김</span>'
@@ -141,10 +183,13 @@ def render(data, imgs, canvas_url=None):
     meta = "".join(f"<dt>{k}</dt><dd>{v}</dd>" for k, v in (("티켓", e(data.get("ticket"))), ("날짜", e(data.get("date"))), ("스펙", spec if data.get("spec") else "")) if v)
     if meta:
         parts.append(f'<details class="more refs"><summary>참고</summary><div class="in"><dl>{meta}</dl></div></details>')
+    # 탭(WAI-ARIA APG 탭 패턴, 자동 활성): ←/→(끝에서 돌기)·Home·End로 옮기면 바로 선택, 선택 탭만 Tab으로 들어온다
     parts.append("""<script>
-document.querySelectorAll('.tabs button').forEach(function(t){t.onclick=function(){
-  document.querySelectorAll('.tabs button').forEach(function(x){x.setAttribute('aria-selected',x===t)});
-  document.querySelectorAll('.panel').forEach(function(p){p.hidden=p.id!==t.getAttribute('aria-controls')});
+var tabs=[].slice.call(document.querySelectorAll('.tabs [role=tab]'));
+function pick(t){tabs.forEach(function(x){var on=x===t;x.setAttribute('aria-selected',on);x.tabIndex=on?0:-1;document.getElementById(x.getAttribute('aria-controls')).hidden=!on})}
+tabs.forEach(function(t,i){t.onclick=function(){pick(t)};t.onkeydown=function(ev){
+  var n={ArrowRight:i+1,ArrowLeft:i-1,Home:0,End:tabs.length-1}[ev.key];if(n===undefined)return;
+  ev.preventDefault();var x=tabs[(n+tabs.length)%tabs.length];pick(x);x.focus();
 }});
 </script>""")
     with open(SHELL, encoding="utf-8") as f:
@@ -275,6 +320,10 @@ def selftest():
         assert a0["asis"]["image"].endswith("before/a.png") and a0["tobe"]["image"].endswith("after/a.png")
         assert "image" not in m["items"][2]["asis"] and "image" not in m["items"][3]["tobe"]
         assert m["_compare"]["counts"]["passed"] == 1
+    fw = fragment_warnings({"items": [{"tobe": {"html": '<div class="mk"><b>n</b><br><img src="x"></div>'}},
+                                      {"asis": {"html": '<div class="mk"><span>열림</div>'}, "tobe": {"html": '<p style="color: #f00; width: 10px">x</p></i>'}}]})
+    assert fw == ["목업 items[1].asis.html: 안 닫힌 <span>", "목업 items[1].tobe.html: <p> 인라인 style에 색 → 색은 클래스(mk-*)로만",
+                  "목업 items[1].tobe.html: 짝 없는 </i>"], fw
     print("selftest 통과")
 
 
@@ -303,6 +352,8 @@ if __name__ == "__main__":
     base = os.path.dirname(os.path.abspath(a.data))
     if a.from_compare:
         data = merge_compare(data, a.from_compare)
+    for w in content_warnings(data, "compare") + fragment_warnings(data):
+        print("경고:", w)
     rc = 0
     if a.out:
         os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)

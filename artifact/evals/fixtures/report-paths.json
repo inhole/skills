@@ -1,0 +1,30 @@
+{
+  "title": "환불 금액 계산 오류",
+  "lead": "수강한 시간을 실제보다 짧게 읽어 환불이 더 나가고 있으니 계산 한 곳을 고치자.",
+  "stats": [
+    {"value": "139건", "title": "지난달 더 나간 환불", "tone": "danger"},
+    {"value": "약 410만 원", "title": "더 나간 금액"}
+  ],
+  "summary": ["환불을 받은 사람 대부분이 실제보다 많이 받았다.", "고칠 곳은 계산 한 곳이라 범위가 작다."],
+  "sections": [
+    {"id": "what", "title": "무엇이 틀렸나", "blocks": [
+      {"type": "text", "text": "환불 계산은 `src/main/kotlin/refund/RefundQuote.kt`에서 한다."},
+      {"type": "text", "text": "실제로 본 시간을 읽는 줄은 `RefundQuote.kt:247` 하나다."}
+    ]},
+    {"id": "when", "title": "언제부터 틀렸나", "blocks": [
+      {"type": "text", "text": "이 계산은 `a3f9c21` 커밋부터 시간 단위를 잘못 읽었다."},
+      {"type": "list", "items": ["고친 내용은 `fix/refund-seconds` 브랜치에 있다.", "다른 계산은 그대로 둔다."]}
+    ]},
+    {"id": "impact", "title": "얼마나 영향이 있나", "blocks": [
+      {"type": "table", "columns": ["기간", "환불 건수", "더 나간 금액"], "rows": [["지난달", "139건", "410만 원"], ["그 전 달", "0건", "0원"]]},
+      {"type": "callout", "tone": "warn", "text": "2026-11-03 배포 뒤부터 생긴 문제다."}
+    ]},
+    {"id": "fix", "title": "어떻게 고치나", "blocks": [
+      {"type": "steps", "items": [{"title": "계산 고치기", "text": "시간 단위를 초로 맞춘다."}, {"title": "다시 계산", "text": "지난달 환불을 다시 계산해 차액을 본다."}]},
+      {"type": "details", "title": "개발용 메모", "text": "`src/main/kotlin/refund/RefundQuote.kt:247`, 커밋 `a3f9c21`, 브랜치 `fix/refund-seconds`, 2026-11-03 배포, `tickets/환불 계산.md`"}
+    ]}
+  ],
+  "meta": [{"label": "기준", "value": "main a3f9c21"}, {"label": "날짜", "value": "2026-12-01"}],
+  "refs": ["스펙: `tickets/환불 계산.md`", "코드: `src/main/kotlin/refund/RefundQuote.kt:247`", "브랜치: `fix/refund-seconds`"],
+  "footer": "평가용 고정 입력"
+}

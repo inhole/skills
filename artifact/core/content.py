@@ -1,0 +1,163 @@
+"""내용 경고: SKILL.md 4절 「쓰기 전 점검」의 기계 검사(report·compare). 표준 라이브러리만.
+
+content_warnings(data, kind) → ["내용(<규칙>) <칸 경로>: <무엇> → <어떻게>"]. 경고만 내고 렌더는 막지 않는다(약어 수 같은 기준은 근거가 약하고 인용·고유명 예외가 있다).
+본문만 본다: meta·refs·footer·details 블록(작업 정보를 둘 수 있는 자리)과 compare ticket·date·spec은 빼고 본다.
+"""
+import re
+
+# 기준값은 kinds/report/reference.md 「내용 규칙」 숫자와 같게 둔다
+CONTENT_MAX = {"lead 글자": 120, "lead 문장": 1, "숫자 카드": (2, 4), "요점": 4, "절": (4, 7), "표 행": 8, "표 열": 4,
+               "굵게 비율": 0.5, "약어·코드": 6}
+# 「긴 문장 = 생성물 티」 규칙은 넣지 않는다: 한국어 말뭉치 실측(im-not-ai)에서 AI 글은 오히려 긴 문장이 드물었다
+WORK = [("파일 경로", r"(?<![\w./-])(?:[A-Za-z0-9_.-]+/){2,}[A-Za-z0-9_.-]+|[A-Za-z0-9_-]+\.(?:py|ts|tsx|js|kt|java|md|json)(?![A-Za-z0-9])"),
+        ("file:line", r"(?<![A-Za-z0-9_])[A-Za-z_][\w-]*\.[A-Za-z][A-Za-z0-9]*:\d+"),
+        ("커밋", r"`(?=[0-9a-f]*[a-f])(?=[0-9a-f]*\d)[0-9a-f]{7,40}`"),
+        ("브랜치", r"(?<![A-Za-z])(?:feat|fix|hotfix|refactor|chore|test|origin)/[\w.-]+"),
+        ("볼트 경로", r"(?<![A-Za-z])tickets/"),
+        ("날짜", r"(?<!\d)\d{4}-\d{2}-\d{2}(?!\d)")]
+ABBR = r"(?<![A-Za-z])[A-Z]{2,}(?![A-Za-z])|`[^`]+`"
+ABBR_OK = {"PC", "OK"}
+KEY_DESC = {"설명", "내용", "비고", "뜻", "의미"}
+
+
+def sentences(t):
+    return [x for x in re.split(r"(?<=[.!?])\s+", re.sub(r"\*\*", "", t).strip()) if x]
+
+
+def fields(data, kind):
+    """본문 글 칸 → [(경로, 글, 줄인가)]. 줄 = 굵게·문장 검사에 쓰는 글(표 칸·제목 제외), 절 경로는 sections[i]."""
+    out = []
+    add = lambda p, t, prose=True: out.append((p, str(t), prose)) if t not in (None, "") else None
+    for i, d in enumerate(data.get("decisions", [])):
+        add(f"decisions[{i}].question", d.get("question"), False)
+        for j, o in enumerate(d.get("options", [])):
+            add(f"decisions[{i}].options[{j}]", o, False)
+        add(f"decisions[{i}].why", d.get("why"))
+    if kind == "compare":
+        s = data.get("summary", {})
+        add("summary.scope", s.get("scope"))
+        for i, n in enumerate(s.get("notes", [])):
+            add(f"summary.notes[{i}]", n)
+        for i, it in enumerate(data.get("items", [])):
+            add(f"items[{i}].title", it.get("title"), False)
+            add(f"items[{i}].why", it.get("why"))
+            for j, x in enumerate(it.get("acceptance", [])):
+                add(f"items[{i}].acceptance[{j}]", x)
+            for side in ("asis", "tobe"):
+                add(f"items[{i}].{side}.caption", (it.get(side) or {}).get("caption"), False)
+        return out
+    add("lead", data.get("lead"))
+    for i, s in enumerate(data.get("stats", [])):
+        add(f"stats[{i}].title", s.get("title"), False)
+        add(f"stats[{i}].text", s.get("text"), False)
+    for i, x in enumerate(data.get("summary", [])):
+        add(f"summary[{i}]", x)
+    for i, s in enumerate(data.get("sections", [])):
+        p = f"sections[{i}]"
+        add(f"{p}.title", s.get("title"), False)
+        add(f"{p}.lead", s.get("lead"))
+        for k, b in enumerate(s.get("blocks", [])):
+            q = f"{p}.blocks[{k}]"
+            if b.get("type") == "details":
+                continue
+            for f in ("text", "title", "caption"):
+                for n, para in enumerate(re.split(r"\n\s*\n", str(b.get(f) or ""))):
+                    add(f"{q}.{f}", para, f == "text")
+            for n, it in enumerate(b.get("items", [])):
+                if isinstance(it, str):
+                    add(f"{q}.items[{n}]", it)
+                else:
+                    add(f"{q}.items[{n}].title", it.get("title"), b["type"] != "steps")
+                    add(f"{q}.items[{n}].text", it.get("text"))
+            for n, col in enumerate(b.get("columns", [])):
+                add(f"{q}.columns[{n}]", col, False)
+            for r, row in enumerate(b.get("rows", [])):
+                for n, cell in enumerate(row):
+                    add(f"{q}.rows[{r}][{n}]", cell, False)
+            for side in ("before", "after"):
+                add(f"{q}.{side}.caption", (b.get(side) or {}).get("caption"), False)
+    return out
+
+
+def content_warnings(data, kind="report"):
+    M, w = CONTENT_MAX, []
+    say = lambda rule, path, msg: w.append(f"내용({rule}) {path}: {msg}")
+    fs = fields(data, kind)
+    # 1. 작업 정보는 본문에서 뺀다(4절 2번). 칸마다 한 줄.
+    seen = {}
+    for p, t, _ in fs:
+        hits = [m.group(0).strip("`") for _, rx in WORK for m in re.finditer(rx, t)]
+        if hits:
+            seen.setdefault(p, []).extend(hits)
+    for p, hits in seen.items():
+        say("작업 정보", p, f"{', '.join(dict.fromkeys(hits))} → 본문에서 빼고 맨 아래 meta·refs나 details로")
+    # 2. 첫 화면(report)
+    guide = data.get("guide")
+    if kind == "report" and not guide:
+        lead = data.get("lead") or ""
+        if not lead:
+            say("첫 화면", "lead", "한 줄 결론이 없음 → lead에 무엇을 하자/무엇이 문제다를 한 문장으로")
+        elif len(sentences(lead)) > M["lead 문장"] or len(lead) > M["lead 글자"]:
+            say("첫 화면", "lead", f"{len(sentences(lead))}문장 {len(lead)}자 → 한 문장 {M['lead 글자']}자 이하로, 나머지는 summary로")
+        n = len(data.get("stats", []))
+        lo, hi = M["숫자 카드"]
+        if n and not lo <= n <= hi:
+            say("첫 화면", "stats", f"숫자 카드 {n}개 → 결론을 받치는 숫자 {lo}~{hi}개만(나머지는 본문 stats 블록이나 표)")
+        if len(data.get("summary", [])) > M["요점"]:
+            say("첫 화면", "summary", f"요점 {len(data['summary'])}줄 → {M['요점']}줄 이하로, 나머지는 본문 절로")
+    # 3. 구조·표(report)
+    if kind == "report":
+        lo, hi = M["절"]
+        n = len(data.get("sections", []))
+        if not guide and not lo <= n <= hi:
+            say("구조", "sections", f"절 {n}개 → {lo}~{hi}개로({'합치거나 details로 접기' if n > hi else '절 제목만 읽어도 뜻이 전해지게 나누기'})")
+        for i, s in enumerate(data.get("sections", [])):
+            for k, b in enumerate(s.get("blocks", [])):
+                if b.get("type") != "table":
+                    continue
+                cols, rows = b.get("columns", []), b.get("rows", [])
+                why = [f"{len(rows)}행" for _ in [0] if len(rows) > M["표 행"]] + [f"{len(cols)}열" for _ in [0] if len(cols) > M["표 열"]]
+                if why:
+                    say("표", f"sections[{i}].blocks[{k}]", f"{'·'.join(why)} → {M['표 행']}행·{M['표 열']}열 이하로 핵심만, 나머지는 details")
+                elif len(cols) == 2 and (re.sub(r"[`*]", "", str(cols[1])).strip() in KEY_DESC
+                                         or rows and sum(len(str(r[-1])) for r in rows) / len(rows) > 25):
+                    say("표", f"sections[{i}].blocks[{k}]", "「항목 | 설명」 두 칸 표 → 목록이나 글로")
+    # 4. 결정
+    for i, d in enumerate(data.get("decisions", [])):
+        if re.match(r"\s*(?:[A-Za-z]{1,3}\d+|\d+)\s*[.):·]", d.get("question", "")):
+            say("결정", f"decisions[{i}].question", "번호표로 시작 → 사람 말로 묻기(id는 화면에 안 보임)")
+        if d.get("recommend") and d["recommend"] not in d.get("options", []):
+            say("결정", f"decisions[{i}].recommend", f"{d['recommend']!r}가 options에 없음 → 추천 카드로 강조하려면 options와 같은 글자로")
+    # 5. 생성물 티
+    lines = [t for p, t, prose in fs if prose and p != "lead"]
+    bold = sum(t.lstrip().startswith("**") for t in lines)
+    if len(lines) >= 4 and bold / len(lines) > M["굵게 비율"]:
+        say("굵게", "$", f"본문 줄 {len(lines)}개 중 {bold}개가 **굵게**로 시작 → 결론 한 곳만 굵게")
+    groups = {}
+    for p, t, _ in fs:
+        m = re.match(r"(sections|items)\[\d+\]", p)
+        if m:
+            groups.setdefault(m.group(0), set()).update(x for x in re.findall(ABBR, t) if x not in ABBR_OK)
+    for g, toks in groups.items():
+        if len(toks) > M["약어·코드"]:
+            say("쉬운 말", g, f"영어 약어·코드 {len(toks)}종({', '.join(sorted(toks)[:4])}…) → 쉬운 말로, 개발자용 설명은 details로")
+    return w
+
+
+def selftest():
+    ok = {"title": "t", "lead": "한 문장 결론.", "stats": [{"value": "1", "title": "a"}, {"value": "2", "title": "b"}],
+          "sections": [{"title": f"절 {i}", "blocks": [{"type": "text", "text": "글."}]} for i in range(4)]}
+    assert content_warnings(ok) == [], content_warnings(ok)
+    bad = dict(ok, lead=None, sections=ok["sections"][:1])
+    w = content_warnings(bad)
+    assert any(x.startswith("내용(첫 화면) lead:") for x in w) and any(x.startswith("내용(구조) sections:") for x in w), w
+    assert content_warnings(dict(bad, guide=True)) == []  # 따라 하기 안내는 첫 화면·절 수 규칙을 따르지 않는다
+    t = lambda s: content_warnings(dict(ok, summary=[s]))
+    for s in ("`a/b/c.py`", "`Foo.kt:247`", "`abc1234`", "`feat/x` 브랜치", "`tickets/x.md`", "2026-01-15에"):
+        assert any("내용(작업 정보) summary[0]:" in x for x in t(s)), s
+    for s in ("0.8초에서 0.1초로", "`ListController`", "1/2 정도", "PC·휴대폰", "읽기/쓰기/지우기 권한"):
+        assert t(s) == [], (s, t(s))
+    d = dict(ok, decisions=[{"id": "D1", "question": "D1. 위치", "options": ["a"], "recommend": "b"}])
+    assert [x.split(":")[0] for x in content_warnings(d)] == ["내용(결정) decisions[0].question", "내용(결정) decisions[0].recommend"]
+    c = {"title": "t", "items": [{"id": "1", "title": "a", "why": "`x/y/z.ts` 때문"}], "decisions": []}
+    assert content_warnings(c, "compare") == ["내용(작업 정보) items[0].why: x/y/z.ts → 본문에서 빼고 맨 아래 meta·refs나 details로"]
