@@ -4,16 +4,17 @@
 // Usage: node scripts/selftest.mjs [--ego [--profile <ego profile>] [--space <task space name>]]
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { check, near, repeats, rgb, tiled } from './check-shot.mjs';
-import { grade, score } from './eval-check.mjs';
+import { grade, reportCheck, score } from './eval-check.mjs';
 import { blockFont } from '../evals/serve.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url)), EVALS = join(HERE, '..', 'evals');
 const tmp = mkdtempSync(join(tmpdir(), 'capture-tips-'));
+process.on('exit', () => rmSync(tmp, { recursive: true, force: true })); // also when an assert fails
 const mk = (name, ...a) => { const f = join(tmp, name); execFileSync('magick', [...a, f]); return f; };
 const bad = lines => lines.filter(l => !l.ok).map(l => l.item), warns = lines => lines.filter(l => l.warn).map(l => l.item);
 
@@ -21,8 +22,8 @@ const bad = lines => lines.filter(l => !l.ok).map(l => l.item), warns = lines =>
 for (const f of ['ready.js', 'freeze.js', 'mask.js']) assert.equal(typeof new Function(`return (${readFileSync(join(HERE, f), 'utf8')})`)(), 'function', `${f} evaluates to a function`);
 // mask.js pattern: phone, e-mail and resident number shapes are caught; amounts, dates and order numbers are not (over-masking).
 const PAT = new RegExp(readFileSync(join(HERE, 'mask.js'), 'utf8').match(/const PAT = \/(.+)\/g;/)[1], 'g');
-for (const s of ['010-0000-0000', '01033334444', '011-123-4567', '010 2222 3333', '010.2222.3333', '+82 10-2222-3333', 'someone@example.com', 'third+qa@example.net', '900101-1234567']) assert.ok(s.match(PAT)?.[0] === s, `masks ${s}`);
-for (const s of ['1,250,000원', '10,100,000원', '2026-12-20', '2025-01-31', '20261220-0001', '주문 1012345678', '바코드 8801234567890']) assert.equal(s.match(PAT), null, `keeps ${s}`);
+for (const s of ['010-0000-0000', '01033334444', '011-123-4567', '010 2222 3333', '010.2222.3333', '+82 10-2222-3333', '02-123-4567', '031 123 4567', '070.1234.5678', '+82 2-123-4567', 'someone@example.com', 'third+qa@example.net', '900101-1234567']) assert.ok(s.match(PAT)?.[0] === s, `masks ${s}`);
+for (const s of ['1,250,000원', '10,100,000원', '2026-12-20', '2025-01-31', '20261220-0001', '주문 1012345678', '바코드 8801234567890', '0212345678', '버전 2.02-123-4567', '대표 1588-1234']) assert.equal(s.match(PAT), null, `keeps ${s}`);
 
 // check-shot: normal, blank, tiled (zoom 0.9 at 1440×900 repeats every 1296×810), phone fullPage repeat.
 const normal = mk('normal.png', '-size', '1440x900', 'gradient:#204080-#f0c040', '-fill', 'white', '-draw', 'circle 300,300 380,380');
@@ -69,9 +70,20 @@ assert.equal(grade({ type: 'masked', rect: [10, 10, 30, 30] }, masked, red).pass
 assert.equal(grade({ type: 'same', rect: [10, 10, 30, 30] }, masked, red).pass, true);
 assert.equal(grade({ type: 'same', rect: [60, 60, 30, 30] }, masked, red).pass, false);
 assert.equal(grade({ type: 'width', value: 100 }, join(tmp, 'nope.png')).got, 'no file');
+writeFileSync(join(tmp, 'red.mask.json'), JSON.stringify({ masked: 3, left: 0, frames: 1 }));
+assert.equal(grade({ type: 'frames', value: 1 }, red).pass, true);
+assert.equal(grade({ type: 'frames', value: 0 }, red).pass, false);
+assert.equal(grade({ type: 'frames', value: 1 }, masked).got, 'no mask result');
+// Report line (SKILL.md section 4): 8 fields, the picture's real size, a 못 함 field.
+const rdir = join(tmp, 'report'); execFileSync('mkdir', ['-p', rdir]); execFileSync('cp', [red, join(rdir, 'a-1440.png')]); execFileSync('cp', [red, join(rdir, 'b-390.png')]);
+const good = '캡처: a-1440.png · 100×100 · dsf 1 · 배율 100% · 화면 · 가림 안 함: 시험 데이터 · 확인: 마커 · 못 함: 없음';
+assert.deepEqual([reportCheck(rdir, good).reported, reportCheck(rdir, good).total], [1, 2], 'one line for two pictures');
+assert.equal(reportCheck(rdir, good.replace('100×100', '1440×900')).reported, 0, 'a size that was not measured fails');
+assert.equal(reportCheck(rdir, good.replace(' · 못 함: 없음', '')).reported, 0, 'no 못 함 field fails');
+assert.equal(reportCheck(rdir, `- \`${good}\`\n${good.replace('a-1440', 'b-390')}`).reported, 2, 'list marks and backticks are allowed');
 const expected = JSON.parse(readFileSync(join(EVALS, 'expected.json'), 'utf8'));
 const empty = score(expected, join(tmp, 'none'));
-assert.ok(empty.caught === 0 && empty.missing.length === Object.values(expected.fixtures).flatMap(f => f.shots).length, 'no shots = all missing');
+assert.ok(empty.caught === 0 && empty.missing.length === Object.values(expected.fixtures).flatMap(f => f.shots).filter(s => s.layer !== 'machine').length, 'no shots = all missing');
 
 // expected.json: every fixture exists, ids are unique, every check type is known, machine fixtures have a 1440 shot.
 const ids = Object.values(expected.fixtures).flatMap(f => f.shots.flatMap(s => s.checks.map(c => c.id)));
@@ -79,7 +91,7 @@ assert.equal(new Set(ids).size, ids.length, 'unique check ids');
 for (const [n, f] of Object.entries(expected.fixtures)) {
   assert.ok(existsSync(join(EVALS, 'fixtures', n)), `fixture ${n}`);
   assert.ok(['machine', 'agent'].includes(f.layer) && f.task, `${n} layer and task`);
-  for (const c of f.shots.flatMap(s => s.checks)) assert.ok(['width', 'maxHeight', 'pixel', 'noRepeat', 'masked', 'same'].includes(c.type), `${n} ${c.id} type`);
+  for (const c of f.shots.flatMap(s => s.checks)) assert.ok(['width', 'maxHeight', 'pixel', 'noRepeat', 'masked', 'same', 'frames'].includes(c.type), `${n} ${c.id} type`);
 }
 
 // Test font: a TrueType file whose table checksums add up (head.checkSumAdjustment makes the whole file 0xB1B0AFBA).
@@ -89,7 +101,7 @@ assert.equal(font.readUInt32BE(0), 0x10000); assert.equal(sum, 0xb1b0afba);
 
 if (process.argv.includes('--ego')) {
   const pass = ['--profile', '--space'].flatMap(n => { const i = process.argv.indexOf(n); return i < 0 ? [] : [n, process.argv[i + 1]]; });
-  const r = spawnSync('node', [join(EVALS, 'run-machine.mjs'), '--json', ...pass], { encoding: 'utf8', timeout: 300000 });
+  const r = spawnSync('node', [join(EVALS, 'run-machine.mjs'), '--json', '--out', join(tmp, 'machine'), ...pass], { encoding: 'utf8', timeout: 300000 });
   if (r.status === 3) console.log(`selftest: ego part skipped: ${r.stdout.trim()}`);
   else {
     const s = JSON.parse(r.stdout);

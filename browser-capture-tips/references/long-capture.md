@@ -11,10 +11,16 @@
   await page.screenshot({ path: "/abs/phone-full.png" });   // fullPage 쓰지 않음
   ```
   높이를 바꾸면 `100vh` 요소가 늘어날 수 있으니 그림을 열어 확인한다(`SKILL.md` 4절). 증상과 이 우회는 2026-12-17 스킬 피드백 보고 기준이다.
-- **창 높이를 키운 뒤 준비 확인을 다시 한다.** 창을 키우면 그제야 지연 이미지(`loading="lazy"`)를 요청한다. 키운 직후 찍으면 그 자리가 비어 찍힌다. 키운 뒤 `SKILL.md` 2절 `ready.js` 대기를 한 번 더 돌린다(2026-12-20 evals `gallery.html`에서 확인: 키운 직후 찍으면 아래 이미지가 흰 칸).
-- **긴 그림은 잘라서 연다.** 찍는 쪽 한계와 여는 쪽 한계가 다르다(2026-12-20 원문 확인, 실측 전).
-  - 여는 쪽: Claude는 긴 변이 2576px(옛 모델 1568px)을 넘는 그림을 줄여서 본다. 1440×6000 캡처는 약 618×2576으로 줄어 14px 글자가 6px이 된다. API는 한 변이 8000px 넘는 그림을 거부한다(chrome-devtools-mcp 이슈 #879가 이 오류다). 그래서 긴 그림은 `magick shot.png -crop 1440x2000 +repage part-%02d.png`로 잘라 조각을 열고, 8000px 넘는 그림은 통째로 열지 않는다. `check-shot.mjs`가 「확인 open」으로 알린다.
-  - 찍는 쪽: Chromium 캡처는 장치 px 16384를 넘으면 반복·깨짐이 날 수 있다(chrome-devtools-mcp `screenshot.ts` 경고, 텍스처 한계). 문서가 16384px을 넘으면 구간을 나눠 찍고 보고에 구간 수를 적는다. 창 스크롤 페이지는 `scrollTo`로, 앱 셸은 안쪽 칸의 `scrollTop`으로 옮긴다(`scrollTo`는 안쪽 칸을 움직이지 않아 같은 구간이 반복된다). 나눠 찍기는 실측 전이라 겪으면 스킬 피드백으로 남긴다.
+- **창 높이를 키우기 전에 준비 확인을 한 번 하면 된다.** `ready.js`가 `loading="lazy"` 이미지를 `eager`로 바꿔 창 밖 이미지까지 미리 받는다(2026-12-20 Ego Lite 실측: 창 밖 지연 이미지가 바꾼 뒤 1.5초에 받아짐, evals `gallery-once`). 스크롤할 때 스크립트가 넣는 이미지(IntersectionObserver, `data-src`)는 못 잡으니, 키운 뒤 빈 칸이 보이면 `ready()`를 한 번 더 돌린다.
+- **긴 그림은 잘라서 연다.** 찍는 쪽 한계와 여는 쪽 한계가 다르다.
+  - 여는 쪽(2026-12-20 Read 실측: 1440×6000이 618×2576으로 보였다): Claude는 긴 변이 2576px(옛 모델 1568px)을 넘는 그림을 줄여서 본다. 1440×6000 캡처는 약 618×2576으로 줄어 14px 글자가 6px이 된다. API는 한 변이 8000px 넘는 그림을 거부한다(chrome-devtools-mcp 이슈 #879가 이 오류다). 그래서 긴 그림은 `magick shot.png -crop 1440x2000 +repage part-%02d.png`로 잘라 조각을 열고, 8000px 넘는 그림은 통째로 열지 않는다. `check-shot.mjs`가 「확인 open」으로 알린다.
+  - 찍는 쪽: 장치 px 16384가 한계다(Chromium 텍스처 한계). 2026-12-20 Ego Lite 실측: 1440×16000은 찍혔고, 1440×20000은 `screenshot`·CDP `captureBeyondViewport` 모두 「Unable to capture screenshot」 오류였다(반복·깨진 그림이 아니라 오류). 문서가 16384px을 넘으면 구간을 나눠 찍고 이어 붙이며, 보고에 구간 수를 적는다. 창 스크롤 페이지는 높이를 구간 크기로 맞추고 `scrollTo`로 옮긴다(아래, 실측: 10000씩 두 장을 이으면 색 띠 순서가 맞음). 앱 셸은 안쪽 칸의 `scrollTop`으로 옮긴다(`scrollTo`는 안쪽 칸을 움직이지 않아 같은 구간이 반복된다, 실측 전).
+    ```js
+    const H = 10000, total = await page.evaluate(() => document.documentElement.scrollHeight);
+    await page.cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: H, deviceScaleFactor: 1, mobile: false });
+    for (let i = 0; i * H < total; i++) { await page.evaluate(y => scrollTo(0, y), i * H); await page.screenshot({ path: `/abs/part-${i}.png` }); }
+    // magick /abs/part-*.png -append /abs/full.png  (마지막 구간은 위와 겹칠 수 있으니 열어 확인)
+    ```
 
 ## 안쪽 스크롤 영역(앱 셸)
 
@@ -42,6 +48,8 @@
 
 ## 캡처가 멈추거나 시간 초과일 때
 
+- **먼저 탭이 숨겨졌는지 본다.** 창이 최소화·가려짐·다른 데스크톱·화면 꺼짐이면 그 탭은 프레임을 그리지 않아 캡처가 새 프레임을 기다리며 멈춘다(Chromium `page_handler.cc` 주석, Cursor·claude-code #78221 보고). 이때도 `evaluate`·스냅숏은 된다. `document.visibilityState`가 `hidden`이면 `page.cdp("Page.bringToFront")` 뒤 다시 보고, 그래도 `hidden`이면 「창이 가려짐」으로 보고하고 멈춘다. `visible`이면 앞으로 가져오지 않는다(사용자 창을 빼앗지 않게). `ready.js`는 이때 `hidden tab`을 알린다.
+  - 2026-12-20 Ego Lite 실측: 같은 작업 공간에서 뒤에 있는 탭도 `visible`이고 `requestAnimationFrame`이 돌았다. CDP `Browser.setWindowBounds`로 창을 최소화해도 적용되지 않아 `hidden`을 만들지 못했다. 캡처 시간은 같은 탭에서 0.06–8.2초로 들쭉날쭉했다(뒤 탭·앞 탭 모두). `Emulation.setFocusEmulationEnabled`는 `visible` 탭에서는 차이를 확인하지 못해 넣지 않았다.
 - **캡처가 멈추면 한 번 다시 찍는다.** 에뮬레이션을 건 뒤 `screenshot()`이 가끔 `PageUnresponsiveError`(15초 안에 프레임 없음)로 실패한다(390에서 화면·clip 캡처를 번갈아 찍으면 두 번에 한 번꼴). 같은 라운드에서 같은 옵션으로 한 번 다시 찍으면 찍혔다. 두 번째도 실패하면 페이지 상태를 보고 멈춘다. CDP `Page.captureScreenshot`도 같다(2026-12-18: 실패·성공이 번갈아 나왔고, 실패 뒤 `Page.bringToFront` 하고 다시 찍으면 8번 모두 찍힘).
   - **옆 시트·다이얼로그를 연 뒤 멈추면 에뮬레이션을 풀고 찍는다.** 1440 에뮬레이션 중 목록 행을 눌러 옆 시트(상세 패널)를 열자 `screenshot`이 `PageUnresponsiveError`로 멈췄고, `bringToFront` 뒤 재시도·raw CDP `Page.captureScreenshot`도 시간 초과였다(2026-12-19 스킬 피드백 보고 기준). 이때는 `Emulation.clearDeviceMetricsOverride`로 풀고 페이지를 다시 열어(그 시트까지 다시 열고) 실제 창 폭으로 찍는다. 보고에 「에뮬레이션 없이 창 폭 N으로 찍음」이라고 적는다.
 - **에뮬레이션 뒤 `fullPage`가 매번 시간 초과면 CDP로 찍는다.** (`fullPage`는 환경에 따라 창 높이만 찍거나, 첫 화면 조각을 반복하거나, 시간 초과로 실패한다. 어느 쪽이든 긴 캡처는 창 높이를 키운 일반 캡처나 아래 CDP로 찍는다.) 2026-12-18 Ego Lite에서 폭 에뮬레이션(1440·390) 뒤 `screenshot({ fullPage: true })`가 매번 15초 시간 초과였다(에뮬레이션 없이는 됨). `Page.captureScreenshot`에 `captureBeyondViewport: true`와 문서 크기 `clip`(`scale: 1`)을 주면 전체가 찍혔다(위 재시도 함께).

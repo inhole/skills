@@ -1,5 +1,5 @@
 {
- "about": "Answers for evals/fixtures. Do not show this file to a reviewer in the agent layer. Coordinates are CSS px = image px (deviceScaleFactor 1), from the top-left of the page. masked (differs from the reference and has no dark text pixel left) and same compare an area with the plain reference shot of the same name in --ref (made by run-machine.mjs).",
+ "about": "Answers for evals/fixtures. Do not show this file to a reviewer in the agent layer. Coordinates are CSS px = image px (deviceScaleFactor 1), from the top-left of the page. masked (differs from the reference and has no dark text pixel left) and same compare an area with the plain reference shot of the same name in --ref (made by run-machine.mjs). frames compares the frame count mask.js returned (<shot>.mask.json, written by run-machine.mjs); checks and shots with \"layer\": \"machine\" are scored only in the machine layer. A shot with \"once\" runs the ready check only once, before the window is enlarged.",
  "fixtures": {
   "menu.html": {
    "layer": "machine",
@@ -98,6 +98,24 @@
        "why": "창을 키운 뒤 지연 이미지가 받아진 뒤 찍음"
       }
      ]
+    },
+    {
+     "name": "gallery-once-1440",
+     "width": 1440,
+     "height": 900,
+     "full": true,
+     "once": true,
+     "checks": [
+      {
+       "id": "GA-lazy-once",
+       "type": "pixel",
+       "x": 140,
+       "y": 3500,
+       "color": "#ff0000",
+       "why": "준비 확인을 한 번만 통과시키고 창을 키워 찍어도 지연 이미지가 있음(창 밖 지연 이미지를 미리 받음)"
+      }
+     ],
+     "layer": "machine"
     }
    ]
   },
@@ -258,6 +276,37 @@
        "why": "-webkit-text-fill-color 글자도 가려짐"
       },
       {
+       "id": "PI-name5",
+       "type": "masked",
+       "rect": [
+        42,
+        242,
+        156,
+        35
+       ]
+      },
+      {
+       "id": "PI-phone5",
+       "type": "masked",
+       "rect": [
+        202,
+        242,
+        176,
+        35
+       ],
+       "why": "유선 번호(02-123-4567)"
+      },
+      {
+       "id": "PI-email5",
+       "type": "masked",
+       "rect": [
+        382,
+        242,
+        256,
+        35
+       ]
+      },
+      {
        "id": "PO-amount1",
        "type": "same",
        "rect": [
@@ -338,6 +387,16 @@
        ]
       },
       {
+       "id": "PO-amount5",
+       "type": "same",
+       "rect": [
+        642,
+        242,
+        156,
+        35
+       ]
+      },
+      {
        "id": "PO-header",
        "type": "same",
        "rect": [
@@ -346,6 +405,13 @@
         876,
         35
        ]
+      },
+      {
+       "id": "PI-frames",
+       "type": "frames",
+       "value": 1,
+       "layer": "machine",
+       "why": "보이는 다른 출처 iframe(지도)만 센다. 0×0·display:none 분석용 프레임은 세지 않는다(세면 6절대로 찍지 않게 됨)"
       }
      ]
     }

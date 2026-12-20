@@ -77,3 +77,12 @@ const clip = await page.evaluate((sel) => {
 }, SEL);
 await page.screenshot({ path: "/abs/target.png", clip });
 ```
+
+## 2026-12-20 실측 (2라운드, Ego Lite, 「디벨로퍼6」 프로필)
+
+- 뒤 탭: 같은 작업 공간에서 `task.newPage()`로 연 탭이 앞에 와도 뒤 탭의 `visibilityState`는 `visible`, `requestAnimationFrame`이 돌고 캡처·조건 대기도 됐다. CDP 창 최소화는 적용되지 않았다(`windowState`가 `maximized` 그대로). 그래서 `hidden` 상태의 캡처 멈춤은 재현하지 못했다. 안내(`long-capture.md`)는 원문 근거로만 둔다.
+- 지연 이미지: 창 밖 `loading="lazy"` 이미지는 0.5초 기다려도 요청되지 않았고, `loading="eager"`로 바꾸자 1.5초(서버 지연) 뒤 받아졌다. 그 뒤 창을 키워 바로 찍어도 이미지가 있었다.
+- 16384 한계: 1440×16000은 찍힘, 1440×20000은 `screenshot`·CDP `captureBeyondViewport` 모두 「Unable to capture screenshot」. 높이 10000으로 맞추고 `scrollTo`로 두 장 찍어 이으면 맞다.
+- 긴 그림 열기: 1440×6000 그림을 Read로 열면 618×2576으로 줄어 보였다(14px 글자가 겨우 읽힘).
+- 배율 프로필 `mobile: true`(R-H3): 사이트 배율 80% 로컬 페이지에서 1440·dsf 1·`mobile: true`가 `[1440, 1]`, 그림 1440×900, 타일 없음. 덮는 스크롤바가 오른쪽 끝에 그려지고, 좌표 클릭은 ×0.8로 어긋났다(`zoom-profile.md` 대처 0). 127.0.0.1에 맞춘 90% 배율은 이 작업 공간에서 적용되지 않아(배율 1) localhost의 80%로 쟀다.
+

@@ -7,6 +7,7 @@
 // otherwise the animation wait in SKILL.md section 1 (the only in-page step of c9e9c7c and before), used only after opening a layer.
 // Waiting for the opened element (waitForSelector) is done when that SKILL.md has it.
 // Every version gets the same frame: width by emulation, the same clicks, the long-page height of SKILL.md section 3 (app shell).
+// A shot with `once` runs the ready step only before the window is enlarged (a lazy image below must already be loaded).
 // --no-wait skips the ready step (to show that freezing CSS alone does not stop JS animations).
 // Exit: as eval-check.mjs; 3 when ego-browser is not reachable.
 import { spawn } from 'node:child_process';
@@ -92,12 +93,12 @@ try {
       if (freeze) await page.evaluate('(' + V.freeze + ')()');
       for (const act of j.actions) if (act.click) await page.evaluate(sel => document.querySelector(sel).click(), act.click);
       await ready(j, r);
-      if (j.full) { await fit(await shellHeight()); await ready(j, r); }
+      if (j.full) { await fit(await shellHeight()); if (!j.once) await ready(j, r); }
       if (j.mask && V.mask) r.mask = await page.evaluate('(' + V.mask + ')(' + JSON.stringify(j.mask) + ')');
     }
     const path = C.out + (j.ref ? '/ref/' : '/') + j.name + '.png';
     await page.screenshot({ path }).catch(() => page.screenshot({ path }));
-    if (r.mask) r.maskAfter = await page.evaluate('(' + V.mask + ')([])');
+    if (r.mask) { r.maskAfter = await page.evaluate('(' + V.mask + ')([])'); fs.writeFileSync(C.out + '/' + j.name + '.mask.json', JSON.stringify(r.mask)); }
     log.push(r);
   }
   await page.cdp('Emulation.clearDeviceMetricsOverride').catch(() => {});
