@@ -106,6 +106,8 @@ def strings(x):
     """data.json 칸 값의 글만 이어 붙인다(id·tone·좌표 같은 칸 이름·값은 뺀다)."""
     if isinstance(x, str):
         return x
+    if isinstance(x, (int, float)) and not isinstance(x, bool):  # stats[].value는 숫자도 된다
+        return str(x)
     if isinstance(x, list):
         return "\n".join(strings(v) for v in x)
     if isinstance(x, dict):
@@ -243,6 +245,8 @@ def selftest():
     assert meaning(src, good, ans) == ([], []), meaning(src, good, ans)
     assert meaning(src, bad, ans) == (["2300", "4.4"], ["7일|일주일"]), meaning(src, bad, ans)
     assert numbers("1단계 03:00:01 1,060만 원 87%") == {"10600000", "87"}
+    assert "212" in strings({"stats": [{"value": 212, "title": "해지", "tone": "warn"}], "guide": True})  # 숫자 값은 글로, bool은 뺀다
+    assert "True" not in strings({"guide": True})
     assert numbers("10만 원 내고 4만 8천 원, 1천만 원대, 10%") == {"100000", "48000", "10000000", "10"}
     assert meaning("10% 이하면 전액", "예: 10만 원 내고 10% 들으면 전액", {}) == (["100000"], [])  # 10%와 겹쳐도 금액은 잡는다
     with tempfile.TemporaryDirectory() as tmp:
