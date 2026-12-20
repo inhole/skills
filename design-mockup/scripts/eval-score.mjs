@@ -127,6 +127,8 @@ if (isCli) {
   const expected = JSON.parse(readFileSync(join(EVALS, 'expected.json'), 'utf8'));
   const gate = opt('--gate') ? opt('--gate').split(',').filter(Boolean) : GATE;
   const ux = await loadUx().catch(e => (console.error(`eval-score: ${e.message}; capture items are not scored`), null));
+  const unknown = ux && gate.filter(m => !ux.LISTS[m]);
+  if (unknown?.length) { console.error(`eval-score: unknown --gate ${unknown.join(',')}; use metrics.json list names: ${Object.keys(ux.LISTS).join(', ')}`); process.exit(2); }
   let r;
   if (opt('--runs')) r = scoreRuns(expected, resolve(opt('--runs')), ux?.LISTS, gate);
   else {

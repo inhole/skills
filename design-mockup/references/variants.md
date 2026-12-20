@@ -36,7 +36,7 @@ node "$UX/capture.mjs" http://127.0.0.1:8765/B.html --out "$M/shots/B" --viewpor
 
 - 창 높이는 600으로 둔다. 캡처는 전체 페이지라 내용만큼 길어지고, 내용이 창보다 짧으면 아래가 빈 여백으로 찍혀 canvas가 「잘린 캡처 의심」을 낸다. 그래서 시안에 `vh`·`dvh`·`svh` 단위를 쓰지 않는다(`check.mjs` `vh`).
 - 통과 기준(capture 출력 한 줄씩): `contrast fails 0`, `page h-scroll false`(320 포함), `console 0`, `broken img 0`, `focus 0`(1440, 초점 보임·가림), `form 0`(placeholder만 있는 입력·연결 안 된 라벨 등), `clipped`는 `metrics.json`의 `clipped[].kind`가 `ellipsis`·`line-clamp`(의도한 말줄임)인 것만 남아야 한다. `scroll-x`(숨은 가로 스크롤)·`clipped-x`·`clipped-y`·`text-overflows-box`는 고친다. 실패면 시안을 고치고 다시 찍는다.
-- `focus`가 `no-indicator`면 그 요소의 `outline: none`을 지우거나 토큰 색의 초점 테두리를 그린다. `form`이 `required-unmarked`인데 별표를 글자로 썼다면 측정 쪽 한계이니 메모에 적고 넘어간다.
+- `focus`가 `no-indicator`면 그 요소의 `outline: none`을 지우거나 토큰 색의 초점 테두리를 그린다. `form`이 `required-unmarked`면 필수 칸 중 표시가 빠진 칸이 있다는 뜻이니 라벨 글자에 `*`나 「필수」를 넣는다(CSS `::after` 별표는 측정이 못 읽으니 쓰지 않는다).
 - 대비 쌍만 따로 볼 때는 `node "$UX/contrast.mjs" <글자색> <배경색>`(hex만 받는다. rgb는 hex로 바꿔서).
 - `small targets`는 시안에서는 참고만(구현 때 컴포넌트 크기를 따른다).
 - 종료 3(ego-browser 없음)이면 ego-browser 스킬로 같은 주소를 1440·390에서 전체 화면 캡처하고, 대비는 토큰 쌍을 `contrast.mjs`로 확인한다. 보고에 「측정 없이 캡처만」이라고 적는다.

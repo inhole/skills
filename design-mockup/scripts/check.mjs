@@ -35,13 +35,14 @@ export function check(html, states = ['default', 'empty', 'error']) {
   for (const src of [css.replace(/"[^"]*"|'[^']*'/g, ''), attrs]) for (const m of src.replace(/url\([^)]*\)/gi, '').matchAll(COLOR)) out.push(['colour', `${m[0]} outside :root (use var(--token))`]);
   if (!styles.some(s => (s.match(ROOT_BLOCK) ?? []).some(b => /--[\w-]+\s*:/.test(b)))) out.push(['tokens', 'no :root { --token: … } block']);
   // 2b. var(--x) with no fallback must be defined somewhere (a broken reference silently falls back to the browser default).
+  // shortcut: `@property --x {…}` alone does not count as a definition; add it when a mockup needs registered properties.
   const decls = css + '\n' + attrs, all = styles.join('\n') + '\n' + attrs;
   const defined = new Set([...all.matchAll(/(--[\w-]+)\s*:/g)].map(m => m[1]));
   for (const n of new Set([...all.matchAll(/var\(\s*(--[\w-]+)\s*\)/g)].map(m => m[1]))) if (!defined.has(n)) out.push(['token-undefined', `var(${n}) has no --token: definition`]);
   // 2c. Type scale: distinct font-size values outside :root, a var() counted as its :root value when known. 6 leaves room for a small state strip.
   // shortcut: font-size only, not the `font:` shorthand; add it when a mockup slips sizes through it.
   const rootVal = Object.fromEntries(styles.flatMap(s => s.match(ROOT_BLOCK) ?? []).flatMap(b => [...b.matchAll(/(--[\w-]+)\s*:\s*([^;}]+)/g)]).map(m => [m[1], m[2].trim()]));
-  const sizes = new Set([...decls.matchAll(/font-size\s*:\s*([^;}"']+)/gi)].map(m => m[1].trim().replace(/\s*!important$/, ''))
+  const sizes = new Set([...decls.matchAll(/font-size\s*:\s*([^;}"'\n]+)/gi)].map(m => m[1].trim().replace(/\s*!important$/, ''))
     .filter(v => !/^(?:inherit|initial|unset|revert)$/i.test(v)).map(v => v.replace(/^var\(\s*(--[\w-]+)\s*\)$/, (x, n) => rootVal[n] ?? x)));
   if (sizes.size > 6) out.push(['type-scale', `${sizes.size} font sizes (max 6): ${[...sizes].join(', ')}`]);
   // 2d. vh units: a full-page capture grows with the viewport height, so 100vh boxes come out as empty space (variants.md §3).

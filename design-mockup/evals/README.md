@@ -40,7 +40,7 @@ node "$S/scripts/eval-score.mjs" --check /tmp/dm-old/design-mockup/scripts/check
 ```sh
 R=<이 저장소>; W=/tmp/dm-eval; mkdir -p $W/new $W/old $W/briefs $W/runs/new $W/runs/old $W/judge
 git -C $R archive HEAD design-mockup | tar -x -C $W/new            # 이 브랜치
-git -C $R archive origin/main design-mockup | tar -x -C $W/old     # 이길 판
+git -C $R archive origin/main design-mockup | tar -x -C $W/old     # 이전 판
 rm -rf $W/new/design-mockup/evals $W/old/design-mockup/evals       # 정답 숨김
 for v in new old; do git -C $R archive HEAD ui-ux-polish artifact | tar -x -C $W/$v; rm -rf $W/$v/ui-ux-polish/evals; done
 ```
