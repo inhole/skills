@@ -138,10 +138,16 @@ const ac = new AbortController(); fetch('/slow', { signal: ac.signal }).catch(()
   const server = createServer((req, res) => {
     if (req.url === '/slow') return; // never answers; the page aborts it
     if (req.url === '/private') { res.statusCode = 302; res.setHeader('location', '/login'); return res.end(); }
+    if (req.url === '/old') { res.statusCode = 307; res.setHeader('location', '/'); return res.end(); }
+    if (req.url === '/away') { res.statusCode = 307; res.setHeader('location', other + '/'); return res.end(); }
     if (req.url === '/login') { res.setHeader('content-type', 'text/html'); return res.end('<form>Sign in</form>'); }
     if (req.url === '/') { res.setHeader('content-type', 'text/html'); return res.end(page); }
     res.statusCode = 404; res.end();
   });
+  // A second origin (another port) for a cross-origin move.
+  const otherServer = createServer((req, res) => { res.setHeader('content-type', 'text/html'); res.end('<p>elsewhere</p>'); });
+  await new Promise(ok => otherServer.listen(0, '127.0.0.1', ok));
+  const other = `http://127.0.0.1:${otherServer.address().port}`;
   await new Promise(ok => server.listen(0, '127.0.0.1', ok));
   const url = `http://127.0.0.1:${server.address().port}/`;
   writeFileSync(join(tmp, 'hook.mjs'), "export default page => page.cdp('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__hook = \"ran\"' });");
@@ -183,8 +189,16 @@ const ac = new AbortController(); fetch('/slow', { signal: ac.signal }).catch(()
     assert.equal(moved.status, 1, moved.stdout + moved.stderr);
     const mv = JSON.parse(moved.stdout.trim().split('\n').pop());
     assert.ok(mv.error === 'redirected' && mv.finalUrl.endsWith('/login') && existsSync(mv.shot), moved.stdout);
+    const follow = await run(['--out', join(tmp, 'follow'), '--viewports', '390x844', '--wait', '0'], url + 'old');
+    assert.equal(follow.status, 0, follow.stdout + follow.stderr);
+    const fv = JSON.parse(readFileSync(join(tmp, 'follow', 'metrics.json'), 'utf8')).viewports[0];
+    assert.ok(fv.finalUrl === url && fv.redirectedFrom === url + 'old' && /moved to/.test(follow.stdout), 'same-origin 307 followed and noted: ' + follow.stdout);
+    const away = await run(['--out', join(tmp, 'away'), '--viewports', '390x844', '--wait', '0'], url + 'away');
+    assert.equal(away.status, 1, away.stdout + away.stderr);
+    const aw = JSON.parse(away.stdout.trim().split('\n').pop());
+    assert.ok(aw.error === 'redirected' && aw.finalUrl.startsWith(other), 'cross-origin move still stops: ' + away.stdout);
     console.log('ego capture: ok');
   }
-  server.close();
+  server.close(); otherServer.close();
 }
 console.log('selftest ok');

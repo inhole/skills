@@ -10,7 +10,9 @@
 // Exit 3 = ego-browser missing or not reachable: the caller skips the screen step and says so.
 // Per-site browser zoom in the ego profile is cancelled per capture (note line); exit 4 = it could not be, screenshots are not at the asked width.
 // Exit 1 with {"error":"setup failed",finalUrl,message,shot} = --setup threw; look at the shot (often a login page).
-// Exit 1 with {"error":"redirected",url,finalUrl,shot} = without --setup the page landed on another origin, path or #/ route (often a login page);
+// Without --setup a move to another path or #/ route on the same origin is followed and noted (finalUrl, redirectedFrom in metrics.json),
+// unless it lands on a login page (login-like path or a password field).
+// Exit 1 with {"error":"redirected",url,finalUrl,shot} = it landed on another origin or a login page;
 // log in in that ego profile, pass --setup, or --allow-redirect when the move is expected.
 // UI_UX_POLISH_EGO (older UI_POLISH_EGO) overrides the ego-browser command (default: ego-browser on PATH).
 // --profile (or UI_UX_POLISH_EGO_PROFILE, older UI_POLISH_EGO_PROFILE) picks the Ego Lite profile, i.e. its logins; default is ego's default profile.
@@ -101,7 +103,10 @@ try {
       await settle();
     }
     const landed = await page.url(), a = new URL(landed), b = new URL(C.url), path = u => u.pathname.replace(/\/$/, '');
-    if (!setup && !C.allowRedirect && (a.origin !== b.origin || path(a) !== path(b) || (b.hash.startsWith('#/') && a.hash.split('?')[0] !== b.hash.split('?')[0]))) { // hash routes too
+    const moved = a.origin !== b.origin || path(a) !== path(b) || (b.hash.startsWith('#/') && a.hash.split('?')[0] !== b.hash.split('?')[0]); // hash routes too
+    // A same-origin move (an old URL sending 307 to its new one) is followed; a login page or another origin (SSO) is not.
+    const login = moved && (/(^|[\/#_-])(log-?in|sign-?in|auth|sso)([\/?#_-]|$)/i.test(a.pathname + a.hash) || await page.evaluate(() => !!document.querySelector('input[type=password]')));
+    if (!setup && !C.allowRedirect && moved && (a.origin !== b.origin || login)) {
       const shot = await snap(C.out + '/redirect-w' + vp.width + '.png');
       throw Object.assign(new Error('redirected'), { report: { error: 'redirected', viewport: vp.width, url: C.url, finalUrl: landed, message: 'the page moved to another URL (often a login page): log in in that ego profile, pass --setup, or --allow-redirect', shot } });
     }
@@ -151,7 +156,8 @@ try {
     // About every other capture under emulation times out once (no frame in 15 s); the next try draws.
     const { data } = await page.cdp('Page.captureScreenshot', req).catch(() => page.cdp('Page.bringToFront').then(() => page.cdp('Page.captureScreenshot', req)));
     fs.writeFileSync(C.out + '/' + shot, Buffer.from(data, 'base64'));
-    result.viewports.push({ ...vp, shot, finalUrl: await page.url(), browserZoom: zoom, console: consoleLog, network, aborted, ...m });
+    const finalUrl = await page.url();
+    result.viewports.push({ ...vp, shot, finalUrl, ...(moved ? { redirectedFrom: C.url } : {}), browserZoom: zoom, console: consoleLog, network, aborted, ...m });
   }
   await page.cdp('Emulation.clearDeviceMetricsOverride').catch(() => {});
   await task.finish({ keep: [] });
@@ -194,6 +200,7 @@ for (const v of result.viewports.filter(v => off(v.browserZoom ?? 1) && !off(v.s
   console.log(`note: [${v.width}] browser zoom ${Math.round(v.browserZoom * 100)}% in the ego profile was cancelled for this capture`);
 for (const v of result.viewports.filter(v => Math.abs(v.layoutWidth - v.width) > 1 || off(v.scale))) // 1px: zoomed override widths are rounded
   console.log(`note: [${v.width}] layout width ${v.layoutWidth}, scale ${v.scale}: ${off(v.scale) ? 'browser zoom could not be cancelled' : 'no <meta name="viewport"> (phone widths fall back to 980)'}; image px = CSS px × scale`);
+for (const v of result.viewports.filter(v => v.redirectedFrom)) console.log(`note: [${v.width}] ${v.redirectedFrom} moved to ${v.finalUrl}; measured the page it landed on`);
 console.log(`metrics: ${join(cfg.out, 'metrics.json')}`);
 // Exit 4: zoom still on, so widths and screenshots are wrong; reset the site to 100% (⌘0) in that ego profile and run again.
 if (result.viewports.some(v => off(v.scale))) { console.log('error: browser zoom is still on: open the site in that ego profile, press ⌘0 (100%), run again'); process.exit(4); }
