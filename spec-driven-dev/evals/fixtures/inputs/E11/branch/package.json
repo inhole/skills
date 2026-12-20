@@ -1,0 +1,6 @@
+{
+  "name": "ledger-mini",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test test/refund.test.js test/lists.test.js test/format.test.js" }
+}

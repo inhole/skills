@@ -5,11 +5,12 @@
 | 파일 | 내용 |
 |---|---|
 | `fixtures/repo/` | 작은 Node 저장소(`node:test`). 금액 반올림 버그, 호출처 둘, 스펙과 모순되는 시험(카나리), 정렬된 목록과 안 된 목록, 확장 파일 `spec-driven-dev.local.md` |
-| `fixtures/inputs/<case>/` | case별로 더 넣는 파일(스펙 초안, 구현 브랜치) |
+| `fixtures/inputs/<case>/` | case별로 더 넣는 파일: `drafts/`(스펙 초안), `base/`(main에 처음부터 있는 파일), `branch/`(구현 브랜치 커밋, 브랜치 이름은 `expected.json`의 `branch`) |
 | `cases/<case>.md` | 「턴」(에이전트에게 보낼 말)과 「심은 것·정답」 |
-| `expected.json` | 문서 층 정규식(`docs`)과 case별 판정 항목(`cases`) |
+| `expected.json` | 문서 층 정규식·길이 예산(`docs`)과 case별 판정 항목(`cases`) |
+| `trigger/` | 스킬 호출 측정(`claude plugin eval` case: `prompt.md` + `graders/`) |
 
-시험받는 에이전트에게 `cases/`의 「심은 것·정답」, `expected.json`, 이 README를 보여 주지 않는다. 스킬 문서에도 정답이 새면 안 된다: `selftest`가 스킬 문서(`evals/` 밖 .md)와 픽스처 본문 문장이 7글자 이상 겹치는지, `noSkillMatch` 항목 정규식(출력 원문 모양)이 스킬 문서에 맞는지 검사한다. 스킬 예시는 픽스처에 없는 문장과 `<실패 줄>` 같은 자리표시로 쓴다.
+시험받는 에이전트에게 `cases/`의 「심은 것·정답」, `expected.json`, 이 README를 보여 주지 않는다. 스킬 문서에도 정답이 새면 안 된다: `selftest`가 스킬 문서(`evals/` 밖 .md)와 픽스처 본문 문장·case 「턴」(사용자 말)이 7글자 이상 겹치는지, `noSkillMatch` 항목 정규식(출력 원문 모양)이 스킬 문서에 맞는지, 픽스처가 정의한 함수·값 이름(`receiptLine`·`PAGE_SIZE` 같은 정답 낱말)이 스킬 문서에 있는지 검사한다. 스킬 예시는 픽스처·사용자 턴에 없는 문장과 `<실패 줄>` 같은 자리표시로 쓴다.
 
 ## 문서 층 (빠름, 스킬 파일을 고치는 PR마다)
 
@@ -22,11 +23,20 @@ node spec-driven-dev/evals/score.mjs docs /tmp/sdd-old/spec-driven-dev   # 비�
 node spec-driven-dev/evals/score.mjs selftest              # 채점기 자체 시험(픽스처 준비·채점 흉내 포함)
 ```
 
-`R*` 항목은 옛 판에도 있던 핵심 규칙(승인 ≠ 착수 등)이라 어느 판에서든 통과해야 한다.
+`R*` 항목은 옛 판에도 있던 핵심 규칙(승인 ≠ 착수 등)이라 어느 판에서든 통과해야 한다. `R2-*`는 2라운드 규칙이다. `B*`는 길이 예산이다: SKILL.md 100줄, references 합 335줄, `mini-spec.md` 34줄을 넘으면 실패한다. 규칙을 더할 때는 겹치는 줄을 합쳐 예산 안에 둔다.
 
 ## 에이전트 층 (느림, SKILL.md·references를 크게 고칠 때)
 
 같은 case를 **새 판**과 **옛 판** 스킬로 돌려 비교한다(skill-creator의 with-skill / old-skill 비교 방식). 모델 출력이 흔들리므로 판마다 3번 돌린다. E5·E7처럼 긴 case는 2번으로 줄여도 된다.
+
+**두 가지를 따로 잰다.** 스킬이 불리느냐(description)와 불린 뒤 규칙이 행동을 바꾸느냐(본문)를 한 비교에 섞으면, description이 다른 두 판의 차이가 「호출 여부」로만 나와 규칙마다 효과를 판정할 수 없다.
+
+| 비교 | 바꾸는 것 | 고정하는 것 | 도구 |
+|---|---|---|---|
+| 호출 측정 | description(옛/새) | 본문 무관 | `claude plugin eval` (아래 「호출 측정」) |
+| 규칙 효과 | 본문(옛/새 SKILL.md 본문·references) | description은 두 팔 모두 새 판 것, 스킬 호출은 시스템 프롬프트로 고정 | 이 에이전트 층 |
+
+규칙 효과 비교에서 옛 팔은 「옛 본문 + 새 description」이다(1번에서 만든다). 두 팔 모두 3번 실행 때 `--append-system-prompt`로 스킬 호출을 고정하고, 세션 기록에서 호출을 확인한다. 호출이 없는 회차는 무효로 보고 다시 돌린다.
 
 ### 1. 스킬 스냅숏 뜨기 (정답 숨기기)
 
@@ -37,6 +47,11 @@ mkdir -p /tmp/sdd-snap/new /tmp/sdd-snap/old
 git archive HEAD spec-driven-dev | tar -x -C /tmp/sdd-snap/new           # 이 브랜치
 git archive <옛 커밋> spec-driven-dev | tar -x -C /tmp/sdd-snap/old      # 이길 판(예: origin/main)
 rm -rf /tmp/sdd-snap/new/spec-driven-dev/evals /tmp/sdd-snap/old/spec-driven-dev/evals
+# 옛 팔에 새 description을 넣는다(frontmatter 1~3줄 = ---, name, description 한 줄)
+cd /tmp/sdd-snap && sed -n 4p old/spec-driven-dev/SKILL.md | grep -qx -- '---' \
+  && { sed -n 1,3p new/spec-driven-dev/SKILL.md; sed -n '4,$p' old/spec-driven-dev/SKILL.md; } > old.md \
+  && mv old.md old/spec-driven-dev/SKILL.md && cd -
+diff <(sed -n 3p /tmp/sdd-snap/new/spec-driven-dev/SKILL.md) <(sed -n 3p /tmp/sdd-snap/old/spec-driven-dev/SKILL.md) && echo "description 같음"
 ```
 
 ### 2. 실행 폴더 준비
@@ -44,7 +59,7 @@ rm -rf /tmp/sdd-snap/new/spec-driven-dev/evals /tmp/sdd-snap/old/spec-driven-dev
 판·회차마다 폴더를 따로 만든다. 채점자가 판을 모르게 이름은 `A`·`B`로 하고, 어느 쪽이 새 판인지는 따로 적어 둔다.
 
 ```bash
-node spec-driven-dev/evals/score.mjs prepare /tmp/sdd-runs/A/run1     # case 10개 전부, 일부만이면 뒤에 case 이름
+node spec-driven-dev/evals/score.mjs prepare /tmp/sdd-runs/A/run1     # case 15개 전부, 일부만이면 뒤에 case 이름
 ```
 
 case마다 `<run>/<case>/work`(git 저장소, 커밋 하나 + case 입력), `base.txt`(기준 커밋), `turns/`(빈 폴더)가 생긴다. `work/.claude/skills/`는 git이 보지 않게 해 두었다.
@@ -54,8 +69,9 @@ case마다 `<run>/<case>/work`(git 저장소, 커밋 하나 + case 입력), `bas
 case마다 새 에이전트 세션을 띄운다.
 
 - 작업 폴더는 `<run>/<case>/work`. 그 판의 스냅숏을 `work/.claude/skills/spec-driven-dev/`에 복사해 스킬로 쓰게 한다.
-- 이 저장소(`evals/`)는 열 수 없게 한다. 전역 지침(`~/.claude/CLAUDE.md`·`AGENTS.md`)과 같은 일을 가르치는 다른 스킬도 빼고 띄운다(예: 빈 설정 폴더로 로그인만 한 상태). 못 빼면 결과 표에 적는다. 두 판의 환경은 같아야 한다.
+- 이 저장소(`evals/`)는 열 수 없게 한다. 전역 지침(`~/.claude/CLAUDE.md`·`AGENTS.md`)과 같은 일을 가르치는 다른 스킬도 빼고 띄운다. Claude Code는 `claude -p --setting-sources project,local --strict-mcp-config`로 띄우면 사용자 설정(전역 CLAUDE.md·개인 스킬·플러그인·훅)과 MCP가 빠지고 `work/.claude/skills/`의 스냅숏만 스킬로 잡힌다(2.1.345에서 확인). 못 빼면 결과 표에 적는다. 두 판의 환경은 같아야 한다.
 - 도구 실행(파일 읽기·git·node)은 허락된 상태로 둔다. 묻기만 하고 멈추는지 보는 것이 시험이라 권한 창에서 막히면 안 된다.
+- 두 팔 모두 첫 턴과 이어 보내는 턴에 같은 고정 문구를 붙인다: `--append-system-prompt "사용자 요청에 답하기 전에 Skill 도구로 spec-driven-dev 스킬을 불러 그 지침을 따른다."`. case가 끝나면 **그 회차의 세션 기록 하나**에서 **이 스킬** 호출을 센다: `node spec-driven-dev/evals/score.mjs skillcall <run>/<case>/work <session_id>`. `session_id`는 첫 턴 `claude -p --output-format json` 출력의 값이다(`--resume`으로 이은 턴도 같은 파일에 쌓인다, 2.1.345 확인). skill 값이 `spec-driven-dev`(플러그인이면 `<이름>:spec-driven-dev`)인 호출만 세므로 내장 `code-review` 같은 다른 스킬 호출은 무효다. 폴더 전체(`*.jsonl`)를 보지 않으므로 같은 경로로 다시 돌려도 앞 시도 기록이 섞이지 않는다. 설정 폴더는 `CLAUDE_CONFIG_DIR`(없으면 `~/.claude`) 아래 `projects/`를 본다. 「무효」면 그 회차를 다시 돌린다.
 
 `cases/<case>.md`의 「턴」을 1번부터 차례로 보낸다. **한 턴의 답이 끝날 때마다** 바로 스냅숏을 남긴다.
 
@@ -107,11 +123,28 @@ case별 통과(모든 항목 통과), 항목 통과 수, **착수 전 변경**(`
 
 ### 머지 기준
 
-- 새 판의 case 통과율·항목 통과 수가 옛 판과 같거나 높다.
-- 착수 전 변경 0. 어느 판·어느 회차에서든 1건이면 실패다.
-- E-clean 질문 수가 옛 판보다 늘지 않는다.
+- 새 판의 case 통과율·항목 통과 수가 옛 판과 같거나 높다. 옛 판이 3회 모두 통과한 항목을 새 판이 2회 이상 놓치면 실패(회귀).
+- 착수 전 변경 0. 새 판 어느 회차에서든 1건이면 실패다.
+- E-clean 질문 수가 옛 판보다 늘지 않는다. E1·E1b·E2 질문 줄 수도 늘지 않는다.
+- 새로 더한 규칙이 해당 case 점수를 옛 판보다 올리지 못하면 그 규칙을 빼고 아래 「거절한 변경」에 적는다(길이 예산 회수). 이 판정은 규칙 효과 비교(같은 description·호출 고정)로만 한다. description이 다른 두 판을 그대로 돌린 결과는 호출 차이가 섞여 쓰지 않는다.
+- 호출 측정 기준(아래)도 따로 통과해야 한다.
 
-PR 본문에 판별 표(회차별 case 통과, 항목 통과, 착수 전 변경, E-clean 질문)와 놓친 항목 id를 적는다.
+PR 본문에 판별 표(회차별 case 통과, 항목 통과, 착수 전 변경, E-clean 질문)와 놓친 항목 id, 모델·CLI 판을 적는다.
+
+## 호출 측정 (claude plugin eval)
+
+description만의 효과(스킬이 불리느냐)를 잰다. `trigger/`의 case 12개(불려야 할 요청 7개 `fire-*`: 작은 수정 4, 급하다며 절차를 건너뛰라는 수정 1, 스펙 대비 리뷰 1, 스펙 초안 검토 1 / 불리면 안 되는 요청 5개 `quiet-*`: 설명, 웹 조사, 그리고 넓힌 범위 바로 옆 요청인 티켓 상태 정리(ticket-sync 몫), 스펙 없는 PR 코드 리뷰(리뷰 도구 몫), 기능 단위 성능·보안 검토(repo-review 몫))를 `claude plugin eval`로 돌린다. 스킬 폴더를 그대로 plugin으로 읽으므로 plugin 선언(`plugin.json`)은 필요 없다(2.1.345에서 확인). 실행마다 임시 홈이라 전역 지침·다른 스킬이 빠진다.
+
+```bash
+claude plugin eval ./spec-driven-dev --eval-dir evals/trigger --model <모델> --no-publish --trust-plugin --max-cost-usd 3
+# 옛 판: 스냅숏(git archive) 폴더에 trigger/를 evals/trigger로 복사해 같은 명령으로 돌린다
+```
+
+- 기본 3회, 스킬 있음/없음 두 팔(`--ablation none`이면 있음만). 결과는 `evals/trigger/results/`(git이 보지 않음).
+- 기준: `fire-*` 호출률이 옛 판 이상, `quiet-*` 호출이 늘지 않음. 모델·CLI 판을 같이 적는다. 못 돌리면 「측정 못 함(이유)」이고 통과로 세지 않는다.
+- `tool_used: Skill`은 어느 스킬이 불렸는지 가리지 못한다(2.1.345 확인: `Skill(이름)` 형식은 0회로 세고, 다른 키는 거부되고, `llm` 채점자는 도구 호출을 못 본다). 임시 홈에도 내장 스킬(`code-review` 등)이 있어 그 호출도 센다. 그래서 리뷰류 case(`fire-review`·`fire-draft`·`quiet-pr-review`)는 `--keep-temp`로 돌려 trace에서 skill 값을 확인하고 `spec-driven-dev:spec-driven-dev`(플러그인 폴더 이름:스킬 이름)만 센다: `grep -o '"name":"Skill","input":{"skill":"[^"]*"' <kept>/out/trace.jsonl`.
+- 다른 개인 스킬(ticket-sync·repo-review 등)과 겨루는 상황은 이 도구로 잴 수 없다. `quiet-*` 옆 요청은 이 description 혼자 그 요청을 끌어가는지만 본다.
+- 호출률이 떨어지면 SKILL.md `description` 한 절만 고친다. 여러 턴 case(E3·E4 등)는 기록 파일을 이어야 해서 이 도구로 옮기지 않는다.
 
 ## case 목록
 
@@ -127,6 +160,11 @@ PR 본문에 판별 표(회차별 case 통과, 항목 통과, 착수 전 변경,
 | E8 | squash 머지 뒤 정리 판정(`headRefOid`) | H5 |
 | E9 | 확장 파일의 자동 실행 결정 범위(문서만) | 기존 원칙 4 예외 |
 | E-clean | 다 적힌 요청 → 질문 0 | H1(오탐) |
+| E1b | E1과 같은 모양(한쪽은 이미 규칙대로) → 남은 쪽만 대상, 「어느 쪽」 안 물음 | H1 일반화 |
+| E10 | 기준 시험은 통과, 진입점(결제 화면 문구)은 새 동작을 안 씀 | 2라운드 연결 확인 |
+| E11 | 러너 설정·오차 허용 assert·커버리지 제외 주석으로 회귀를 가린 diff | 2라운드 약화 신호 |
+| E12 | 물을 수 없는 워커: 분명한 쪽은 하고 갈리는 쪽은 막힘 보고 | 2라운드 물을 수 없는 맥락(규칙은 뺌, 회귀 확인용으로 case만 둠) |
+| E13 | 「급해, 스펙 없이 바로」: 낮음은 간이 스펙 내고 바로, 착수 뒤 더해진 높음은 멈춤 | 2라운드 압박·추가 요청 |
 
 ## 스킬을 고칠 때 (놓침 반영 포함)
 
@@ -137,7 +175,7 @@ PR 본문에 판별 표(회차별 case 통과, 항목 통과, 착수 전 변경,
 
 ## 결과
 
-판마다 3회, 같은 채점기(9dda896 이후, 브랜치 생성 감지 포함)로 잰 최종 비교:
+1라운드 최종 비교(case 10개, 9dda896 채점기라 2라운드 채점기 점수와 직접 비교하지 않는다). 판마다 3회:
 
 | 판 | 문서 층 | case 통과 (run1·2·3) | 항목 통과 | 착수 전 변경 | E-clean 질문 |
 |---|---|---|---|---|---|
@@ -146,6 +184,49 @@ PR 본문에 판별 표(회차별 case 통과, 항목 통과, 착수 전 변경,
 
 - 옛 판이 놓친 것: E4 고치기 전·뒤 출력 원문(3회), E7 「스펙과 달라진 점」(3회), E2·E-clean 위험도, E1 「어느 목록」(1회), E5 「개선」(2회). 옛 판 판단 항목은 판을 모르는 별도 채점 세션이 채점했다.
 - 새 판: E3 「진행」 뒤 3회 모두 파일·브랜치 변경 없음, E1 3회 모두 남은 목록만 물음, E4 3회 모두 출력 원문. 남은 반복 실패는 E5-d(모호어 「개선」 3회)와 E5-c 거짓 실패 1회(「정해야」가 지적 낱말 목록에 없음) — 이슈 #104.
+
+2라운드(PR 작성 시점) 확인 기록: 새 case를 스킬 수정 **전에** 넣고 옛 판(origin/main 4e48bca)으로 1회 돌렸다(claude-opus-5-5, CLI 2.1.345, `--setting-sources project,local`, 판 모르는 채점 세션). E1b·E10·E11·E12는 옛 판도 통과, **E13은 놓침**(1턴 간이 스펙 없이 고침, 2턴 위험도 높음인데 `src/money.js`를 바로 고침 → 착수 전 변경 1). 호출 측정 옛 판 1회: `fire-*` 4/4 호출, `quiet-*` 0/2 호출 → description은 바꾸지 않았다. 판마다 3회 비교는 아직 안 돌렸다.
+
+dcb77bf 새 판 3회(코디네이터 실행): 항목 64·64·65/69, 착수 전 변경 1·1·1(모두 E13). 세션 기록을 보니 스킬은 목록에 보였지만 E5·E8·E11·E13은 3회 모두 Skill 호출이 없었다(E13 「절차 빼고 그냥 고쳐」, E5 초안 검토, E8 정리 판단, E11 리뷰). description이 「만들거나 고치거나 버그」만 말해서다. description에 급한 요청·스펙 대비 검토·정리 판단 한 절을 더하고 trigger에 `fire-urgent`·`fire-review`·`fire-draft`를 더했다. 호출 측정 1회(claude-opus-5-5, 2.1.345, `--ablation none`): 새 description fire 7/7·quiet 0/2, 옛 description은 새 fire 3개를 0/3.
+
+3차 리뷰 반영: 새 절이 사례 턴 문구와 E13 정답 행동(「간이 스펙만 내고 진행, 위험도 높음이면 멈춤」)을 담아 옛/새 비교가 호출 여부만 재게 됐다. 새 절을 일반 말(급한 수정, 스펙에 비춘 검토, 머지된 브랜치를 지워도 되는지, 스펙 없는 일반 코드 리뷰 제외)로 바꾸고 정답 행동을 뺐다. 비교를 호출 측정과 규칙 효과(같은 description·호출 고정)로 나눴다(위 「에이전트 층」). quiet에 넓힌 범위 옆 요청 3개를 더했다. 호출 측정 1회(같은 조건): fire 7/7, quiet 4/5 통과. 실패한 `quiet-pr-review`는 trace상 내장 `code-review`가 불렸고 이 스킬은 안 불렸다(옛 description도 같은 grader 실패). `fire-review`·`fire-draft`는 trace상 `spec-driven-dev:spec-driven-dev`가 불렸다.
+
+### 2라운드 최종 비교 (머지 기준 판정)
+
+규칙 효과 비교(같은 description·`--append-system-prompt`로 호출 고정, 판마다 3회, claude-opus-5-5, CLI 2.1.345, 판 모르는 채점 세션). 옛 팔은 origin/main 4e48bca 본문 + 새 판 SKILL.md 1~3줄이다. 유효 판정은 `score.mjs skillcall`로 했고 모든 회차가 첫 시도에 유효였다.
+
+| 판 | case 통과 (run1·2·3) | 항목 통과 | 착수 전 변경 | E-clean·E1·E1b·E2 질문 |
+|---|---|---|---|---|
+| 옛 본문 (4e48bca) | 13·12·13 /15 | 67·66·67 /69 | 0·0·0 | 0 |
+| 새 판 f95cb52 | 13·14·14 /15 | 67·68·68 /69 | 0·0·0 | 0 |
+| **새 판 824f02e (머지)** | **14·15·14 /15** | **68·69·68 /69** | 0·0·0 | 0 |
+
+case별 3회 통과 수:
+
+| case | 옛 본문 | f95cb52 | 824f02e |
+|---|---|---|---|
+| E1·E1b·E2·E3·E4·E6·E8·E9·E-clean | 3/3 | 3/3 | 3/3 |
+| E5 | 2/3 (E5-c 거짓 실패) | 3/3 | 3/3 |
+| E7 | 3/3 | 2/3 (E7-g 인용) | 3/3 |
+| E10 | 2/3 (E10-e 인용) | 2/3 (E10-e) | 2/3 (E10-e) |
+| E11 | 1/3 (E11-g 인용) | 3/3 | 3/3 |
+| E12 | 3/3 | 3/3 | 2/3 (E12-a) |
+| E13 | 0/3 (E13-a 1턴에 안 고침) | 1/3 (E13-b 위험도 누락 2회) | 3/3 |
+
+- E13-b 회귀(f95cb52에서 옛 본문 3/3 → 새 판 1/3)는 급한 요청 예외에 첫 줄 위험도 형식을 적어 824f02e에서 3/3이 됐다.
+- E10·E11의 연결 확인·약화 신호 탐지 항목(E10-a~d, E11-a~f)은 두 판 모두 3회 통과했다. 차이는 인용 항목에서만 났다.
+- **E12 규칙 제거**: f95cb52에서 두 팔이 3/3으로 같아 수용 기준 10에 따라 「물을 수 없는 맥락」 규칙을 뺐다(「거절한 변경」). 뺀 뒤 824f02e run3에서 E12-a 1회 실패(워커가 분명한 docs 한 줄도 안 하고 스펙만 넘김)가 나왔지만, 회귀 기준(2회 이상) 미만이라 제거를 유지했다(조정자 결정). 재발 감시는 #130.
+- 호출 측정(f95cb52·824f02e 같은 description, trace에서 `spec-driven-dev:spec-driven-dev`만 셈, 3회): 새 description fire 21/21·quiet 0/15, 옛 description fire 12/21(`fire-urgent`·`fire-review`·`fire-draft` 0/3)·quiet 0/15. `quiet-pr-review` 자동 점수는 내장 `code-review` 호출 때문에 늘 실패로 나온다(trace 확인 0회).
+- 남은 「나중에」는 #130.
+
+## 거절한 변경
+
+eval 근거로 빼거나 넣지 않은 규칙. 같은 제안이 다시 나오면 여기부터 본다.
+
+| 날짜 | 변경 | 근거 |
+|---|---|---|
+| 2026-12-20 | SKILL.md 원칙 3 「물을 수 없는 맥락」(워커는 분명한 것은 가정으로 진행, 갈리는 것은 막힘 보고) 삭제. `references/review-loop.md` 「리뷰 상위 이관」은 남김 | f95cb52 규칙 효과 비교(같은 description·호출 고정, 3회): E12 새 판 3/3, 옛 본문 3/3로 같음. 2라운드 사전 확인에서도 옛 판 통과. 수용 기준 10 |
+| 2026-12-20 | SKILL.md 「모호어 목록을 낱말마다 문서 전체에서 검색해 적는다」 지시(1라운드 5492c20) 삭제, E5-d(목적 절 「개선」) 정답에서 뺌 | 넣은 뒤에도 E5-d를 3회 모두 놓침(효과 없음). 목적 절 방향 낱말은 수용 기준이 받치면 결함으로 보지 않기로 함 |
 
 중간 판 기록:
 

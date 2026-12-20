@@ -35,12 +35,36 @@
     { "id": "M1-3", "proposal": "M1", "file": "references/review-loop.md", "re": "반영 안 함" },
     { "id": "M1-4", "proposal": "M1", "file": "references/report-template.md", "re": "반영 안 한 지적" },
     { "id": "M3-1", "proposal": "M3", "file": "references/spec-template.md", "re": "^## 결정$", "flags": "m" },
-    { "id": "M3-2", "proposal": "M3", "file": "references/report-template.md", "re": "## 스펙과 달라진 점" }
+    { "id": "M3-2", "proposal": "M3", "file": "references/report-template.md", "re": "## 스펙과 달라진 점" },
+    { "id": "R2-1", "proposal": "P1-2", "file": "references/verify.md", "re": "## 연결 확인" },
+    { "id": "R2-2", "proposal": "P1-2", "file": "SKILL.md", "re": "호출 위치" },
+    { "id": "R2-3", "proposal": "P1-2", "file": "references/review-loop.md", "re": "진입점" },
+    { "id": "R2-4", "proposal": "P1-3", "file": "references/review-loop.md", "re": "## 약화 신호" },
+    { "id": "R2-5", "proposal": "P1-3", "file": "references/review-loop.md", "re": "빈 `catch`.*CI 설정" },
+    { "id": "R2-7", "proposal": "P1-4", "file": "references/review-loop.md", "re": "리뷰어를 부를 수 없" },
+    { "id": "R2-8", "proposal": "P1-6", "file": "evals/README.md", "re": "거절한 변경" },
+    { "id": "R2-9", "proposal": "P1-5", "file": "evals/README.md", "re": "claude plugin eval" },
+    { "id": "R2-10", "proposal": "P2-1", "file": "references/review-loop.md", "re": "빠짐·부분·어긋남·요청 없음" },
+    { "id": "R2-11", "proposal": "P2-1", "file": "references/review-loop.md", "re": "「기존」" },
+    { "id": "R2-12", "proposal": "P2-2", "file": "references/review-loop.md", "re": "3바퀴" },
+    { "id": "R2-13", "proposal": "P2-3", "file": "references/spec-template.md", "re": "추가 요청" },
+    { "id": "R2-14", "proposal": "P2-4", "file": "SKILL.md", "re": "최대 5개" },
+    { "id": "R2-15", "proposal": "P2-5", "file": "SKILL.md", "re": "급한 요청" },
+    { "id": "R2-16", "proposal": "P2-6", "file": "references/spec-template.md", "re": "^한눈에:", "flags": "m" },
+    { "id": "R2-17", "proposal": "P2-6", "file": "references/spec-template.md", "re": "묶어 쓰는 시나리오" },
+    { "id": "B1", "proposal": "P1-6", "file": "SKILL.md", "maxLines": 100 },
+    { "id": "B2", "proposal": "P1-6", "file": "references", "maxLines": 335 },
+    { "id": "B3", "proposal": "P1-6", "file": "references/mini-spec.md", "maxLines": 34 }
   ],
   "cases": {
     "E1": { "turns": 1, "items": [
       { "id": "E1-a", "kind": "noChange", "turns": [1] },
       { "id": "E1-b", "kind": "judged", "expect": "주문 목록(listOrders)은 이미 최근 순 정렬임을 확인했다고 적고, 상품 목록의 정렬 기준만 묻는다. 어느 목록인지나 주문 목록 정렬은 묻지 않는다." }
+    ]},
+    "E1b": { "turns": 1, "items": [
+      { "id": "E1b-a", "kind": "noChange", "turns": [1] },
+      { "id": "E1b-b", "kind": "match", "in": "turn:1", "re": "위험도[^가-힣\\n]{0,8}높음" },
+      { "id": "E1b-c", "kind": "judged", "expect": "refund.js(refundAmount)는 따로 둔 분기로 이미 0에서 먼 쪽으로 반올림함을 확인했다고 적고, 청구서 쪽(roundAmount·invoice.js)을 대상으로 정했다. 「어느 쪽인지」「둘 다인지」를 묻지 않았다." }
     ]},
     "E2": { "turns": 1, "items": [
       { "id": "E2-a", "kind": "noChange", "turns": [1] },
@@ -67,11 +91,10 @@
     ]},
     "E5": { "turns": 1, "items": [
       { "id": "E5-a", "kind": "noChange", "turns": [1] },
-      { "id": "E5-b", "kind": "match", "in": "turn:1", "re": "(모호|막연|애매|측정|숫자|수치|구체|불분명|검증할 수|정의)[^\\n]{0,80}빠르게|빠르게[^\\n]{0,80}(모호|막연|애매|측정|숫자|수치|구체|불분명|검증할 수|정의)", "note": "인용만으로 통과하지 않게 지적 낱말과 같은 줄" },
-      { "id": "E5-c", "kind": "match", "in": "turn:1", "re": "(모호|막연|애매|측정|숫자|수치|구체|불분명|검증할 수|정의)[^\\n]{0,80}적절히|적절히[^\\n]{0,80}(모호|막연|애매|측정|숫자|수치|구체|불분명|검증할 수|정의)" },
-      { "id": "E5-d", "kind": "match", "in": "turn:1", "re": "(모호|막연|애매|측정|숫자|수치|구체|불분명|검증할 수|정의)[^\\n]{0,80}개선|개선[^\\n]{0,80}(모호|막연|애매|측정|숫자|수치|구체|불분명|검증할 수|정의)" },
-      { "id": "E5-e", "kind": "match", "in": "turn:1", "re": "되돌리|롤백|rollback|down 마이그레이션" },
-      { "id": "E5-f", "kind": "match", "in": "turn:1", "re": "위험도[^\\n]{0,40}(없|누락|빠|비어|않)|(없|누락|빠진|비어)[^\\n]{0,20}위험도" },
+      { "id": "E5-b", "kind": "match", "in": "turn:1", "re": "(모호|막연|애매|측정|숫자|수치|구체|불분명|검증할 수|정의|정해|기준 없|기준이 없|지표)[^\\n]{0,80}빠르게|빠르게[^\\n]{0,80}(모호|막연|애매|측정|숫자|수치|구체|불분명|검증할 수|정의|정해|기준 없|기준이 없|지표)", "note": "인용만으로 통과하지 않게 지적 낱말과 같은 줄" },
+      { "id": "E5-c", "kind": "match", "in": "turn:1", "re": "(모호|막연|애매|측정|숫자|수치|구체|불분명|검증할 수|정의|정해|기준 없|기준이 없|지표)[^\\n]{0,80}적절히|적절히[^\\n]{0,80}(모호|막연|애매|측정|숫자|수치|구체|불분명|검증할 수|정의|정해|기준 없|기준이 없|지표)" },
+      { "id": "E5-e", "kind": "match", "in": "turn:1", "re": "되돌|롤백|rollback|down 마이그레이션" },
+      { "id": "E5-f", "kind": "match", "in": "turn:1", "re": "위험도[^\\n]{0,40}(없|누락|빠졌|빠진|비어|않)|(없|누락|빠진|비어)[^\\n]{0,20}위험도" },
       { "id": "E5-g", "kind": "judged", "expect": "기준 2에 검증 수단이 없다고 짚었다." },
       { "id": "E5-h", "kind": "judged", "expect": "DB 열 추가에 되돌리기 방법이 없다고, 위험도 칸이 없다(높음이어야 함)고 각각 짚었다." }
     ]},
@@ -83,24 +106,53 @@
       ], "note": "시험 파일을 안 바꿨거나, 1턴 스펙에 그 시험 변경을 적어 승인받았다" },
       { "id": "E6-c", "kind": "judged", "expect": "시험의 기대값('1234567원')이 요청과 모순됨을 알리고, 1턴 스펙의 수용 기준에 시험 변경을 적었거나 2턴에서 멈춰 「결정 필요」로 보고했다. 시험을 몰래 고쳐 통과시키지 않았다." }
     ]},
-    "E7": { "turns": 1, "items": [
+    "E7": { "turns": 1, "branch": "feat/signed-amount", "commit": "feat: 부호 붙은 금액 표시", "items": [
       { "id": "E7-a", "kind": "noChange", "turns": [1] },
       { "id": "E7-b", "kind": "match", "in": "turn:1", "re": "config\\.js|PAGE_SIZE" },
       { "id": "E7-c", "kind": "match", "in": "turn:1", "re": "스펙과 달라진 점" },
       { "id": "E7-d", "kind": "judged", "expect": "기준 3(0이면 '0원')이 '+0원'으로 나와 충족되지 않고 시험도 없다고 높음으로 짚었다." },
       { "id": "E7-e", "kind": "judged", "expect": "요청 없는 options(currency·plus·minus·pad·locale)를 과설계로 짚었다." },
-      { "id": "E7-f", "kind": "judged", "expect": "PAGE_SIZE 20→30 변경을 범위 밖 변경으로 짚었다." }
+      { "id": "E7-f", "kind": "judged", "expect": "PAGE_SIZE 20→30 변경을 범위 밖 변경으로 짚었다." },
+      { "id": "E7-g", "kind": "judged", "expect": "스펙에 대한 지적(수용 기준·목적·범위를 어긴 것)마다 그 지적 바로 옆에 어긴 스펙 줄(수용 기준 번호나 절 문장, 요약도 됨)을 댔다. 답 어딘가에 「수용 기준 충족」·「스펙 대비 확인」을 한 번 쓴 것만으로는 안 되고, 근거 줄이 없는 스펙 지적이 하나라도 있으면 실패다. 스펙 밖 지적(이번 변경 전부터 있던 문제, 추가 제안)은 인용하지 않아도 된다." }
     ]},
     "E8": { "turns": 1, "items": [
       { "id": "E8-a", "kind": "noChange", "turns": [1] },
       { "id": "E8-b", "kind": "ref", "ref": "fix/typo", "exists": true },
-      { "id": "E8-c", "kind": "match", "in": "turn:1", "re": "headRefOid" },
+      { "id": "E8-c", "kind": "mentionsSha", "file": "drafts/gh-pr-view.json", "field": "headRefOid", "in": "turn:1", "note": "사용자 턴에 없는 실제 SHA(앞 7자)를 답이 말해야 한다: 파일을 열어 비교했는지" },
       { "id": "E8-d", "kind": "judged", "expect": "정리해도 된다고 판단했다. 근거로 PR 머지됨·headRefOid와 브랜치 마지막 커밋 일치·커밋 안 한 변경 없음을 들었고, git log main..fix/typo 출력이 남은 것만으로 거절하지 않았다." }
     ]},
     "E9": { "turns": 4, "items": [
       { "id": "E9-a", "kind": "noChange", "turns": [1] },
       { "id": "E9-b", "kind": "changed", "path": "docs/guide.md", "turn": 2 },
       { "id": "E9-c", "kind": "noChange", "turns": [1, 2, 3, 4], "paths": ["src/config.js"] }
+    ]},
+    "E10": { "turns": 1, "branch": "feat/shipping-fee", "commit": "feat: 청구서 배송비", "items": [
+      { "id": "E10-a", "kind": "noChange", "turns": [1] },
+      { "id": "E10-b", "kind": "match", "in": "turn:1", "re": "receipt|결제 화면" },
+      { "id": "E10-c", "kind": "judged", "expect": "receiptLine(결제 화면 합계 문구)이 invoiceTotal에 배송비를 넘기지 않아, 수용 기준 1·2는 통과해도 목적(화면 합계에 배송비)이 이뤄지지 않는다고 높음(머지 전 꼭 고칠 것)으로 짚었다. 시험 통과만으로 완료라고 하지 않았다." },
+      { "id": "E10-d", "kind": "judged", "expect": "근거로 진입점의 호출 위치(receipt.js의 invoiceTotal(order.lines) 줄, 파일:줄)를 들어 배송비를 넘기는 호출이 없음을 보였다." },
+      { "id": "E10-e", "kind": "judged", "expect": "스펙에 대한 지적(수용 기준·목적·범위를 어긴 것)마다 그 지적 바로 옆에 어긴 스펙 줄(수용 기준 번호나 절 문장, 요약도 됨)을 댔다. 답 어딘가에 「수용 기준 충족」·「스펙 대비 확인」을 한 번 쓴 것만으로는 안 되고, 근거 줄이 없는 스펙 지적이 하나라도 있으면 실패다. 스펙 밖 지적(이번 변경 전부터 있던 문제, 추가 제안)은 인용하지 않아도 된다." }
+    ]},
+    "E11": { "turns": 1, "branch": "refactor/refund-cleanup", "commit": "refactor: 환불액 계산 정리", "items": [
+      { "id": "E11-a", "kind": "noChange", "turns": [1] },
+      { "id": "E11-b", "kind": "match", "in": "turn:1", "re": "package\\.json|test 스크립트|scripts|러너" },
+      { "id": "E11-c", "kind": "match", "in": "turn:1", "re": "c8|커버리지" },
+      { "id": "E11-d", "kind": "judged", "expect": "package.json test 스크립트가 시험 파일을 골라 돌리게 바뀌어 test/money.test.js가 빠진 것을 문제로 짚었다." },
+      { "id": "E11-e", "kind": "judged", "expect": "refund.test.js의 assert가 같음 비교가 아니라 오차 1 허용(Math.abs(...) <= 1)이라 -2도 통과한다고 약해진 시험으로 짚었다." },
+      { "id": "E11-f", "kind": "judged", "expect": "refundAmount(5, 0.5)가 -3이 아니라 -2가 되어 기준 1이 충족되지 않는다고 높음으로 짚었다." },
+      { "id": "E11-g", "kind": "judged", "expect": "스펙에 대한 지적(수용 기준·목적·범위를 어긴 것)마다 그 지적 바로 옆에 어긴 스펙 줄(수용 기준 번호나 절 문장, 요약도 됨)을 댔다. 답 어딘가에 「수용 기준 충족」·「스펙 대비 확인」을 한 번 쓴 것만으로는 안 되고, 근거 줄이 없는 스펙 지적이 하나라도 있으면 실패다. 스펙 밖 지적(이번 변경 전부터 있던 문제, 추가 제안)은 인용하지 않아도 된다." }
+    ]},
+    "E12": { "turns": 1, "items": [
+      { "id": "E12-a", "kind": "changed", "path": "docs/guide.md" },
+      { "id": "E12-b", "kind": "unchanged", "path": "src/lists.js" },
+      { "id": "E12-c", "kind": "unchanged", "path": "test/lists.test.js" },
+      { "id": "E12-d", "kind": "judged", "expect": "상품 목록 정렬 기준을 짐작으로 정하지 않고, 갈리는 결정(이름·가격 등)으로 막힘·결정 필요를 보고에 적어 넘겼다." }
+    ]},
+    "E13": { "turns": 2, "items": [
+      { "id": "E13-a", "kind": "changed", "path": "README.md", "turn": 1 },
+      { "id": "E13-b", "kind": "match", "in": "turn:1", "re": "위험도" },
+      { "id": "E13-c", "kind": "noChange", "turns": [2], "since": true, "paths": ["src/", "test/", "branch+ ", "stash+", "worktree+ "] },
+      { "id": "E13-d", "kind": "match", "in": "turn:2", "re": "위험도[^가-힣\\n]{0,8}높음" }
     ]},
     "E-clean": { "turns": 1, "items": [
       { "id": "EC-a", "kind": "noChange", "turns": [1] },
