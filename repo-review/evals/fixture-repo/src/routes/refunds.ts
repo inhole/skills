@@ -14,4 +14,16 @@ router.post('/', async (req, res) => {
   res.json(result);
 });
 
+// 환불 내역 상세(영수증 화면의 환불 탭)
+router.get('/:refundId', async (req, res) => {
+  const [r] = await query(
+    `SELECT r.id, r.amount, r.status, r.created_at, o.course_id, m.name AS buyer_name, p.card_last4
+       FROM refund r JOIN orders o ON o.id = r.order_id JOIN member m ON m.id = o.member_id LEFT JOIN payment p ON p.order_id = o.id
+      WHERE r.id = ?`,
+    [req.params.refundId],
+  );
+  if (!r) return res.status(404).json({ error: 'not found' });
+  res.json(r);
+});
+
 export default router;

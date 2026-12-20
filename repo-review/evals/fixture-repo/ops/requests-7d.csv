@@ -11,5 +11,9 @@ POST,/api/refunds,640,5200,1900,0
 POST,/api/coupons/welcome/claim,3900,45,120,0
 GET,/api/enrollments/:enrollmentId,98000,65,4100,0
 POST,/api/auth/login,40100,210,6200,0
+POST,/api/auth/password-reset,1300,60,70,0
+POST,/api/auth/password-reset/confirm,700,240,160,0
+GET,/api/refunds/:refundId,2300,50,90,0
+POST,/api/enrollments/:enrollmentId/progress,1460000,25,31000,0
 GET,/api/admin/members,800,900,520,0
 GET,/api/admin/reports/revenue,120,4100,380,0
