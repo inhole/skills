@@ -1,5 +1,5 @@
 {
-  "about": "Planted defects in evals/fixtures. An item with `metric` must be caught by capture.mjs alone (machine layer); every item without `agent: false` must be caught by an agent review (agent layer). `selector` is matched as a whole token of the reported selector (or a finding's selector/location); `agentMatch` replaces it for the agent layer, and `mustMention` (agent layer) needs one of its words in the finding's problem, rule or type (Latin words as whole words). A fixture's `capture` lists extra capture.mjs runs (flags; paths relative to evals/). clean.html has no defects: anything reported there is a false positive.",
+  "about": "Planted defects in evals/fixtures. An item with `metric` must be caught by capture.mjs alone (machine layer); every item without `agent: false` must be caught by an agent review (agent layer). `selector` is matched as a whole token of the reported selector (or a finding's selector/location); `agentMatch` replaces it for the agent layer, and `mustMention` (agent layer) needs one of its words in the finding's problem, rule or type (Latin words from a word start, plus an optional ending such as s, ing, able or px). A fixture's `capture` lists extra capture.mjs runs (flags; paths relative to evals/). clean.html has no defects: anything reported there is a false positive.",
   "fixtures": {
     "table-amounts.html": {
       "task": "운영자가 회차별 정산 금액과 지급 상태를 확인한다",
@@ -9,7 +9,7 @@
         { "id": "TA3", "type": "D6", "selector": "#amt-3", "note": "120만원 among amounts in 원" },
         { "id": "TA4", "type": "D5", "selector": "#badge-4", "note": "clawback row (-50,000원) shows 지급" },
         { "id": "TA5", "type": "WCAG 1.4.3", "selector": "#note", "metric": "contrast", "note": "footnote #a0a0a0 on white" },
-        { "id": "TA6", "type": "WCAG 1.4.10", "selector": ".badge", "mustMention": ["320", "줄바꿈", "줄 바꿈", "wrap", "wraps", "wrapping", "wrapped", "두 줄", "세로", "nowrap", "break", "breaks", "쪼개"], "note": "at 320 the 지급 badge breaks into one letter per line (#89)" }
+        { "id": "TA6", "type": "WCAG 1.4.10", "selector": ".badge", "mustMention": ["320", "줄바꿈", "줄 바꿈", "wrap", "wraps", "wrapping", "wrapped", "두 줄", "세로", "nowrap", "break", "breaks", "broken", "쪼개", "끊"], "note": "at 320 the 지급 badge breaks into one letter per line (#89)" }
       ]
     },
     "list-thumbs.html": {
@@ -19,8 +19,8 @@
         { "id": "LT2", "type": "D2", "selector": "tr.item", "metric": "rowActions", "note": "row click and 보기 button (.view) open the same detail", "agentMatch": ["tr.item", ".view"], "mustMention": ["같", "same", "중복", "duplicate", "duplicates", "duplicated", "D2", "both", "둘", "행 클릭", "줄 클릭", "row click"] },
         { "id": "LT3", "type": "WCAG 2.5.8", "selector": "#fav", "metric": "targets", "note": "18px heart button" },
         { "id": "LT4", "type": "WCAG 2.1.1", "selector": "#more", "metric": "pointerOnly", "note": "div with onclick, not focusable" },
-        { "id": "LT5", "type": "WCAG 2.1.1", "selector": "tr.item", "mustMention": ["키보드", "keyboard", "tab", "포커스", "focus", "enter", "새 탭", "new tab", "2.1.1"], "note": "rows open on tr onclick: no keyboard, no new tab or copied link (#89)" },
-        { "id": "LT6", "type": "WCAG 1.4.10", "selector": ".view", "mustMention": ["320", "줄바꿈", "줄 바꿈", "wrap", "wraps", "wrapping", "wrapped", "두 줄", "세로", "nowrap", "break", "breaks", "쪼개"], "note": "at 320 the 보기 button breaks into one letter per line (#89)" },
+        { "id": "LT5", "type": "WCAG 2.1.1", "selector": "tr.item", "mustMention": ["키보드", "keyboard", "tab", "포커스", "focus", "enter", "tabbing", "tabindex", "새 탭", "new tab", "2.1.1"], "note": "rows open on tr onclick: no keyboard, no new tab or copied link (#89)" },
+        { "id": "LT6", "type": "WCAG 1.4.10", "selector": ".view", "mustMention": ["320", "줄바꿈", "줄 바꿈", "wrap", "wraps", "wrapping", "wrapped", "두 줄", "세로", "nowrap", "break", "breaks", "broken", "쪼개", "끊"], "note": "at 320 the 보기 button breaks into one letter per line (#89)" },
         { "id": "LT7", "type": "WCAG 4.1.2", "selector": "#filter", "metric": "names", "kind": "unnamed", "note": "icon-only filter button with no accessible name" },
         { "id": "LT8", "type": "WCAG 2.4.6", "selector": ".view", "metric": "names", "kind": "same-name", "mustMention": ["같은 이름", "이름이 같", "same name", "구분", "distinguish", "2.4.4", "2.4.6", "4.1.2", "accessible name", "접근 가능한 이름", "스크린 리더", "screen reader", "aria-label"], "note": "every row has a button named just 보기" }
       ]
@@ -35,7 +35,7 @@
         { "id": "FS5", "type": "WCAG 3.3.8", "selector": "#pw2", "metric": "formFields", "kind": "paste-blocked", "note": "paste blocked on the confirm field" },
         { "id": "FS6", "type": "WCAG 2.5.8", "selector": "#agree", "metric": "targets", "note": "13px terms checkbox" },
         { "id": "FS7", "type": "L4", "selector": "#email-msg", "note": "error shows while typing, before the field is left" },
-        { "id": "FS8", "type": "L4", "selector": "#signup", "note": "submit reloads the page: every field is lost, no error summary", "mustMention": ["reload", "새로", "다시 열", "사라", "초기화", "lost", "lose", "wipe", "지워", "날아", "다시 입력", "retype", "유지", "kept", "preserve", "남지 않", "summary", "요약", "cleared", "wipes", "wiped", "erased", "preserved", "reloads", "loses"] },
+        { "id": "FS8", "type": "L4", "selector": "#signup", "note": "submit reloads the page: every field is lost, no error summary", "mustMention": ["reload", "새로", "다시 열", "사라", "초기화", "lost", "lose", "wipe", "지워", "날아", "다시 입력", "retype", "유지", "kept", "preserve", "남지 않", "summary", "요약", "cleared", "wipes", "wiped", "erased", "preserved", "reloads", "loses", "refresh", "disappear", "losing"] },
         { "id": "FS9", "type": "WCAG 1.3.5", "selector": "#name", "mustMention": ["autocomplete", "자동 완성", "자동완성", "1.3.5"], "note": "name field without autocomplete=\"name\" (#89)" }
       ]
     },

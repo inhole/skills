@@ -153,6 +153,22 @@ const lt5 = scoreFindings(only('list-thumbs.html'), { 'list-thumbs.html': { find
   { id: 'F2', selector: '.view', problem: '보기 duplicates the row click', verdict: 'confirmed' }] } });
 assert.ok(!lt5.rows.find(r => r.id === 'LT5').caught, '"table" is not "tab": ' + JSON.stringify(lt5.rows));
 assert.ok(scoreFindings(only('list-thumbs.html'), { 'list-thumbs.html': { findings: [{ id: 'F1', selector: 'tr.item', problem: 'rows open only on click: Tab never reaches them', verdict: 'confirmed' }] } }).rows.find(r => r.id === 'LT5').caught, 'LT5 caught by "Tab"');
+// PR #119 re-review R1: real wordings that must still count (endings and units after a Latin word: 320px, focusable, tabbing, handlers,
+// aria-labels; Korean 끊김). One finding each, about that item only.
+for (const [fx, id, f] of [
+  ['list-thumbs.html', 'LT6', { selector: '.view', problem: '320px 폭에서 보기 버튼 글자가 한 글자씩 끊김' }],
+  ['table-amounts.html', 'TA6', { selector: '.badge', problem: '320px에서 지급 배지가 한 글자씩 끊겨 보임' }],
+  ['list-thumbs.html', 'LT6', { selector: '.view', problem: 'At 320px the 보기 button stacks one letter per line', rule: 'WCAG 1.4.10' }],
+  ['list-thumbs.html', 'LT6', { selector: '.view', problem: 'At 320px wide the button text is broken into single characters' }],
+  ['list-thumbs.html', 'LT5', { selector: 'tr.item', problem: 'Rows are not focusable; they open only on mouse click' }],
+  ['list-thumbs.html', 'LT5', { selector: 'tr.item', problem: 'Rows cannot be reached by tabbing; onclick only' }],
+  ['wizard.html', 'WZ6', { selector: '#btn-process', problem: '처리 has no click handlers attached' }],
+  ['list-thumbs.html', 'LT8', { selector: '.view', problem: '보기 buttons have identical names; aria-labels needed' }],
+  ['form-signup.html', 'FS8', { selector: '#signup', problem: 'Submit refreshes the page; entered data disappears' }],
+]) {
+  const r = scoreFindings(only(fx), { [fx]: { findings: [{ id: 'F1', verdict: 'confirmed', ...f }] } });
+  assert.equal(r.rows.find(x => x.id === id).by, 'F1', `${id} not caught by "${f.problem}": ` + JSON.stringify(r.rows));
+}
 // #89 LT3: the #fav finding also names tr.item; greedy order gave it to LT2 and left LT3 empty. A maximum matching keeps both.
 const lt = scoreFindings(only('list-thumbs.html'), { 'list-thumbs.html': { findings: [
   { id: 'F1', selector: '#fav', location: 'tr.item > td > #fav', problem: '18px heart button is too small', verdict: 'confirmed' },

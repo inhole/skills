@@ -46,8 +46,10 @@ const NOT_DEFECTS = new Set(['unchecked']); // never a false positive on clean.h
 
 // `#pw` must not match `#pw2`: the key may not be followed by a name character.
 export const has = (hay, key) => new RegExp(key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\w-])').test(hay);
+// Latin words: whole word from the start, then an optional English ending or unit (focusable, handlers, aria-labels, 320px), so
+// "tab" is still not found in "table".
 export const mentions = (text, w) => (/^[\x00-\x7f]+$/.test(w)
-  ? new RegExp('(?<![a-z0-9])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![a-z0-9])', 'i').test(text)
+  ? new RegExp('(?<![a-z0-9])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:s|es|ed|ing|able|px)?(?![a-z0-9])', 'i').test(text)
   : text.toLowerCase().includes(w.toLowerCase()));
 const hit = (d, item) => (!d.kind || item.kind === d.kind) && (!d.selector || has(item.selector ?? '', d.selector));
 
