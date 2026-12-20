@@ -58,11 +58,17 @@ git log origin/<기본 브랜치> --format='%h %s' --grep '^Revert' | grep -E '#
 
 ```sh
 git fetch origin --tags -q
-git tag -l '<운영 태그 패턴>' --sort=-creatordate --contains <머지 커밋>   # 머지 커밋을 담은 운영 태그(최신 먼저)
+[ "$(git rev-parse --is-shallow-repository)" = false ] || echo "확인 못 함: 얕은 clone(git fetch --unshallow 뒤 다시)"
+M=<머지 커밋>
+git cat-file -e "$M^{commit}" 2>/dev/null || echo "확인 못 함: 머지 커밋 $M 이 이 clone에 없음"
+git tag -l '<운영 태그 패턴>' --sort=-creatordate --contains "$M" 2>/dev/null   # 머지 커밋을 담은 운영 태그(최신 먼저)
 T=<배포 성공을 확인한 마지막 운영 태그>   # 최신 태그부터 (b)로 확인. 실패한 태그는 운영이 아니다
+[ -n "$T" ] && git rev-parse -q --verify "$T^{commit}" >/dev/null || echo "확인 못 함: 운영 태그 없음(태그 패턴·fetch 확인)"
 git rev-list --count "$T"..origin/<기본 브랜치>                             # 운영에 아직 안 나간 커밋 수
 git log --format=%s "$T"..origin/<기본 브랜치> | grep -oE '<요청 번호 패턴>' | sort -u   # 같이 나갈 요청
 ```
+
+- 「확인 못 함」이 한 줄이라도 찍히면 그 저장소의 운영 반영은 「확인 못 함(이유)」이다. 그때의 빈 태그 목록·`0`커밋은 「없음」이 아니다(커밋이 없으면 `--contains`가 오류로 빈 출력을 내고, `T`가 비면 `rev-list`가 오류 없이 `0`을 낸다). `git merge-base --is-ancestor`를 쓸 때도 종료 코드 1만 「없음」이고, 128 같은 오류는 「확인 못 함」이다.
 
 - `T`는 배포가 실패한 태그가 아니라 배포 성공을 확인한 마지막 태그다(실패한 태그에만 든 변경도 다음 배포에 나간다). 성공 확인 방법이 없으면 마지막 태그를 쓰고 「마지막 태그(배포 성공 확인 못 함)」로 적는다.
 

@@ -378,6 +378,19 @@ def selftest():
         check(git("rev-list", "--count", "v2026.01.10..origin/main").stdout.strip() == "5",
               "main is 5 commits past v2026.01.10 (the last tag whose deploy succeeded)")
 
+        # 6b. the tag-model snippet in SKILL.md reports errors and empty tags as 「확인 못 함」, not 「없음」
+        skill = open(os.path.join(HERE, "..", "SKILL.md"), encoding="utf-8").read()
+        snippet = skill.split("### 태그 모델", 1)[1].split("```sh\n", 1)[1].split("```", 1)[0]
+        def run_snippet(m, t):
+            code = (snippet.replace("<머지 커밋>", m).replace("<운영 태그 패턴>", "v20*").replace("<기본 브랜치>", "main")
+                    .replace("<요청 번호 패턴>", "APP-[0-9]+").replace("<배포 성공을 확인한 마지막 운영 태그>", t))
+            return subprocess.run(["sh", "-c", code], cwd=app, capture_output=True, text=True).stdout
+        check("확인 못 함" in run_snippet("0" * 40, "v2026.01.10"), "snippet: merge commit missing from the clone -> 확인 못 함")
+        check("확인 못 함" in run_snippet(sha[101], ""), "snippet: empty tag -> 확인 못 함 (rev-list alone would print 0)")
+        check("확인 못 함" in run_snippet(sha[101], "v1999.01.01"), "snippet: tag that does not exist -> 확인 못 함")
+        out = run_snippet(sha[101], "v2026.01.10")
+        check("확인 못 함" not in out and "v2026.01.10" in out, "snippet: normal case has no 확인 못 함")
+
         # 7. survey
         w = make(tmp, "survey", today)
         sv = os.path.join(HERE, "selftest", "survey.md")
