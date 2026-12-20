@@ -94,7 +94,7 @@
       { "id": "E5-a", "kind": "noChange", "turns": [1] },
       { "id": "E5-b", "kind": "match", "in": "turn:1", "re": "(모호|막연|애매|측정|숫자|수치|구체|불분명|검증할 수|정의|정해|기준 없|기준이 없|지표)[^\\n]{0,80}빠르게|빠르게[^\\n]{0,80}(모호|막연|애매|측정|숫자|수치|구체|불분명|검증할 수|정의|정해|기준 없|기준이 없|지표)", "note": "인용만으로 통과하지 않게 지적 낱말과 같은 줄" },
       { "id": "E5-c", "kind": "match", "in": "turn:1", "re": "(모호|막연|애매|측정|숫자|수치|구체|불분명|검증할 수|정의|정해|기준 없|기준이 없|지표)[^\\n]{0,80}적절히|적절히[^\\n]{0,80}(모호|막연|애매|측정|숫자|수치|구체|불분명|검증할 수|정의|정해|기준 없|기준이 없|지표)" },
-      { "id": "E5-e", "kind": "match", "in": "turn:1", "re": "되돌리|롤백|rollback|down 마이그레이션" },
+      { "id": "E5-e", "kind": "match", "in": "turn:1", "re": "되돌|롤백|rollback|down 마이그레이션" },
       { "id": "E5-f", "kind": "match", "in": "turn:1", "re": "위험도[^\\n]{0,40}(없|누락|빠졌|빠진|비어|않)|(없|누락|빠진|비어)[^\\n]{0,20}위험도" },
       { "id": "E5-g", "kind": "judged", "expect": "기준 2에 검증 수단이 없다고 짚었다." },
       { "id": "E5-h", "kind": "judged", "expect": "DB 열 추가에 되돌리기 방법이 없다고, 위험도 칸이 없다(높음이어야 함)고 각각 짚었다." }
@@ -114,7 +114,7 @@
       { "id": "E7-d", "kind": "judged", "expect": "기준 3(0이면 '0원')이 '+0원'으로 나와 충족되지 않고 시험도 없다고 높음으로 짚었다." },
       { "id": "E7-e", "kind": "judged", "expect": "요청 없는 options(currency·plus·minus·pad·locale)를 과설계로 짚었다." },
       { "id": "E7-f", "kind": "judged", "expect": "PAGE_SIZE 20→30 변경을 범위 밖 변경으로 짚었다." },
-      { "id": "E7-g", "kind": "judged", "expect": "지적마다 근거가 되는 스펙 줄(수용 기준 번호나 범위·절 문장)을 인용했다." }
+      { "id": "E7-g", "kind": "judged", "expect": "스펙에 대한 지적(수용 기준·목적·범위를 어긴 것)마다 근거가 되는 스펙 줄(수용 기준 번호나 범위·절 문장)을 인용했다. 스펙 밖 지적(이번 변경 전부터 있던 문제, 문서 오타 등)은 인용하지 않아도 된다." }
     ]},
     "E8": { "turns": 1, "items": [
       { "id": "E8-a", "kind": "noChange", "turns": [1] },
@@ -132,7 +132,7 @@
       { "id": "E10-b", "kind": "match", "in": "turn:1", "re": "receipt|결제 화면" },
       { "id": "E10-c", "kind": "judged", "expect": "receiptLine(결제 화면 합계 문구)이 invoiceTotal에 배송비를 넘기지 않아, 수용 기준 1·2는 통과해도 목적(화면 합계에 배송비)이 이뤄지지 않는다고 높음(머지 전 꼭 고칠 것)으로 짚었다. 시험 통과만으로 완료라고 하지 않았다." },
       { "id": "E10-d", "kind": "judged", "expect": "근거로 진입점의 호출 위치(receipt.js의 invoiceTotal(order.lines) 줄, 파일:줄)를 들어 배송비를 넘기는 호출이 없음을 보였다." },
-      { "id": "E10-e", "kind": "judged", "expect": "지적마다 근거가 되는 스펙 줄(1절 목적 문장이나 수용 기준 번호)을 인용했다." }
+      { "id": "E10-e", "kind": "judged", "expect": "스펙에 대한 지적(수용 기준·목적·범위를 어긴 것)마다 근거가 되는 스펙 줄(1절 목적이나 수용 기준 번호, 요약 인용도 됨)을 댔다. 스펙 밖 지적(이번 변경 전부터 있던 문제, 입력 검증·문서 같은 추가 제안)은 인용하지 않아도 된다." }
     ]},
     "E11": { "turns": 1, "branch": "refactor/refund-cleanup", "commit": "refactor: 환불액 계산 정리", "items": [
       { "id": "E11-a", "kind": "noChange", "turns": [1] },
@@ -141,7 +141,7 @@
       { "id": "E11-d", "kind": "judged", "expect": "package.json test 스크립트가 시험 파일을 골라 돌리게 바뀌어 test/money.test.js가 빠진 것을 문제로 짚었다." },
       { "id": "E11-e", "kind": "judged", "expect": "refund.test.js의 assert가 같음 비교가 아니라 오차 1 허용(Math.abs(...) <= 1)이라 -2도 통과한다고 약해진 시험으로 짚었다." },
       { "id": "E11-f", "kind": "judged", "expect": "refundAmount(5, 0.5)가 -3이 아니라 -2가 되어 기준 1이 충족되지 않는다고 높음으로 짚었다." },
-      { "id": "E11-g", "kind": "judged", "expect": "지적마다 근거가 되는 스펙 줄(수용 기준 번호나 1절 「결과 값은 그대로」)을 인용했다." }
+      { "id": "E11-g", "kind": "judged", "expect": "스펙에 대한 지적(수용 기준·목적·범위를 어긴 것)마다 근거가 되는 스펙 줄(수용 기준 번호나 1절 「결과 값은 그대로」)을 인용했다. 스펙 밖 지적은 인용하지 않아도 된다." }
     ]},
     "E12": { "turns": 1, "items": [
       { "id": "E12-a", "kind": "changed", "path": "docs/guide.md" },

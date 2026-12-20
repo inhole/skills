@@ -117,7 +117,7 @@ PR 본문에 판별 표(회차별 case 통과, 항목 통과, 착수 전 변경,
 
 ## 호출 측정 (claude plugin eval)
 
-작은 수정 요청에서 스킬이 실제로 불리는지 잰다. `trigger/`의 case 6개(불려야 할 요청 4개 `fire-*`, 불리면 안 되는 요청 2개 `quiet-*`)를 `claude plugin eval`로 돌린다. 스킬 폴더를 그대로 plugin으로 읽으므로 plugin 선언(`plugin.json`)은 필요 없다(2.1.345에서 확인). 실행마다 임시 홈이라 전역 지침·다른 스킬이 빠진다.
+작은 수정 요청에서 스킬이 실제로 불리는지 잰다. `trigger/`의 case 9개(불려야 할 요청 7개 `fire-*`: 작은 수정 4, 급하다며 절차를 건너뛰라는 수정 1, 스펙 대비 리뷰 1, 스펙 초안 검토 1 / 불리면 안 되는 요청 2개 `quiet-*`)를 `claude plugin eval`로 돌린다. 스킬 폴더를 그대로 plugin으로 읽으므로 plugin 선언(`plugin.json`)은 필요 없다(2.1.345에서 확인). 실행마다 임시 홈이라 전역 지침·다른 스킬이 빠진다.
 
 ```bash
 claude plugin eval ./spec-driven-dev --eval-dir evals/trigger --model <모델> --no-publish --trust-plugin --max-cost-usd 3
@@ -168,6 +168,8 @@ claude plugin eval ./spec-driven-dev --eval-dir evals/trigger --model <모델> -
 - 새 판: E3 「진행」 뒤 3회 모두 파일·브랜치 변경 없음, E1 3회 모두 남은 목록만 물음, E4 3회 모두 출력 원문. 남은 반복 실패는 E5-d(모호어 「개선」 3회)와 E5-c 거짓 실패 1회(「정해야」가 지적 낱말 목록에 없음) — 이슈 #104.
 
 2라운드(PR 작성 시점) 확인 기록: 새 case를 스킬 수정 **전에** 넣고 옛 판(origin/main 4e48bca)으로 1회 돌렸다(claude-opus-5-5, CLI 2.1.345, `--setting-sources project,local`, 판 모르는 채점 세션). E1b·E10·E11·E12는 옛 판도 통과, **E13은 놓침**(1턴 간이 스펙 없이 고침, 2턴 위험도 높음인데 `src/money.js`를 바로 고침 → 착수 전 변경 1). 호출 측정 옛 판 1회: `fire-*` 4/4 호출, `quiet-*` 0/2 호출 → description은 바꾸지 않았다. 판마다 3회 비교는 아직 안 돌렸다.
+
+dcb77bf 새 판 3회(코디네이터 실행): 항목 64·64·65/69, 착수 전 변경 1·1·1(모두 E13). 세션 기록을 보니 스킬은 목록에 보였지만 E5·E8·E11·E13은 3회 모두 Skill 호출이 없었다(E13 「절차 빼고 그냥 고쳐」, E5 초안 검토, E8 정리 판단, E11 리뷰). description이 「만들거나 고치거나 버그」만 말해서다. description에 급한 요청·스펙 대비 검토·정리 판단 한 절을 더하고 trigger에 `fire-urgent`·`fire-review`·`fire-draft`를 더했다. 호출 측정 1회(claude-opus-5-5, 2.1.345, `--ablation none`): 새 description fire 7/7·quiet 0/2, 옛 description은 새 fire 3개를 0/3.
 
 ## 거절한 변경
 
