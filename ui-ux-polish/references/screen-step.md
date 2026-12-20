@@ -26,7 +26,7 @@ Hooks get an **ego-browser Page**, not a Playwright page: `goto`, `click`, `fill
 
 Logged-in pages: ego uses the user's default Ego Lite profile, so a session the user already has works as is. If the session lives in another profile, pass `--profile <id or name>` (or set `UI_UX_POLISH_EGO_PROFILE`); a wrong value exits 1 with `{"error":"profile not found","profiles":[...]}` listing the choices. If no profile has the session, ask the user to log in in Ego Lite rather than putting credentials in `--setup`.
 
-Without `--setup`, a page that lands on another origin or path (a login redirect) stops with `{"error":"redirected","url","finalUrl","shot"}` and exit 1 instead of measuring the login page: log in in that Ego profile, pass `--setup`, or `--allow-redirect` when the move is expected (a locale prefix).
+Without `--setup`, a move to another path or `#/` route on the same origin (an old URL that sends 307 to its new one) is followed: the page it lands on is measured, a `note: … moved to …` line is printed and the viewport in `metrics.json` gets `finalUrl` and `redirectedFrom`. Review the landed URL and say in the report that the asked URL moved. A move that lands on a login page (a path with login, signin, auth or sso, or a password field) or on another origin (SSO) stops with `{"error":"redirected","url","finalUrl","shot"}` and exit 1 instead of measuring the login page: log in in that Ego profile, pass `--setup`, or `--allow-redirect` when the move is expected.
 
 If `--setup` throws (a selector times out), the script prints one line `{"error":"setup failed","finalUrl","message","shot"}` and exits 1. Open `setup-error-w<width>.png`: a login page or empty shell at `finalUrl` means the session is missing.
 

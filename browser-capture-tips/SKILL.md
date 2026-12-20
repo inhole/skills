@@ -1,6 +1,6 @@
 ---
 name: browser-capture-tips
-description: ego-browser로 화면을 캡처·QA할 때 함께 읽는다. 드롭다운·메뉴·툴팁·확인 창 애니메이션 대기, 1440·휴대폰 폭 맞춤(라운드마다 다시)과 캡처 여백, 배율 100% 아닌 프로필, 휴대폰 긴 캡처(fullPage 대신 창 높이), 안쪽 스크롤 영역(앱 셸) 긴 캡처, 휴대폰 터치 탭, 찍은 뒤 확인(폭·빈 화면·흰 영역·잘림), 확인한 함정 모음(네이티브 time 입력 fill). ego-browser 원본 스킬은 고치지 않고 이 스킬에 보충한다.
+description: ego-browser로 화면을 캡처·QA할 때 함께 읽는다. 드롭다운·메뉴·툴팁·확인 창 애니메이션 대기, 1440·휴대폰 폭 맞춤(라운드마다 다시)과 캡처 여백, 배율 100% 아닌 프로필, 휴대폰 긴 캡처(fullPage 대신 창 높이), 안쪽 스크롤 영역(앱 셸) 긴 캡처, 휴대폰 터치 탭, 찍은 뒤 확인(폭·빈 화면·흰 영역·잘림), 확인한 함정 모음(네이티브 time 입력 fill, Radix 선택 칸·탭 pointerdown, 실패 뒤 같은 이름 작업 공간). ego-browser 원본 스킬은 고치지 않고 이 스킬에 보충한다.
 ---
 
 # 브라우저 캡처 보충
@@ -47,6 +47,15 @@ await page.screenshot({ path: "/abs/dialog.png" });
 
 - **증상:** 1440 에뮬레이션을 걸어도 `innerWidth`가 1600(90%)·1800(80%)·1614로 남고 `devicePixelRatio`가 0.9·0.8이다. 캡처는 1440이 아니라 약 1/배율 배 넓은 그림(80%에서 2250 폭)이고, 페이지 좌표 `clip`·배율 환산 자르기 모두 엉뚱한 곳을 찍는다. 단축키 `Meta+0`·`ControlOrMeta+0`으로 배율이 안 돌아오고, CDP `Page.captureScreenshot`의 `clip`은 효과가 없거나 시간 초과였다.
 - **먼저 잰다.** 폭을 맞춘 뒤 `page.evaluate(() => [innerWidth, devicePixelRatio])`가 `[1440, 1]`이 아니면 배율이 걸린 프로필이다. 배율 = `devicePixelRatio`(에뮬레이션 `deviceScaleFactor` 1 기준).
+  - **대상 사이트로 이동한 뒤 잰다.** 사이트 배율은 사이트마다 저장되므로 새 작업 공간 첫 탭(빈 페이지)에서 재면 1이 나와 보정이 빠지고 1440 대신 1800 폭으로 찍힌다(80% 프로필). `goto`로 대상 사이트를 연 뒤 잰다.
+  - **라운드 첫머리에 한 번만 재서 변수로 쓴다.** 보정(대처 2)을 건 뒤 다시 재면 `devicePixelRatio`가 1로 나오고, 그 값으로 다시 맞추면 두 번째 화면부터 확대된 그림이 나온다. 화면마다 폭을 맞추는 함수(`fit()` 등)는 처음 잰 배율 변수를 받아 쓰고, 그 안에서 다시 재지 않는다.
+    ```js
+    await page.goto(URL);                                         // 대상 사이트 먼저
+    await page.cdp("Emulation.clearDeviceMetricsOverride");
+    const ZOOM = await page.evaluate(() => devicePixelRatio);     // 라운드에 한 번
+    const fit = (w, h) => page.cdp("Emulation.setDeviceMetricsOverride",
+      { width: Math.round(w * ZOOM), height: Math.round(h * ZOOM), deviceScaleFactor: 1 / ZOOM, mobile: false });
+    ```
 - **대처 1(먼저):** 배율 100%인 프로필(또는 그 사이트 배율을 100%로 되돌린 프로필)에서 찍는다. 로그인이 필요하면 사용자에게 그 사이트 배율을 100%로 되돌려 달라고 한다.
 - **대처 2:** 폭을 `1440×배율`(90%면 1296, 80%면 1152), `deviceScaleFactor`를 `1/배율`로 주면 `innerWidth`가 1440이 되어 배치는 1440으로 나온다. 그래도 그림은 더 넓게(90%에서 1600 폭, 내용은 약 89% 크기로 왼쪽 위에 그려지고 오른쪽·아래는 빈 채) 나오므로, 그림을 열어 내용이 그려진 영역만 픽셀 단위로 잘라 1440 폭으로 줄인다.
   ```sh
@@ -54,11 +63,18 @@ await page.screenshot({ path: "/abs/dialog.png" });
   sips -Z 1440 cropped.png --out shot-1440.png                               # 긴 변 기준이라 세로가 길면 --resampleWidth 1440
   ```
   - **폭은 수치로 확인한다.** 보정 뒤 그림 폭은 1440이 아니므로 그림 폭 대신 `page.evaluate(() => [innerWidth, document.documentElement.scrollWidth, document.documentElement.clientWidth])`로 배치 폭을 본다(가로 넘침이 없으면 `scrollWidth`와 `clientWidth`가 같다).
-  - **800·1024 폭은 타일 그림을 확인한다.** 보정 뒤 CDP `Page.captureScreenshot`(`fromSurface`)이 800·1024 폭에서 화면을 (폭×배율) 간격으로 되풀이한 타일 그림을 냈다(1440은 정상, 2026-12-19 스킬 피드백 보고 기준). 찍은 뒤 왼쪽 영역과 (폭×배율) 지점에서 시작하는 같은 크기 영역을 비교해 같으면 타일 그림이다. 그때는 대처 1(배율 100% 프로필)로 찍는다.
+  - **모든 폭(1440 포함)에서 타일 그림을 확인한다.** 보정 뒤 CDP `Page.captureScreenshot`(`fromSurface`)이 화면을 (폭×배율) 간격으로 가로·세로 되풀이한 타일 그림을 냈다. 800·1024에서 먼저 보고됐고(2026-12-19), 90% 프로필 1440 폭에서 창 높이를 문서 높이로 키워 찍을 때도 같은 라운드의 화면 몇 개만 섞여 나왔다(2026-12-20 스킬 피드백 보고 기준). 찍을 때마다 확인한다: 가로는 왼쪽 영역과 (폭×배율) 지점 영역, 세로는 위 80행과 (높이×배율) 지점 80행을 비교해 같으면 타일 그림이다.
     ```sh
-    W=640   # 폭×배율(800×0.8)
-    magick shot.png -crop 200x200+0+0 +repage a.png; magick shot.png -crop 200x200+${W}+0 +repage b.png
-    magick compare -metric AE a.png b.png null: 2>&1   # 0이면 타일 그림
+    Z=0.9; W=1440; H=$(sips -g pixelHeight shot.png | awk '/pixelHeight/{print $2}')   # H는 찍을 때 준 높이(그림 높이가 더 크면 그 값)
+    X=$(printf %.0f "$(echo "$W*$Z" | bc)"); Y=$(printf %.0f "$(echo "$H*$Z" | bc)")
+    magick shot.png -crop 200x80+0+0 +repage a.png; magick shot.png -crop 200x80+${X}+0 +repage b.png
+    magick compare -metric AE a.png b.png null: 2>&1   # 0이면 가로 타일
+    magick shot.png -crop ${X}x80+0+0 +repage c.png; magick shot.png -crop ${X}x80+0+${Y} +repage d.png
+    magick compare -metric AE c.png d.png null: 2>&1   # 0이면 세로 타일(Y가 그림 높이보다 크면 비교 안 함)
+    ```
+    타일 그림이면 왼쪽 위 한 칸((폭×배율)×(높이×배율), 1440·90%면 1296×(0.9×높이))이 온전한 한 장이다. 그 영역만 잘라 폭으로 키운다(하얀 칸이 아니라 내용이 다 들어왔는지 열어 본다). 안 되면 대처 1(배율 100% 프로필)로 찍는다.
+    ```sh
+    magick shot.png -crop ${X}x${Y}+0+0 +repage tile.png && sips --resampleWidth $W tile.png --out shot-$W.png
     ```
 - **클릭은 DOM으로 누른다.** 대처 2로 보정한 뒤 `page.click`·좌표 클릭이 위쪽으로 어긋나 화면 아래쪽에서 위 행을 눌렀다(2026-12-19 스킬 피드백 보고 기준). 배율 프로필에서는 `page.evaluate((sel) => document.querySelector(sel).click(), SEL)`이나 요소에 포커스를 준 뒤 키보드 Enter로 누르고, 누른 뒤 열린 화면을 다시 읽어 맞는 행이 열렸는지 확인한다.
 - **clip 좌표 단위:** `screenshot({ clip })`·CDP `clip`은 CSS px(페이지 좌표)로 받는데, 배율이 걸리면 그림은 장치 px로 그려져 둘이 어긋난다. 배율이 걸린 프로필에서는 `clip`으로 자르지 말고, 찍은 그림을 열어 잰 픽셀 값으로 자른다(위 `magick`).
@@ -129,7 +145,7 @@ await page.screenshot({ path: "/abs/dialog.png" });
 
 - **폭:** 그림 폭이 요청한 폭과 같다(`sips -g pixelWidth <파일>`). 1440 전체 페이지 캡처는 스크롤바 폭만큼 좁은 1425도 정상(2절). 휴대폰 캡처가 데스크톱 폭이면 3절.
 - **배율:** 데스크톱 캡처면 찍기 전에 `devicePixelRatio`가 1인지 본다. 1이 아니거나 그림이 요청 폭보다 크게(1600·2250 등) 나오면 배율이 걸린 프로필이다(2절 「브라우저 배율이 100%가 아닌 프로필」).
-- **배율 보정 폭:** 2절 대처 2로 보정해 찍었으면 그림 폭 대신 `innerWidth`·`scrollWidth`·`clientWidth`로 배치 폭을 확인하고, 800·1024처럼 1440이 아닌 폭은 타일 그림(왼쪽 영역과 (폭×배율) 지점 영역이 같음)인지 본다(2절). 휴대폰 폭은 보정하지 않았는지(`innerWidth` 390, 312면 보정 탓) 본다(3절).
+- **배율 보정 폭:** 2절 대처 2로 보정해 찍었으면 그림 폭 대신 `innerWidth`·`scrollWidth`·`clientWidth`로 배치 폭을 확인하고, 1440을 포함한 모든 폭에서 타일 그림(왼쪽 영역과 (폭×배율) 지점 영역, 위 80행과 (높이×배율) 지점 80행이 같음)인지 본다(2절). 휴대폰 폭은 보정하지 않았는지(`innerWidth` 390, 312면 보정 탓) 본다(3절).
 - **누른 대상:** 배율 프로필에서 행·단추를 눌러 연 화면이면 열린 내용이 누르려던 행의 것인지 본다(좌표 클릭 어긋남, 2절).
 - **반복 조각:** 휴대폰 폭 긴 캡처에서 같은 첫 화면 조각이 세로로 되풀이되면 fullPage 탓이다(3절, 창 높이를 문서 높이로 맞춰 다시 찍기).
 - **아래가 흰색이거나 창 높이에서 끊김:** 긴 캡처가 창 높이(예: 900)에서 끝나거나 아래쪽이 흰색이면 안쪽 스크롤 영역을 의심한다(3절 「안쪽 스크롤 영역」).
@@ -151,6 +167,15 @@ await page.screenshot({ path: "/abs/target.png", clip });
 
 ## 5. 확인한 함정 모음
 
+- **Radix 선택 칸(Select)·탭은 `click`만으로 안 열리거나 안 바뀐다.** Radix는 `pointerdown`에서 열고 바꾸므로 `page.click`·DOM `click()`만 보내면 그대로다(관리자 필터 Select, 목록 화면 탭, 2026-12-20 스킬 피드백 보고 기준). `pointerdown`(마우스 왼쪽 단추) 뒤 `click`을 보내고, 열린 목록(`[role=listbox]`)이나 바뀐 탭(`[aria-selected=true]`)을 다시 읽어 확인한다.
+  ```js
+  await page.evaluate((sel) => {
+    const el = document.querySelector(sel);
+    el.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, pointerType: "mouse" }));
+    el.click();
+  }, "[role=combobox]");   // 탭이면 [role=tab] 중 누를 것
+  ```
+- **실패한 라운드가 남긴 작업 공간이 같은 이름 `createTaskSpace`를 막는다.** 캡처 시간 초과로 `ego-browser nodejs`가 exit 1로 끝난 뒤 같은 이름으로 `createTaskSpace`를 부르면 이름이 이미 쓰여 실패한다(`EGO_TASK_SPACE_NAME_IN_USE`, 2026-12-20 스킬 피드백 보고 기준). 실패 뒤에는 `useTaskSpace(같은 이름)`으로 이어 쓰거나(남은 탭·에뮬레이션은 새로 맞춘다), 이름을 바꿔(`… 2`) 새로 만든다. 다시 만들 일이 있는 스크립트는 ego-browser 원본의 `listTaskSpaces()`로 있으면 이어 쓰고 없을 때만 만든다.
 - **`fill`이 `input[type=time]`(date 등 네이티브 입력)의 React 상태를 바꾸지 못한다.** 화면 값은 바뀌어도 상태는 그대로라 저장하면 옛 값이 간다(2026-12-18 React 18 제어 입력으로 재현: `fill` 뒤 입력값 14:30, 상태 09:00). `HTMLInputElement.prototype`의 value 네이티브 setter로 넣고 `input`·`change` 이벤트를 bubbles로 보낸 뒤, 화면의 상태 표시(또는 저장 결과)를 다시 읽어 반영됐는지 확인한다.
   ```js
   await page.evaluate(([sel, v]) => {

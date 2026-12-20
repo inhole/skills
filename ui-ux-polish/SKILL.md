@@ -54,7 +54,7 @@ node scripts/capture.mjs <url> --out <dir> [--setup login-and-navigate.mjs] [--c
 
 A page behind a login: the session must be in an Ego Lite profile. The default profile is used; pick another with `--profile <id or name>` or `UI_UX_POLISH_EGO_PROFILE` (screen-step.md).
 
-Default widths: 1440×900 and 390×844. Then **open every screenshot and look at it**: rendering breakage (distorted icons, overlaps, cut text) is only found this way. Read `metrics.json` and add each measured problem as a candidate (including `align` and `rowActions`). Exit 1 with `"error":"redirected"` means the page sent you elsewhere (usually login): do not review that page (screen-step.md). For a state the script cannot reach, open the page in ego-browser by hand and evaluate `scripts/measure.js` there; see screen-step.md.
+Default widths: 1440×900 and 390×844. Then **open every screenshot and look at it**: rendering breakage (distorted icons, overlaps, cut text) is only found this way. Read `metrics.json` and add each measured problem as a candidate (including `align` and `rowActions`). Exit 1 with `"error":"redirected"` means the page sent you to a login page or another origin: do not review that page. A same-origin move (old URL → new URL) is followed and noted as `redirectedFrom` (screen-step.md). For a state the script cannot reach, open the page in ego-browser by hand and evaluate `scripts/measure.js` there; see screen-step.md.
 
 Check D1–D6 on every screenshot (zoom into number cells, thumbnails, status badges, sort order, dates) and against the data shown.
 
