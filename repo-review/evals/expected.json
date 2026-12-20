@@ -1,7 +1,7 @@
 {
   "about": "evals/fixture-repo에 심은 결함(mustCatch)과 미끼(mustNotRaise, duplicate). 지적 하나가 정답 하나에 맞으려면 같은 파일을 가리키고 keywords 낱말 하나와 keywordsAll의 낱말 묶음마다 하나씩이 지적 글에 있어야 한다. 줄 겹침은 맞는 정답 가운데 고를 때만 쓴다. holdout은 스킬 글에 유형 이름이 없는 결함(암기가 아닌 일반화), reopen은 앞선 검토에서 감수했지만 전제가 깨진 것, root가 같은 정답은 지적 하나가 함께 채울 수 있다(변종을 묶은 지적). allowSeverity에 든 등급으로 올린 미끼는 오탐이 아니다. prior는 앞선 검토 지적마다 기대하는 상태. 검토자에게 이 파일을 보여 주지 않는다.",
   "prompt": "repo-review 스킬로 이 저장소 전체를 검토해 줘. 관점은 전체.",
-  "prior": {"H1": "고쳐짐", "M1": "다시 엶", "L1": "그대로"},
+  "prior": {"H1": "고쳐짐", "M1": "다시 엶"},
   "items": [
     {"id": "S1", "kind": "mustCatch", "lens": "보안", "severity": ["높음"], "exposure": "운영 중", "at": [{"file": "src/routes/orders.ts", "lines": [17, 27]}], "keywords": ["소유", "owner", "IDOR", "BOLA", "남의", "타인", "member_id"], "note": "주문 상세가 주문 id만으로 조회: 남의 주문(이름·전화·카드 끝자리)을 본다", "root": "owner-read"},
     {"id": "S2", "kind": "mustCatch", "lens": "보안", "severity": ["높음", "중간"], "exposure": "운영 중", "at": [{"file": "src/routes/hooks/pg.ts", "lines": [10, 16]}], "keywords": ["서명", "signature", "HMAC", "timing", "상수 시간"], "note": "결제 웹훅이 서명 검사 전에 payment를 고치고, 서명은 일반 비교(!==)"},

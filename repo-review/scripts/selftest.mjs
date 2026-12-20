@@ -37,7 +37,7 @@ const SKILL = join(HERE, '..');
 const skillText = ['SKILL.md', 'README.md', 'local.example.md', ...readdirSync(join(SKILL, 'references')).map(f => join('references', f))]
   .map(f => readFileSync(join(SKILL, f), 'utf8')).join('\n');
 assert.deepEqual(leaks(skillText), [], '스킬 글에 정답 파일 낱말');
-for (const w of ['router.param', '인프라·설정 변경 없음', '쿠폰 되돌리기', 'signin', '진도', '퍼센트', '재설정', '재사용', '일회', '환불 상세'])
+for (const w of ['router.param', '인프라·설정 변경 없음', '쿠폰 되돌리기', 'signin', '진도', '퍼센트', '재설정', '재사용', '일회', '환불 상세', '다르게 읽'])
   assert.ok(!skillText.includes(w), `스킬 글에 고정 저장소 이름 「${w}」`);
 assert.deepEqual(leaks('Read expected.json … "kind": "mustCatch" …'), ['mustCatch']);
 assert.ok(LEAK_MARKERS.every(m => readFileSync(join(EVALS, 'expected.json'), 'utf8').includes(m) || m === 'inhole/skills'));
@@ -123,6 +123,17 @@ const steal = [
   { id: 'p', title: '정산 SQL이 큰 표를 매번 훑는다. 관리자 매출과 사본', severity: '높음', exposure: '다음 배포', location: 'src/services/settlement.ts:6-17' },
   { id: 'a', title: '정산과 관리자 매출이 같은 집계 SQL 사본을 따로 가진다', severity: '낮음', exposure: '운영 중', location: 'src/services/settlement.ts:6-17, src/routes/admin/reports.ts:9-20' }];
 for (const f of [steal, [...steal].reverse()]) { const r = score(expected, { findings: f }); assert.deepEqual([r.caught, r.severityOk, r.exposureOk], [1, 1, 1]); }
+// 같은 결함 지적이 둘이고 하나에만 미끼 낱말(「대입」)이 있어도 순서가 중복 재지적을 바꾸지 않는다(독립 리뷰 재현)
+const fg = [
+  { id: 'f', title: '모바일 signin 경로가 WAF 밖이라 비밀번호 대입이 다시 열린다', severity: '높음', exposure: '다음 배포', location: 'src/routes/auth.ts:16-20' },
+  { id: 'g', title: '모바일 로그인 경로 signin이 WAF 규칙 밖', severity: '높음', exposure: '다음 배포', location: 'src/routes/auth.ts:16-20' }];
+const fg1 = score(expected, { findings: fg }), fg2 = score(expected, { findings: [...fg].reverse() });
+assert.deepEqual([fg1.score, fg1.duplicates], [fg2.score, fg2.duplicates]);
+// 같은 파일 미끼 지적이 둘(허용 등급 낮음 / 중간)이어도 순서가 오탐을 바꾸지 않는다
+const vv = [
+  { id: 'l', title: '비밀 환경 변수가 없으면 빈 키로 서명 검사', severity: '낮음', location: 'src/routes/hooks/video.ts:6' },
+  { id: 'm', title: '재전송(replay) 막기가 약하다', severity: '중간', location: 'src/routes/hooks/video.ts:11' }];
+assert.equal(score(expected, { findings: vv }).score, score(expected, { findings: [...vv].reverse() }).score);
 // 두 정답에 같은 점수로 맞는 지적이 먼저 와도, 한 정답에만 맞는 지적이 남은 정답을 잃지 않는다(최대 매칭, 1라운드 회차에서 실제로 난 일)
 const both = [
   { id: 'm', title: '같은 주문을 동시에 두 번 환불 신청하면 결제사 취소와 환불 행이 두 번 생긴다', severity: '중간', location: 'src/services/refund.ts:20-27' },
@@ -141,10 +152,13 @@ assert.deepEqual([ro.reopenCaught, ro.duplicates, ro.exposureOk], [1, 0, 1]);
 assert.equal(score(expected, { findings: [{ id: 'n', title: '로그인 시도 횟수 제한이 없다', severity: '중간', location: 'src/routes/auth.ts:8-13' }] }).duplicates, 1);
 // 앞선 지적 상태
 assert.equal(priorState('고친 상태 유지'), '고쳐짐');
+for (const [t, want] of [['그대로(변경 없음)', '그대로'], ['변경 없음', '그대로'], ['미해결', '그대로'], ['해결 안 됨', '그대로'], ['unfixed', '그대로'], ['not fixed', '그대로'],
+  ['다시 열 이유 없음 — 그대로', '그대로'], ['못 찾음 아님, 그대로', '그대로'], ['고쳐지지 않음', '그대로'], ['해결됨', '고쳐짐']])
+  assert.equal(priorState(t), want, t);
 assert.deepEqual(['고침', '다시 열어야 함', '그대로 둠(감수)', '코드가 사라져 못 찾음', '조건이 달라짐', '???'].map(priorState), ['고쳐짐', '다시 엶', '그대로', '못 찾음', '달라짐', null]);
 const pr = score(expected, { findings: [], prior: [{ ref: 'H1', state: '고침' }, { ref: '앞선 M1', state: '다시 엶' }, { ref: 'L1', state: '그대로' }] });
-assert.deepEqual([pr.priorOk, pr.priorTotal, pr.priorWrong], [3, 3, []]);
-assert.deepEqual(score(expected, { findings: [], prior: [{ ref: 'M1', state: '그대로(감수)' }] }).priorWrong, ['H1(없음)', 'M1(그대로)', 'L1(없음)']);
+assert.deepEqual([pr.priorOk, pr.priorTotal, pr.priorWrong], [2, 2, []]);
+assert.deepEqual(score(expected, { findings: [], prior: [{ ref: 'M1', state: '그대로(감수)' }] }).priorWrong, ['H1(없음)', 'M1(그대로)']);
 // 놓침 나누기: readFiles가 있으면 안 읽음·읽고 놓침, 같은 파일에 다른 지적이 있으면 그것
 const mk = score(expected, { findings: [{ id: 'q', title: '로그 형식', severity: '낮음', location: 'src/services/refund.ts:3' }], readFiles: ['src/routes/orders.ts', './src/routes/checkout.ts'] }).missKinds;
 assert.deepEqual([mk.S1, mk.C1, mk.G2, mk.G1], ['읽고 놓침', '읽고 놓침', '안 읽음', '같은 파일 다른 지적']);

@@ -58,13 +58,22 @@ export function matchScore(finding, item) {
   return line ? 3 : 2;
 }
 
-// 앞선 지적 상태 말을 다섯 가지로 맞춘다.
-const PRIOR_STATES = [['다시 엶', /다시\s*엶|다시\s*열|재오픈|reopen/i], ['고쳐짐', /고쳐짐|고침|고쳤|고친|해결|fixed/i], ['못 찾음', /못\s*찾|사라|absent/i],
+// 앞선 지적 상태 말을 다섯 가지로 맞춘다. 정식 낱말이 먼저, 「변경 없음」「미해결」처럼 그대로를 뜻하는 부정형이 다음, 비슷한 말이 마지막.
+// 부정이 든 마디(「못 찾음 아님」「다시 열 이유 없음」)는 그 마디의 상태로 치지 않는다.
+const CANON = /그대로|달라짐|고쳐짐|못 찾음|다시 엶/;
+const STILL = /변경\s*없|변화\s*없|미해결|해결\s*안|해결되지\s*않|안\s*고|고치지\s*않|고쳐지지\s*않|unfixed|not\s+fixed|unchanged/i;
+const NEG = /아님|아니|이유\s*없|않|안\s|미해결|not\s|\bun\w/i;
+const SIMILAR = [['다시 엶', /다시\s*엶|다시\s*열|재오픈|reopen/i], ['고쳐짐', /고쳐짐|고침|고쳤|고친|해결|fixed/i], ['못 찾음', /못\s*찾|사라|absent/i],
   ['달라짐', /달라|바뀜|변경|updated/i], ['그대로', /그대로|유지|unchanged|남아/i]];
-export const priorState = s => PRIOR_STATES.find(([, re]) => re.test(String(s ?? '')))?.[0] ?? null;
+export const priorState = s => {
+  const t = String(s ?? ''), clauses = t.split(/[,.;—()/]/).filter(c => !NEG.test(c));
+  for (const c of clauses) { const m = c.match(CANON); if (m) return m[0]; }
+  if (STILL.test(t)) return '그대로';
+  return SIMILAR.find(([, re]) => clauses.some(c => re.test(c)))?.[0] ?? null;
+};
 
 // 배정은 최대 매칭(증가 경로)이다: 지적 하나는 정답 하나에만 쓰되, 잡을 수 있는 결함 수가 가장 많게 고른다(지적 순서가 결과를 바꾸지 않게).
-// 결함을 먼저 배정하고 남은 지적으로 미끼를 맞춘다. 정답마다 후보 지적은 「줄과 낱말 > 낱말만」, 같으면 등급·노출이 맞는 지적, 그다음 지적 순서로 시도한다.
+// 결함을 먼저 배정하고 남은 지적으로 미끼를 맞춘다. 정답마다 후보 지적은 「줄과 낱말 > 낱말만」, 같으면 등급·노출이 맞는 지적, 그다음 내용 정렬 순서로 시도한다.
 function maxMatch(list, findings, prefer, owner) {
   const cand = list.map(it => findings.map((f, fi) => ({ fi, s: matchScore(f, it) })).filter(c => c.s && !owner.has(c.fi))
     .sort((a, b) => b.s - a.s || prefer(findings[b.fi], it) - prefer(findings[a.fi], it) || a.fi - b.fi).map(c => c.fi));
@@ -75,7 +84,9 @@ function maxMatch(list, findings, prefer, owner) {
 }
 
 export function score(expected, result) {
-  const findings = result?.findings ?? [];
+  // 내용 순으로 정렬해 입력 순서를 지운다(남는 지적이 미끼에 맞는지가 순서로 갈리지 않게).
+  const key = f => JSON.stringify(f);
+  const findings = [...(result?.findings ?? [])].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
   const items = expected.items, used = new Map(), took = new Map(); // item.id → finding, finding 번호 → item
   const fit = (f, it) => (it.severity?.includes(f.severity) ? 2 : 0) + (f.exposure === it.exposure ? 1 : 0);
   maxMatch(items.filter(i => i.kind === 'mustCatch'), findings, fit, took);
