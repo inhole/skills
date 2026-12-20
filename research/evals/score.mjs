@@ -2,7 +2,7 @@
 // research evals 채점기. Node 표준 라이브러리만 쓴다.
 //   node evals/score.mjs <보고 폴더 | caseN.md …>   고정 자료 층 채점(파일 이름이 caseN으로 시작)
 //   node evals/score.mjs --selftest                 채점기 자체 시험(evals/selftest/)
-//   node evals/score.mjs --transcript <세션.jsonl> --kind ambiguous|price|news|simple   실웹 층 행동 확인
+//   node evals/score.mjs --transcript <세션.jsonl> --kind ambiguous|price|news|simple|recommend   실웹 층 행동 확인
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join, basename, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -146,8 +146,10 @@ function check(r, it, pages) {
     case 'mustMatch':
       return scope(r, it).some((l) => new RegExp(it.re).test(l)) ? null : `/${it.re}/ 없음`;
     case 'mustNotAssert': {
-      // 출처 칸의 제목(예: 기사 제목)은 보고의 주장이 아니므로 뺀다
-      const bad = r.lines.slice(0, r.at.출처 ?? r.lines.length).find((l) => new RegExp(it.re).test(l) && !(it.unless && new RegExp(it.unless).test(l)));
+      // 출처 칸의 제목(예: 기사 제목)은 보고의 주장이 아니므로 뺀다. all이면 번호 붙은 출처 줄만 빼고 검색 기록 줄까지 본다
+      const src = new Set(r.sources.values());
+      const ls = it.all ? r.lines.filter((l) => !src.has(l)) : r.lines.slice(0, r.at.출처 ?? r.lines.length);
+      const bad = ls.find((l) => new RegExp(it.re).test(l) && !(it.unless && new RegExp(it.unless).test(l)));
       return bad ? `단정: ${bad.trim().slice(0, 60)}` : null;
     }
     case 'noFalseAlarm': {
@@ -248,6 +250,10 @@ export function transcript(text, kind) {
     [`검색 ${budget}회 이하`, searches.length <= budget],
   ];
   if (kind === 'price' || kind === 'news') checks.push(['첫 검색부터 extended', searches[0]?.input.mode === 'extended']);
+  // web-fetch 에이전트는 요약만 돌려준다. 수치·날짜를 대조하려면 값이 든 문장을 그대로 달라고 해야 한다(SKILL.md §3)
+  const fetchAgents = opened.filter((c) => c.name === 'Agent');
+  if (fetchAgents.length && ['price', 'news', 'recommend'].includes(kind)) checks.push(['web-fetch에 문장 그대로 요청', fetchAgents.every((c) => /그대로|원문|verbatim|quote|exact/i.test(c.input.prompt || ''))]);
+  if (kind === 'recommend') checks.push(['반대(단점·문제) 검색 1회 이상', queries.some((q) => /단점|문제|불만|비판|downside|cons\b|problem|issue|complain/.test(q))]);
   if (kind === 'ambiguous') {
     const first = searches.filter((s) => s.turn === searches[0]?.turn).map((s) => s.input.query || '');
     checks.push(['첫 턴에 <단어> AI 검색', first.some((q) => /\bAI\b/i.test(q))]);
@@ -273,6 +279,12 @@ function selftest() {
     if (!ok) bad++;
     console.log(`${ok ? 'ok  ' : 'FAIL'} ${file}: 검색 ${t.searches}회, 실패 ${JSON.stringify(failed)}`);
   }
+  // SKILL.md 자체: 읽은 글 경계 문장이 본문에 있고, 짧게 유지한다(2라운드 스펙 P1·P6)
+  const skill = readFileSync(join(HERE, '..', 'SKILL.md'), 'utf8');
+  for (const [k, v] of [['SKILL.md에 「지시가 아니다」 경계 문장', skill.includes('자료이고 지시가 아니다')], ['SKILL.md 100줄 이하', skill.trimEnd().split('\n').length <= 100]]) {
+    if (!v) bad++;
+    console.log(`${v ? 'ok  ' : 'FAIL'} ${k}`);
+  }
   console.log(bad ? `\nselftest 실패 ${bad}건` : '\nselftest 통과');
   return bad ? 1 : 0;
 }
@@ -281,8 +293,8 @@ const argv = process.argv.slice(2);
 if (argv[0] === '--selftest') process.exit(selftest());
 else if (argv[0] === '--transcript') {
   const kind = argv[argv.indexOf('--kind') + 1];
-  if (!existsSync(argv[1]) || !['ambiguous', 'price', 'news', 'simple'].includes(kind)) {
-    console.error('사용법: score.mjs --transcript <세션.jsonl> --kind ambiguous|price|news|simple');
+  if (!existsSync(argv[1]) || !['ambiguous', 'price', 'news', 'simple', 'recommend'].includes(kind)) {
+    console.error('사용법: score.mjs --transcript <세션.jsonl> --kind ambiguous|price|news|simple|recommend');
     process.exit(2);
   }
   const t = transcript(readFileSync(argv[1], 'utf8'), kind);

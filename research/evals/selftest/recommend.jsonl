@@ -1,0 +1,5 @@
+{"type": "user", "message": {"content": "Cursor와 Windsurf 중 뭐가 나아?"}}
+{"type": "assistant", "message": {"id": "m1", "content": [{"type": "tool_use", "name": "WebSearch", "input": {"query": "Cursor vs Windsurf 2026", "mode": "extended"}}]}}
+{"type": "assistant", "message": {"id": "m1", "content": [{"type": "tool_use", "name": "WebSearch", "input": {"query": "Windsurf pricing", "mode": "extended"}}]}}
+{"type": "assistant", "message": {"id": "m2", "content": [{"type": "tool_use", "name": "WebFetch", "input": {"url": "https://example.com/pricing"}}]}}
+{"type": "assistant", "message": {"id": "m3", "content": [{"type": "tool_use", "name": "WebSearch", "input": {"query": "Cursor problems complaints", "mode": "standard"}}]}}
