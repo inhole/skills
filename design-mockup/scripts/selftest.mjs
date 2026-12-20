@@ -55,7 +55,8 @@ assert.equal(cli(join(HERE, 'fixtures'), '--states').status, 2);
 assert.equal(cli(join(HERE, 'fixtures', 'bad-state.html'), '--states', 'default', ).status, 1);
 
 // eval-score: machine layer without a browser catches the four check items (skipped in a snapshot without evals/)
-if (existsSync(join(HERE, '..', 'evals', 'expected.json'))) {
+const EXPECTED = join(HERE, '..', 'evals', 'expected.json'), hasEvals = existsSync(EXPECTED);
+if (hasEvals) {
   const ev = spawnSync('node', [join(HERE, 'eval-score.mjs'), '--no-capture'], { encoding: 'utf8' });
   assert.equal(ev.status, 1);
   assert.match(ev.stdout, /machine layer: 4\/8, false positives on clean.html 0/);
@@ -70,9 +71,11 @@ const ok = a => assert1(a, run).pass;
 assert.equal(ok({ kind: 'count', glob: 'mockup-*/[A-Z].html', n: 2 }), true);
 assert.equal(ok({ kind: 'contains', glob: 'mockup-*/brief.md', pattern: '자리' }), true);
 assert.equal(ok({ kind: 'contains', glob: 'mockup-*/nope.md', pattern: '자리' }), false); // no file = fail
-const place = JSON.parse(readFileSync(join(HERE, '..', 'evals', 'expected.json'), 'utf8')).briefs['B2-tab.md'].assertions.find(a => a.id === 'B2-place-handoff');
-assert.equal(ok({ ...place, glob: 'mockup-*/brief.md' }), true);    // `- 자리: …` line
-assert.equal(ok(place), false);                                      // 「표 자리」, 「남은 자리」 in the text do not count
+if (hasEvals) { // the B2 place assertion from expected.json (skipped in a snapshot without evals/)
+  const place = JSON.parse(readFileSync(EXPECTED, 'utf8')).briefs['B2-tab.md'].assertions.find(a => a.id === 'B2-place-handoff');
+  assert.equal(ok({ ...place, glob: 'mockup-*/brief.md' }), true);    // `- 자리: …` line
+  assert.equal(ok(place), false);                                      // 「표 자리」, 「남은 자리」 in the text do not count
+}
 assert.equal(ok({ kind: 'check', glob: 'mockup-*/A.html' }), true);
 assert.equal(ok({ kind: 'check', rule: 'placeholder-label', glob: 'mockup-*/[A-Z].html' }), false);
 assert.equal(ok({ kind: 'absent', glob: '**/*.html' }), false);
