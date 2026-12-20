@@ -46,6 +46,9 @@ const NOT_DEFECTS = new Set(['unchecked']); // never a false positive on clean.h
 
 // `#pw` must not match `#pw2`: the key may not be followed by a name character.
 export const has = (hay, key) => new RegExp(key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\w-])').test(hay);
+export const mentions = (text, w) => (/^[\x00-\x7f]+$/.test(w)
+  ? new RegExp('(?<![a-z0-9])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![a-z0-9])', 'i').test(text)
+  : text.toLowerCase().includes(w.toLowerCase()));
 const hit = (d, item) => (!d.kind || item.kind === d.kind) && (!d.selector || has(item.selector ?? '', d.selector));
 
 // metrics: { 'table-amounts.html': metrics.json object | null }. Items without `metric` are agent-only and not scored here.
@@ -68,14 +71,15 @@ export function scoreMetrics(expected, metrics) {
 
 // findings: { 'table-amounts.html': findings.json object | null }. A finding counts unless its verdict is false-positive.
 // A finding can catch an item when one of the item's keys (`agentMatch`, else `selector`) is in the finding's selector, location, problem,
-// rule or type, and, when the item has `mustMention`, one of those words is in its problem, rule, type or fix (a #signup finding about
-// method="get" is not the "submit wipes the form" item). Items with `agent: false` are machine-only. Pairs are chosen as a maximum
+// rule or type, and, when the item has `mustMention`, one of those words is in its problem, rule or type (a #signup finding about
+// method="get" is not the "submit wipes the form" item). Latin words match whole words ("tab" is not in "table"); others as substrings.
+// The fix is not read: "use POST and keep the fields" is advice, not what the finding saw. Items with `agent: false` are machine-only. Pairs are chosen as a maximum
 // matching (one finding per item), trying findings whose `selector` field holds the key first, so a finding that names two elements
 // cannot take an item another finding was needed for.
 export function scoreFindings(expected, findings) {
   const rows = [], falsePositives = [], unplanned = [];
   const hay = f => [f.selector, f.location, f.problem, f.rule, f.type].filter(Boolean).join(' ');
-  const said = f => [f.problem, f.rule, f.type, f.fix].filter(Boolean).join(' ').toLowerCase();
+  const said = f => [f.problem, f.rule, f.type].filter(Boolean).join(' ');
   const scored = Object.entries(expected.fixtures).filter(([, { defects }]) => !defects.length || defects.some(d => d.agent !== false));
   for (const [fixture, { defects: all }] of scored) {
     const list = (findings[fixture]?.findings ?? []).filter(f => f.verdict !== 'false-positive');
@@ -84,7 +88,7 @@ export function scoreFindings(expected, findings) {
     // Candidate findings per item, those naming the key in `selector` first.
     const cands = defects.map(d => {
       const keys = (d.agentMatch ?? [d.selector]).filter(Boolean);
-      const ok = list.filter(f => keys.some(k => has(hay(f), k)) && (!d.mustMention || d.mustMention.some(w => said(f).includes(w.toLowerCase()))));
+      const ok = list.filter(f => keys.some(k => has(hay(f), k)) && (!d.mustMention || d.mustMention.some(w => mentions(said(f), w))));
       return [...ok.filter(f => keys.some(k => has(f.selector ?? '', k))), ...ok.filter(f => !keys.some(k => has(f.selector ?? '', k)))];
     });
     const owner = new Map(); // finding → item index (augmenting paths: Kuhn's algorithm)

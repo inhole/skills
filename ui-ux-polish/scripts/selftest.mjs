@@ -144,6 +144,15 @@ const fs8 = scoreFindings(only('form-signup.html'), { 'form-signup.html': { find
 assert.equal(fs8.rows.find(r => r.id === 'FS8').caught, false, 'FS8 needs its own words, not only #signup: ' + JSON.stringify(fs8.rows));
 const fs8b = scoreFindings(only('form-signup.html'), { 'form-signup.html': { findings: [{ id: 'F1', selector: '#signup', problem: '제출하면 페이지가 다시 열려 입력이 모두 사라짐', verdict: 'confirmed' }] } });
 assert.equal(fs8b.rows.find(r => r.id === 'FS8').by, 'F1', 'FS8 caught when the finding says it');
+// PR #119 review M2: the fix is advice, not what was seen ("keep the fields" in a method=get fix is not FS8); Latin words match whole
+// words only ("tab" is not in "table", so a row-click finding is not LT5, the keyboard item)
+const fs8c = scoreFindings(only('form-signup.html'), { 'form-signup.html': { findings: [{ id: 'F1', selector: '#signup', problem: 'method=get: password in URL', fix: 'use method=post and keep the fields', verdict: 'confirmed' }] } });
+assert.equal(fs8c.rows.find(r => r.id === 'FS8').caught, false, 'fix is not read for mustMention: ' + JSON.stringify(fs8c.rows));
+const lt5 = scoreFindings(only('list-thumbs.html'), { 'list-thumbs.html': { findings: [
+  { id: 'F1', selector: 'tr.item', problem: 'The table row click and the 보기 button open the same detail', verdict: 'confirmed' },
+  { id: 'F2', selector: '.view', problem: '보기 duplicates the row click', verdict: 'confirmed' }] } });
+assert.ok(!lt5.rows.find(r => r.id === 'LT5').caught, '"table" is not "tab": ' + JSON.stringify(lt5.rows));
+assert.ok(scoreFindings(only('list-thumbs.html'), { 'list-thumbs.html': { findings: [{ id: 'F1', selector: 'tr.item', problem: 'rows open only on click: Tab never reaches them', verdict: 'confirmed' }] } }).rows.find(r => r.id === 'LT5').caught, 'LT5 caught by "Tab"');
 // #89 LT3: the #fav finding also names tr.item; greedy order gave it to LT2 and left LT3 empty. A maximum matching keeps both.
 const lt = scoreFindings(only('list-thumbs.html'), { 'list-thumbs.html': { findings: [
   { id: 'F1', selector: '#fav', location: 'tr.item > td > #fav', problem: '18px heart button is too small', verdict: 'confirmed' },
@@ -306,6 +315,12 @@ const ac = new AbortController(); fetch('/slow', { signal: ac.signal }).catch(()
     const kinds = dv.failure.map(f => f.issues.map(i => i.kind + ' ' + i.selector).sort().join(','));
     assert.deepEqual(kinds, ['generic-error #list-error,retry-no-request #retry', 'empty-silent body', '', ''], '--fail issues (a JSON list with rows is not judged empty): ' + JSON.stringify(dv.failure));
     assert.ok(dv.failure[3].intercepts >= 1, 'JSON body answered');
+    // PR #119 review M1: a --setup that waits for rows throws in the failed state; the request was caught, but the check did not run: unchecked, not a pass
+    writeFileSync(join(tmp, 'wait-rows.mjs'), "export default page => page.waitForSelector('#items tr', { timeout: 1500 });");
+    const dw = await run(['--out', join(tmp, 'dw'), '--viewports', '1440x900', '--wait', '0', '--tabs', '0', '--setup', join(tmp, 'wait-rows.mjs'), '--fail', 'items.json=500'], url + 'fixtures/data-states.html');
+    assert.equal(dw.status, 0, dw.stdout + dw.stderr);
+    const wv = JSON.parse(readFileSync(join(tmp, 'dw', 'metrics.json'), 'utf8')).viewports[0];
+    assert.ok(wv.failure[0].intercepts >= 1 && wv.failure[0].error && wv.unchecked.some(u => u.check === 'fail' && /check failed/.test(u.reason)) && /CHECK FAILED/.test(dw.stdout), 'setup failure after a caught request is unchecked: ' + JSON.stringify({ failure: wv.failure, unchecked: wv.unchecked }));
     assert.ok(dv.failure[0].intercepts >= 1 && dv.failure[2].intercepts === 0 && dv.unchecked.some(u => u.check === 'fail' && u.pattern === 'nothing-matches') && existsSync(join(tmp, 'ds', dv.failure[0].shot)), 'intercepts and unchecked: ' + JSON.stringify(dv.unchecked));
     console.log('ego capture: ok');
   }
