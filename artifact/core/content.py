@@ -116,6 +116,8 @@ def content_warnings(data, kind="report"):
         say("작업 정보", p, f"{', '.join(dict.fromkeys(hits))} → 본문에서 빼고 맨 아래 meta·refs나 details로")
     # 2. 첫 화면(report)
     guide = data.get("guide")
+    if kind == "report" and "lead" in data and not data["lead"].strip():  # 빈 문자열은 스키마(minLength)가, 공백만은 여기서
+        say("첫 화면", "lead", "공백뿐 → 결론 한 문장")
     if kind == "report" and not guide:
         lead = data.get("lead") or ""  # 없으면 스키마 오류(필수)
         if len(sentences(lead)) > M["lead 문장"] or len(lead) > M["lead 글자"]:

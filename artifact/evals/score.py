@@ -11,7 +11,7 @@
   python3 evals/score.py --selftest
 종료: 0 모두 잡고 헛경고 0, 1 놓침이나 헛경고 있음.
 """
-import argparse, json, os, re, subprocess, sys, tempfile
+import argparse, contextlib, io, json, os, re, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL = os.path.dirname(HERE)
@@ -113,7 +113,8 @@ def meaning(src, body, ans):
 
 def agent(a):
     """에이전트가 쓴 결과 채점. data.json(<입력>.json): 렌더 종료 코드, 내용 경고 수, 정답 항목, 금지 문자열, 의미 보존, 출력 크기.
-    --plain이면 스킬 없이 쓴 마크다운(<입력>.md): 글 단위 칸(정답 핵심어·금지 문자열·의미 보존)만, 첫 화면은 첫 「## 」 앞."""
+    --plain이면 스킬 없이 쓴 마크다운(<입력>.md): 글 단위 칸(정답 핵심어·금지 문자열·의미 보존)만, 첫 화면은 첫 「## 」 앞.
+    정답 칸은 「글 x/y」(두 갈래 같은 분모, none과 비교는 이것만)와 「형식 x/y」(guide·단계 수, data.json에만)로 나눠 적는다."""
     answers = json.load(open(os.path.join(HERE, "inputs", "answers.json"), encoding="utf-8"))
     alts = lambda x: x if isinstance(x, list) else [x]  # 정답 칸의 목록은 「이 중 하나」(동의어·바로잡은 숫자)
     rc_all = 0
@@ -127,7 +128,7 @@ def agent(a):
                 continue
             text = open(path, encoding="utf-8").read()
             src = open(os.path.join(HERE, "inputs", name + ".md"), encoding="utf-8").read()
-            need = []
+            need, form = [], []
             if a.plain:
                 rc, warns = "-", "-"
                 first = lead = re.split(r"^## ", text, maxsplit=1, flags=re.M)[0]
@@ -146,10 +147,10 @@ def agent(a):
                 titles = " ".join(s.get("title", "") for s in data.get("sections", []))
                 recs = [d.get("recommend", "") for d in data.get("decisions", [])]
                 if ans.get("guide"):
-                    need.append(("guide: true", data.get("guide") is True))
+                    form.append(("guide: true", data.get("guide") is True))
                 if ans.get("steps_max"):
                     steps = [i for s in data.get("sections", []) for b in s.get("blocks", []) if b.get("type") == "steps" for i in b.get("items", [])]
-                    need.append((f"단계 {ans['steps_max']}개 이하(지금 {len(steps)})", 0 < len(steps) <= ans["steps_max"]))
+                    form.append((f"단계 {ans['steps_max']}개 이하(지금 {len(steps)})", 0 < len(steps) <= ans["steps_max"]))
             need += [("첫 화면 " + "|".join(alts(n)), any(w in first for w in alts(n))) for n in ans.get("first_screen", [])]
             need += [("결론 핵심어 " + "|".join(alts(k)), any(w in lead for w in alts(k))) for k in ans.get("lead_keywords", [])]
             if ans.get("recommend"):  # 추천 글에 이 낱말 중 하나
@@ -158,9 +159,10 @@ def agent(a):
             ok = sum(v for _, v in need)
             banned = [s for s in ans.get("forbidden", []) if s in body]
             new, gone = meaning(src, body, ans)
-            miss = [k for k, v in need if not v]
+            miss = [k for k, v in need + form if not v]
+            score_s = f"글 {ok}/{len(need)}" + (f" · 형식 {sum(v for _, v in form)}/{len(form)}" if form else "")
             keep = f"새 숫자 {len(new)}{' ' + ','.join(new) if new else ''} · 빠진 조건 {len(gone)}{' ' + ','.join(gone) if gone else ''}"
-            print(f"{name} | {'종료 ' + str(rc) if rc != '-' else '-'} | {warns} | {ok}/{len(need)}{' 빠짐: ' + ', '.join(miss) if miss else ''} | "
+            print(f"{name} | {'종료 ' + str(rc) if rc != '-' else '-'} | {warns} | {score_s}{' 빠짐: ' + ', '.join(miss) if miss else ''} | "
                   f"{len(banned)}{' ' + ', '.join(banned) if banned else ''} | {keep} | {len(text)}")
             rc_all |= 1 if (rc not in (0, "-") or miss or banned or new or gone) else 0
     return rc_all
@@ -199,7 +201,12 @@ def triggers(a):
         for i, exp, got in rs:
             print(f"  {i} 기대 {exp}: {', '.join(got) or '기록 없음'}")
     print(f"대상 호출 {hit['대상 호출'][0]}/{hit['대상 호출'][1]}, 혼선 {hit['혼선'][0]}/{hit['혼선'][1]}")
-    return 0
+    empty = sorted(f for f in os.listdir(a.triggers) if f.endswith(".jsonl") and not os.path.getsize(os.path.join(a.triggers, f)))
+    if empty:
+        print(f"실패: 빈 기록 {len(empty)}개(claude -p 실패) {', '.join(empty[:5])}")
+    if not hit["혼선"][1]:
+        print(f"실패: {a.triggers}에 기록이 없다(<id>-<회차>.jsonl)")
+    return 1 if empty or not hit["혼선"][1] else 0
 
 
 def selftest():
@@ -226,6 +233,14 @@ def selftest():
         assert first_skill(log) == "artifact"
         open(log, "w").write('{"message":{"content":[{"type":"text","text":"x"}]}}\n')
         assert first_skill(log) == "없음"
+        e = os.path.join(tmp, "e"); os.mkdir(e)
+        q = lambda: triggers(argparse.Namespace(triggers=e))
+        with contextlib.redirect_stdout(io.StringIO()):
+            assert q() == 1  # 기록 0개는 실패
+            open(os.path.join(e, "n1-1.jsonl"), "w").close()
+            assert q() == 1  # 빈 기록도 실패
+            open(os.path.join(e, "n1-1.jsonl"), "w").write('{"message":{"content":[]}}\n')
+            assert q() == 0
     print("score selftest 통과")
     return 0
 

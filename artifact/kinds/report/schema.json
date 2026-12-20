@@ -9,7 +9,7 @@
     "guide": {"type": "boolean"},
     "meta": {"type": "array", "items": {"type": "object", "required": ["label", "value"], "additionalProperties": false,
       "properties": {"label": {"type": "string"}, "value": {"type": "string"}}}},
-    "lead": {"type": "string"},
+    "lead": {"type": "string", "minLength": 1},
     "stats": {"type": "array", "items": {"type": "object", "required": ["value", "title"], "additionalProperties": false,
       "properties": {"value": {"type": ["string", "number"]}, "title": {"type": "string"}, "text": {"type": "string"}, "tone": {"enum": ["info", "warn", "danger", "ok"]}}}},
     "summary": {"type": "array", "items": {"type": "string"}},

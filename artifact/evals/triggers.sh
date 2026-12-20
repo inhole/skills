@@ -9,6 +9,7 @@ SRC=$1; OUT=$2; N=${3:-3}
 HERE=$(cd "$(dirname "$0")" && pwd)
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
 mkdir -p "$W/.claude/skills" "$OUT"
+OUT=$(cd "$OUT" && pwd)  # 아래에서 $W로 cd하므로 절대 경로로
 for s in artifact design-mockup ui-ux-polish; do cp -R "$SRC/$s" "$W/.claude/skills/"; done
 rm -rf "$W/.claude/skills/artifact/evals"  # 정답·요청 목록을 보지 못하게
 python3 -c 'import json,sys;[print(c["id"]+"\t"+c["prompt"]) for c in json.load(open(sys.argv[1]))["cases"]]' "$HERE/triggers.json" |

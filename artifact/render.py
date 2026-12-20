@@ -626,6 +626,10 @@ def selftest():
         assert "따라 하기 안내" not in run("report", j("g3.json", g), "-o", os.path.join(tmp, "g3.html")).stdout  # guide가 아니면 분량 경고 없음
         r = run("report", j("nl.json", {"title": "t", "sections": [{"title": "s", "blocks": [{"type": "text", "text": "x"}]}]}), "-o", os.path.join(tmp, "nl.html"))
         assert r.returncode == 2 and "lead: 필수" in r.stdout, r.stdout  # 한 줄 결론은 스키마 필수(guide도)
+        r = run("report", j("el.json", {"title": "t", "lead": "", "sections": [{"title": "s", "blocks": [{"type": "text", "text": "x"}]}]}), "-o", os.path.join(tmp, "el.html"))
+        assert r.returncode == 2 and "lead" in r.stdout, r.stdout  # 빈 lead도 오류
+        r = run("report", j("wl.json", {"title": "t", "lead": "  ", "sections": [{"title": "s", "blocks": [{"type": "text", "text": "x"}]}]}), "-o", os.path.join(tmp, "wl.html"))
+        assert "내용(첫 화면) lead: 공백뿐" in r.stdout, r.stdout
         r = run("report", j("st.json", {"title": "t", "lead": "l", "sections": [{"title": "s", "blocks": [{"type": "stats", "items": [{"title": "값 없음"}]}]}]}), "-o", os.path.join(tmp, "st.html"))
         assert r.returncode == 2 and "items[0].value: 필수" in r.stdout, r.stdout
         assert not contract(doc) and not check(doc, len(doc))[0]
