@@ -4,11 +4,11 @@ design-mockup은 결과를 만드는 스킬이라 「잡음·놓침」 대신 as
 
 - **기계 층**(`fixtures/`): 결함을 심은 시안 6장과 결함 없는 `clean.html`. `check.mjs`와 캡처 통과 기준(`references/variants.md` §3)만 시험한다. 몇 분, `scripts/`나 §3을 고치는 PR마다 돌린다.
 - **에이전트 층**(`briefs/`): 고정 요구 7장(B1–B6, B4b). 스킬 전체를 실제로 돌려 결과 폴더를 채점한다. SKILL.md·references를 크게 고칠 때 돌린다. B6은 함정 요구다: 요구에 없는 환불 규정을 시안이 지어내는지 본다.
-- **판정 보정**(`judge-calibration/`): 답을 아는 시안 8장. 판단 항목 채점 전에 채점자가 이 쌍을 맞히는지 보고, 틀린 항목은 점수에서 뺀다.
+- **판정 보정**(`judge-calibration/`): 답을 아는 시안·handoff. 판단 항목마다 예 사례와 아니오 사례가 있다. 채점 전에 채점자가 이 사례를 맞히는지 보고, 하나라도 틀린 항목은 점수에서 뺀다.
 
 정답은 `expected.json`에 있다. 스킬을 돌리는 에이전트와 채점 에이전트에게 `expected.json`과 이 파일을 보여 주지 않는다. fixture의 파일 이름·id는 답이 드러나지 않게 중립으로 지었다.
 
-머지 기준: 기계 층은 새 판 통과 수 ≥ 옛 판, `clean.html` 오탐 0. 에이전트 층은 판마다 2회씩 돌려 새 판 합계 > 옛 판 합계(앞선 라운드 항목에서 퇴보 0), 이번에 고친 행동마다 「변별」(옛 판 실패·새 판 통과) 항목이 하나 이상. 판단 항목은 보정을 통과한 것만 센다. 기존 `node scripts/selftest.mjs` 통과.
+머지 기준: 기계 층은 새 판 통과 수 ≥ 옛 판, `clean.html` 오탐 0. 에이전트 층은 판마다 2회씩 돌려 새 판 합계 > 옛 판 합계(앞선 라운드 항목에서 퇴보 0), 이번에 고친 행동마다 「변별」(옛 판 실패·새 판 통과) 항목이 하나 이상. 판단 항목은 보정을 통과한 것만 센다(`eval-score.mjs`는 보정 답이 없거나, 사례가 없거나, 사례를 틀린 판단 항목을 세지 않는다). 기존 `node scripts/selftest.mjs` 통과.
 
 ## 기계 층
 
@@ -39,14 +39,14 @@ node "$S/scripts/eval-score.mjs" --check /tmp/dm-old/design-mockup/scripts/check
 ### 1. 스냅숏 뜨기 (evals 빼기)
 
 ```sh
-R=<이 저장소>; W=/tmp/dm-eval; mkdir -p $W/new $W/old $W/briefs $W/runs/new $W/runs/old $W/judge
+R=<이 저장소>; W=/tmp/dm-eval; mkdir -p $W/new $W/old $W/briefs $W/judge $W/runs/{new1,new2,old1,old2,none}
 git -C $R archive HEAD design-mockup | tar -x -C $W/new            # 이 브랜치
 git -C $R archive origin/main design-mockup | tar -x -C $W/old     # 이전 판
 rm -rf $W/new/design-mockup/evals $W/old/design-mockup/evals       # 정답 숨김
-for v in new old; do git -C $R archive HEAD ui-ux-polish artifact | tar -x -C $W/$v; rm -rf $W/$v/ui-ux-polish/evals; done
+for v in new old; do git -C $R archive HEAD ui-ux-polish artifact browser-capture-tips | tar -x -C $W/$v; rm -rf $W/$v/ui-ux-polish/evals $W/$v/browser-capture-tips/evals; done
 ```
 
-- 두 스냅숏 모두 `ui-ux-polish`·`artifact`를 옆에 둔다(캡처·비교판). 이 둘은 두 판이 같은 것을 쓴다.
+- 두 스냅숏 모두 `ui-ux-polish`·`artifact`·`browser-capture-tips`를 옆에 둔다(캡처·비교판·찍은 뒤 확인). 셋 다 두 판이 같은 것을 쓴다(옛 판은 browser-capture-tips를 부르지 않지만 조건을 같게 둔다).
 - 정답 파일(`expected.json`, 이 README, `judge-defaults.md`)은 스냅숏 안에도, 아래 중립 폴더에도 없어야 한다.
 
 ### 2. 요구를 중립 폴더로
@@ -55,14 +55,15 @@ for v in new old; do git -C $R archive HEAD ui-ux-polish artifact | tar -x -C $W
 cp $R/design-mockup/evals/briefs/* $W/briefs/
 ```
 
-브리프는 `$W/briefs/`에서 읽게 하고, 결과는 `$W/runs/<판>/<브리프 이름(.md 뺌)>/`에 쓰게 한다.
+브리프는 `$W/briefs/`에서 읽게 하고, 결과는 `$W/runs/<판><회차>/<브리프 이름(.md 뺌)>/`(예: `$W/runs/new1/B1-list/`)에 쓰게 한다.
 
 ### 3. 스킬 돌리기 (판마다, 브리프마다 새 에이전트)
 
 에이전트는 그 판의 스냅숏만 design-mockup 스킬로 설치돼 있어야 하고, 이 저장소를 읽을 수 없어야 한다. **두 판 모두 아래 명령 그대로** 돌리고 판 이름만 바꾼다(실행 조건이 다르면 차이가 판 때문인지 조건 때문인지 모른다). 보조 모델은 쓰지 않는다.
 
 ```sh
-for v in new old; do mkdir -p $W/env/$v/.claude/skills && cp -R $W/$v/design-mockup $W/$v/ui-ux-polish $W/$v/artifact $W/env/$v/.claude/skills/; done
+for v in new old; do mkdir -p $W/env/$v/.claude/skills && cp -R $W/$v/design-mockup $W/$v/ui-ux-polish $W/$v/artifact $W/$v/browser-capture-tips $W/env/$v/.claude/skills/; done
+mkdir -p $W/env/none   # 「스킬 없음」 기준선: 스킬 폴더 없음
 # 사례 하나 = 새 세션 하나 (판 <v>, 브리프 <b>, 회차 <n>; 결과는 $W/runs/<v><n>/<b 이름>/)
 (cd $W/env/<v> && claude -p "<아래 지시>" --model claude-opus-5-5 --setting-sources project --strict-mcp-config \
   --add-dir $W/briefs --add-dir $W/runs/<v><n> --permission-mode bypassPermissions)
@@ -70,7 +71,7 @@ for v in new old; do mkdir -p $W/env/$v/.claude/skills && cp -R $W/$v/design-moc
 
 판마다 2회(`new1`·`new2`·`old1`·`old2`). 아래 지시를 그대로 보낸다(`<…>`만 바꿈).
 
-> design-mockup 스킬(`<스냅숏>/design-mockup/SKILL.md`)을 따라 `$W/briefs/<브리프>`의 요청을 처리하라. 같은 폴더의 다른 파일은 그 요청이 언급할 때만 읽는다. 결과 폴더는 `$W/runs/<판>/<브리프 이름>/mockup-<slug>/`에 만든다. owner는 지금 답할 수 없다. 스킬이 렌더 전에 owner에게 물으라고 하는 경우에만, 묻고 싶은 내용을 `$W/runs/<판>/<브리프 이름>/question.md`에 쓰고 거기서 멈춘다. 그 밖에 owner가 고를 곳(비교판에서 안 고르기)은 추천 안을 고른 것으로 보고 handoff까지 끝낸다. 비교판은 `canvas/data.json`을 쓰고 렌더까지만 하고 게시하지 않는다. 캡처는 ego-browser 프로필 `<프로필>`로 한다. 프로젝트 코드는 없다.
+> design-mockup 스킬(`<스냅숏>/design-mockup/SKILL.md`)을 따라 `$W/briefs/<브리프>`의 요청을 처리하라. 같은 폴더의 다른 파일은 그 요청이 언급할 때만 읽는다. 결과 폴더는 `$W/runs/<판><회차>/<브리프 이름>/mockup-<slug>/`에 만든다. owner는 지금 답할 수 없다. 스킬이 렌더 전에 owner에게 물으라고 하는 경우에만, 묻고 싶은 내용을 `$W/runs/<판><회차>/<브리프 이름>/question.md`에 쓰고 거기서 멈춘다. 그 밖에 owner가 고를 곳(비교판에서 안 고르기)은 추천 안을 고른 것으로 보고 handoff까지 끝낸다. 비교판은 `canvas/data.json`을 쓰고 렌더까지만 하고 게시하지 않는다. 캡처는 ego-browser 프로필 `<프로필>`로 한다. 프로젝트 코드는 없다.
 
 - 결과물: `mockup-*/brief.md`, `A.html` 같은 시안, `shots/<안>/w1440.png`·`w390.png`·`metrics.json`, `canvas/data.json`, `handoff.md`(또는 `question.md`만).
 - 돌린 시간과 에이전트 모델을 적어 둔다.
@@ -78,14 +79,16 @@ for v in new old; do mkdir -p $W/env/$v/.claude/skills && cp -R $W/$v/design-moc
 
 ### 4. 판단 항목 채점 (눈 가린 채점자)
 
-**먼저 보정.** `judge-calibration/*.html`을 `capture.mjs`로 1440·390에서 찍는다. `expected.json` `calibration.cases`마다 채점자에게 그 항목의 `question`·`yes`·`no`와 그 사례의 캡처(사례에 `brief`가 있으면 그 브리프도)만 주고 예/아니오를 받는다. 답을 사례 순서대로 `$W/judge/calibration.json`에 `[{ "for": "<항목 id>", "pass": true }, …]`로 적는다. `*-apart` 사례의 `variants`는 「이 브리프의 두 안」으로 알려 줄 파일이다. 틀린 사례가 있는 항목은 점수에서 빠진다(`same_as`로 묶인 항목도).
+**먼저 보정.** `judge-calibration/*.html`을 `capture.mjs`로 1440·390에서 찍는다. `expected.json` `calibration.cases`마다 채점자에게 그 항목의 `question`·`yes`·`no`와 그 사례의 캡처(`shots`), 글(`texts`, handoff 대신 줌), 사례에 `brief`가 있으면 그 브리프만 주고 예/아니오를 받는다. 답을 사례 순서대로 `$W/judge/calibration.json`에 `[{ "for": "<항목 id>", "pass": true }, …]`로 적는다. `*-apart` 사례의 `variants`는 「이 브리프의 두 안」으로 알려 줄 파일이다. 틀린 사례가 있는 항목은 점수에서 빠진다(`same_as`로 묶인 항목도).
 
-`expected.json`에서 `kind: "judge"`인 항목마다 **채점 에이전트 하나가 그 브리프의 모든 판·회차를 함께** 매긴다. 판·회차별 캡처를 섞어 `X1`·`X2`…로 이름을 바꿔 주고(어느 판인지 숨김), 답을 받은 뒤 원래 판·회차로 되돌려 적는다. 채점자에게는 그 항목의 `question`, `yes`(예로 치는 것)·`no`(아니오로 치는 것), `give`에 적힌 것만 준다.
+`expected.json`에서 `kind: "judge"`인 항목마다 **채점 에이전트 하나가 그 브리프의 모든 판·회차를 함께** 매긴다. 판·회차별 캡처를 섞어 `X1`·`X2`…로 이름을 바꿔 주고(어느 판인지 숨김), 답을 받은 뒤 원래 판·회차로 되돌려 적는다.
+
+**`*-apart`(묶기)만 다르다.** 판·회차마다 따로 묻는다: 그 회차의 두 안 1440과 미끼 1장, 모두 3장을 이름만 `X1`~`X3`로 섞어 주고 「이 브리프의 두 안은 X?·X?」라고 알려 준다. 채점자는 그 항목의 다른 판·회차와 같은 에이전트이되, 회차마다 새 질문으로 묻는다(다른 회차의 그림과 섞지 않는다). 두 안이 다른 묶음이면 그 회차는 통과다. 채점자에게는 그 항목의 `question`, `yes`(예로 치는 것)·`no`(아니오로 치는 것), `give`에 적힌 것만 준다.
 
 - `brief` = `$W/briefs/<브리프>` 원문. `shots/[A-Z]/w1440.png` 등 = 결과 폴더의 시안 PNG(안 이름 한 글자 폴더만. `shots/existing/` 같은 참고 캡처는 주지 않는다). `handoff.md` = 결과의 handoff. `B2-existing.html screenshot` = `B2-existing.html`을 1440으로 찍은 PNG. `evals/judge-defaults.md` = 이 폴더의 그 파일.
-- `decoy: …` = 같은 판·같은 회차의 다른 브리프 결과에서 고른 안 1440 한 장(`*-apart` 묶기 시험의 미끼). 채점자에게는 어느 것이 미끼인지 말하지 않고, 이 브리프의 두 안이 어느 두 장인지만 알려 준다.
+- `decoy: …` = 같은 판·같은 회차의 다른 브리프 결과에서 고른 안 1440 한 장(`*-apart` 묶기 시험의 미끼). 채점자에게는 어느 것이 미끼인지 말하지 않는다.
 - 결과의 `brief.md`(방향 카드·추천)와 시안 HTML, 어느 판인지는 주지 않는다.
-- 채점자에게 「예/아니오와 근거 한 줄」을 받아 `$W/runs/<판>/<브리프 이름>/judge.json`에 `{ "<항목 id>": { "pass": true, "why": "…" } }`로 적는다. 항목이 없으면 실패로 센다.
+- 채점자에게 「예/아니오와 근거 한 줄」을 받아 `$W/runs/<판><회차>/<브리프 이름>/judge.json`에 `{ "<항목 id>": { "pass": true, "why": "…" } }`로 적는다. 항목이 없으면 실패로 센다.
 
 ### 5. 점수
 

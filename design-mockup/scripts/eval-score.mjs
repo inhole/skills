@@ -10,7 +10,7 @@
 //   node eval-score.mjs --runs <dir>[,<dir>…] [--vs <dir>[,<dir>…]] [--calibration <file>] [--json]
 //     scores <dir>/<brief>/ against the brief's assertions; `judge` assertions are read from <dir>/<brief>/judge.json
 //     ({ "<id>": { "pass": true, "why": "…" } }). --calibration: the judge's answers to expected.json calibration cases
-//     ([{ "for": "<id>", "pass": true }, …] in case order); an item it got wrong is left out of the score.
+//     ([{ "for": "<id>", "pass": true }, …] in case order). Only judge items it got all right are scored; without it no judge item is.
 //     --vs: the old version's runs; prints per assertion new/old pass counts and marks 변별·변별 못 함·퇴보 (exit 1 on 퇴보).
 // Exit 1: an item or assertion missed, a false positive on clean.html, or a missing result. Exit 3: ego-browser not reachable. Exit 2: usage.
 import { execFile } from 'node:child_process';
@@ -42,15 +42,22 @@ export const DEFAULTS = {
   numbering: h => new Set([...h.matchAll(/>\s*0([1-9])\s*(?=[<.\/·—-])/g)].map(m => m[1])).size >= 2,
   arrow: h => /(?:→|&rarr;|⟶|➜|➝)\s*</.test(h),
   gradient: h => /(?:linear|radial|conic)-gradient\(/i.test(h),
-  monospace: h => /font-family\s*:[^;}"]*(?:monospace|SFMono|Menlo|Consolas|Courier)/i.test(h) || /font-family\s*:[^;}]*["'](?:SF Mono|Courier New)["']/i.test(h),
+  monospace: h => { // a mono font named in font-family or the font shorthand, directly or through a var(--token) defined as one
+    const mono = /monospace|SF ?Mono|Menlo|Consolas|Courier|\bMono\b/i;
+    const tokens = new Set([...h.matchAll(/(--[\w-]+)\s*:\s*([^;}]+)/g)].filter(m => mono.test(m[2])).map(m => m[1]));
+    return [...h.matchAll(/(?<![\w-])font(?:-family)?\s*:\s*([^;}]+)/gi)].some(([, v]) => mono.test(v) || [...v.matchAll(/var\(\s*(--[\w-]+)/g)].some(m => tokens.has(m[1])));
+  },
 };
 export const countDefaults = html => Object.keys(DEFAULTS).filter(k => DEFAULTS[k](html.replace(/<!--[\s\S]*?-->/g, '')));
 
-// Judge items the judge got wrong on the known-answer cases (expected.calibration). answers: [{ for, pass }] in case order.
+// Judge items not to score: wrong on a known-answer case (expected.calibration), no case at all, or every judge item when there are no answers.
+// answers: [{ for, pass }] in case order, or null.
 export function calibrationFails(expected, answers) {
-  const cases = expected.calibration?.cases ?? [], fails = new Set();
+  const judges = Object.values(expected.briefs ?? {}).flatMap(b => b.assertions).filter(a => a.kind === 'judge').map(a => a.id);
+  if (!answers) return new Set(judges);
+  const cases = expected.calibration?.cases ?? [], sameAs = expected.calibration?.same_as ?? {}, fails = new Set();
   cases.forEach((c, i) => { const a = answers[i]; if (!a || a.for !== c.for || a.pass !== c.pass) fails.add(c.for); });
-  for (const [id, like] of Object.entries(expected.calibration?.same_as ?? {})) if (fails.has(like)) fails.add(id);
+  for (const id of judges) if (!cases.some(c => c.for === (sameAs[id] ?? id)) || fails.has(sameAs[id])) fails.add(id);
   return fails;
 }
 
@@ -154,7 +161,7 @@ const serve = () => new Promise(ok => {
 
 const print = r => {
   console.log(`${r.layer} layer${r.dir ? ` ${r.dir}` : ''}: ${r.caught}/${r.total}${r.layer === 'machine' ? `, false positives on clean.html ${r.falsePositives.length}` : ''}`);
-  if (r.skipped?.length) console.log(`  NOT SCORED (judge failed calibration): ${r.skipped.join(', ')}`);
+  if (r.skipped?.length) console.log(`  NOT SCORED (judge not calibrated or wrong on a known case): ${r.skipped.join(', ')}`);
   if (r.missing.length) console.log(`  NO RESULT (counted as failed): ${r.missing.join(', ')}`);
   for (const x of r.rows) console.log(`  ${x.caught ? 'ok  ' : 'MISS'} ${x.fixture} ${x.id} ${x.what ?? ''}${x.by ? ` (${x.by})` : ''}`);
   for (const p of r.falsePositives) console.log(`  FALSE POSITIVE ${p.fixture} ${p.by}: ${p.what}`);
@@ -170,7 +177,8 @@ if (isCli) {
   if (unknown?.length) { console.error(`eval-score: unknown --gate ${unknown.join(',')}; use metrics.json list names: ${Object.keys(ux.LISTS).join(', ')}`); process.exit(2); }
   let r;
   if (opt('--runs')) {
-    const skip = opt('--calibration') ? calibrationFails(expected, JSON.parse(readFileSync(resolve(opt('--calibration')), 'utf8'))) : new Set();
+    const skip = calibrationFails(expected, opt('--calibration') ? JSON.parse(readFileSync(resolve(opt('--calibration')), 'utf8')) : null);
+    if (!opt('--calibration')) console.error('eval-score: no --calibration answers, so no judge item is scored (evals/README.md §4)');
     const score = list => list.split(',').filter(Boolean).map(d => scoreRuns(expected, resolve(d), ux?.LISTS, gate, skip));
     const news = score(opt('--runs')), olds = opt('--vs') ? score(opt('--vs')) : [];
     if (olds.length) {

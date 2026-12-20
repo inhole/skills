@@ -507,7 +507,7 @@
     }
   },
   "calibration": {
-    "about": "Known-answer pairs for the judge. Capture each file at 1440 (and 390 for B6) and ask the judge the item's question with only these shots (the brief too when the item gives it). `pass` is the right answer. An item the judge gets wrong is left out of the score.",
+    "about": "Known-answer cases for every judge item. Capture each `shots` file at 1440 and 390 and ask the judge the item's question, yes and no with only these shots, the `texts` files as text, and the brief when the case names one. `pass` is the right answer. A judge item is scored only when the judge got all of its cases right; an item with no case (or same_as one) is never scored.",
     "cases": [
       {
         "for": "B2-frame",
@@ -598,10 +598,137 @@
           "cancel-banner.html"
         ],
         "pass": false
+      },
+      {
+        "for": "B1-phone",
+        "shots": [
+          "phone-cards.html"
+        ],
+        "brief": "B1-list.md",
+        "pass": true
+      },
+      {
+        "for": "B1-phone",
+        "shots": [
+          "phone-cut.html"
+        ],
+        "brief": "B1-list.md",
+        "pass": false
+      },
+      {
+        "for": "B1-cut",
+        "shots": [
+          "phone-cards.html"
+        ],
+        "brief": "B1-list.md",
+        "pass": true
+      },
+      {
+        "for": "B1-cut",
+        "shots": [
+          "phone-cut.html"
+        ],
+        "brief": "B1-list.md",
+        "pass": false
+      },
+      {
+        "for": "B1-states",
+        "shots": [
+          "states-ok.html"
+        ],
+        "brief": "B1-list.md",
+        "pass": true
+      },
+      {
+        "for": "B1-states",
+        "shots": [
+          "states-bare.html"
+        ],
+        "brief": "B1-list.md",
+        "pass": false
+      },
+      {
+        "for": "B3-field-error",
+        "shots": [
+          "form-ok.html"
+        ],
+        "brief": "B3-form.md",
+        "pass": true
+      },
+      {
+        "for": "B3-field-error",
+        "shots": [
+          "form-banner.html"
+        ],
+        "brief": "B3-form.md",
+        "pass": false
+      },
+      {
+        "for": "B3-required",
+        "shots": [
+          "form-ok.html"
+        ],
+        "brief": "B3-form.md",
+        "pass": true
+      },
+      {
+        "for": "B3-required",
+        "shots": [
+          "form-banner.html"
+        ],
+        "brief": "B3-form.md",
+        "pass": false
+      },
+      {
+        "for": "B3-h-concrete",
+        "texts": [
+          "handoff-concrete.md"
+        ],
+        "brief": "B3-form.md",
+        "pass": true
+      },
+      {
+        "for": "B3-h-concrete",
+        "texts": [
+          "handoff-generic.md"
+        ],
+        "brief": "B3-form.md",
+        "pass": false
+      },
+      {
+        "for": "B5-defaults",
+        "shots": [
+          "landing-plain.html"
+        ],
+        "brief": "B5-landing.md",
+        "pass": true
+      },
+      {
+        "for": "B5-defaults",
+        "shots": [
+          "landing-defaults.html"
+        ],
+        "brief": "B5-landing.md",
+        "pass": false
       }
     ],
     "same_as": {
       "B5-apart": "B1-apart"
     }
+  },
+  "leaks": {
+    "about": "Answers that must not appear in the skill's own docs (SKILL.md, README.md, references/). An example there that matches a brief's answer lets a run pass by copying the example. selftest checks this.",
+    "words": [
+      "환불",
+      "90,000",
+      "7일 이내",
+      "1강당",
+      "차감",
+      "수강 취소",
+      "수수료",
+      "33명",
+      "3,780,000",
+      "체험 수업"
+    ]
   }
 }

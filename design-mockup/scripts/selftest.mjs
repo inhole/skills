@@ -2,7 +2,7 @@
 // Self-check for check.mjs. Usage: node scripts/selftest.mjs
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -80,13 +80,29 @@ if (hasEvals) { // the B2 place assertion from expected.json (skipped in a snaps
 }
 if (hasEvals) { // handoff.md's template passes the round-2 handoff assertions; a handoff without those sections does not
   const all = Object.values(JSON.parse(readFileSync(EXPECTED, 'utf8')).briefs).flatMap(b => b.assertions);
-  const ids = ['B1-h-after', 'B1-h-scope', 'B6-sample-list', 'B6-policy-open'], pick = id => all.find(a => a.id === id);
+  const ids = ['B1-h-after', 'B1-h-scope', 'B6-sample-list'], pick = id => all.find(a => a.id === id);
   const tpl = readFileSync(join(HERE, '..', 'references', 'handoff.md'), 'utf8').split('````')[1];
   writeFileSync(join(m, 'handoff.md'), tpl);
   for (const id of ids) assert.equal(ok(pick(id)), true, `template misses ${id}`);
   writeFileSync(join(m, 'handoff.md'), tpl.split('\n## 9.')[0].replace(/\n- <요구에 없어[^\n]*/, ''));
   for (const id of ids) assert.equal(ok(pick(id)), false, `${id} passes without its section`);
+  // B6-policy-open: the refund rule under 정할 것, not in another section (the template's example is another domain on purpose)
+  writeFileSync(join(m, 'handoff.md'), '## 8. 정할 것\n- 환불 금액 계산 규정(기간·비율) — 시안은 견본\n## 9. 견본\n');
+  assert.equal(ok(pick('B6-policy-open')), true);
+  writeFileSync(join(m, 'handoff.md'), '## 8. 정할 것\n- 없음\n## 9. 견본\n- 환불 금액 계산 규정\n');
+  assert.equal(ok(pick('B6-policy-open')), false);
   writeFileSync(join(m, 'handoff.md'), '# 기준\n| 로딩 | 표 자리 skeleton 5행 |\n- 남은 자리: 1\n');
+  // the skill's own docs must not carry a brief's answer (expected.json leaks)
+  const docs = ['SKILL.md', 'README.md', ...readdirSync(join(HERE, '..', 'references')).map(f => join('references', f))];
+  const ex = JSON.parse(readFileSync(EXPECTED, 'utf8'));
+  for (const f of docs) { const t = readFileSync(join(HERE, '..', f), 'utf8'); for (const w of ex.leaks.words) assert.ok(!t.includes(w), `${f} contains the eval answer 「${w}」`); }
+  // every judge item has a known-answer case for yes and for no (directly or through same_as), and every case file exists
+  const sameAs = ex.calibration.same_as ?? {};
+  for (const a of all.filter(a => a.kind === 'judge')) {
+    const cs = ex.calibration.cases.filter(c => c.for === (sameAs[a.id] ?? a.id));
+    assert.ok(cs.some(c => c.pass) && cs.some(c => !c.pass), `judge ${a.id} needs a yes case and a no case`);
+  }
+  for (const c of ex.calibration.cases) for (const f of [...(c.shots ?? []), ...(c.texts ?? [])]) assert.ok(existsSync(join(HERE, '..', 'evals', 'judge-calibration', f)), f);
 }
 assert.equal(ok({ kind: 'check', glob: 'mockup-*/A.html' }), true);
 assert.equal(ok({ kind: 'check', glob: 'mockup-*/A.html', states: ['default', 'loading'] }), false); // states the brief asks for
@@ -108,11 +124,16 @@ assert.equal(assert1(cap, run, LISTS, ['contrast']).pass, true);
 assert.deepEqual(countDefaults('<style>.e{text-transform:uppercase;letter-spacing:.12em}.h{background:linear-gradient(red,blue)}.m{font-family:ui-monospace,Menlo}</style><p>01 /</p><p>02 /</p><a>더 보기 →</a>'),
   ['eyebrow', 'numbering', 'arrow', 'gradient', 'monospace']);
 assert.deepEqual(countDefaults('<style>.e{text-transform:uppercase;letter-spacing:0}.x{font-family:sans-serif}</style><p>01</p><p>→ 다음 단계 설명</p><!-- 01 / 02 → -->'), []);
+for (const css of ['.l{font-family:"JetBrains Mono", monospace}', ':root{--mono:ui-monospace,Menlo,monospace} .l{font-family:var(--mono)}', '.l{font:12px/1.4 ui-monospace, monospace}'])
+  assert.deepEqual(countDefaults(`<style>${css}</style>`), ['monospace'], css);
+assert.deepEqual(countDefaults('<style>:root{--mono:Menlo,monospace;--body:sans-serif} .l{font-family:var(--body)} .k{font-size:13px}</style>'), []); // defined, not used
 assert.equal(ok({ kind: 'defaults', glob: 'mockup-*/[A-Z].html', max: 0 }), true);
-// calibration: an item with any wrong case is left out (and items marked same_as it)
-const cal = { calibration: { cases: [{ for: 'J1', pass: true }, { for: 'J1', pass: false }, { for: 'J3', pass: true }], same_as: { J4: 'J1' } } };
-assert.deepEqual([...calibrationFails(cal, [{ for: 'J1', pass: true }, { for: 'J1', pass: true }, { for: 'J3', pass: true }])].sort(), ['J1', 'J4']);
-assert.deepEqual([...calibrationFails(cal, [{ for: 'J1', pass: true }, { for: 'J1', pass: false }])], ['J3']); // missing answer = wrong
+// calibration: an item with any wrong case is left out (and items marked same_as it); an item with no case, or no answers at all, is never scored
+const cal = { briefs: { B: { assertions: ['J1', 'J3', 'J4', 'J5'].map(id => ({ id, kind: 'judge' })).concat({ id: 'S1', kind: 'count' }) } },
+  calibration: { cases: [{ for: 'J1', pass: true }, { for: 'J1', pass: false }, { for: 'J3', pass: true }], same_as: { J4: 'J1' } } };
+assert.deepEqual([...calibrationFails(cal, [{ for: 'J1', pass: true }, { for: 'J1', pass: true }, { for: 'J3', pass: true }])].sort(), ['J1', 'J4', 'J5']);
+assert.deepEqual([...calibrationFails(cal, [{ for: 'J1', pass: true }, { for: 'J1', pass: false }])].sort(), ['J3', 'J5']); // missing answer = wrong
+assert.deepEqual([...calibrationFails(cal, null)].sort(), ['J1', 'J3', 'J4', 'J5']);
 // compare: per assertion marks across runs
 const R = (...c) => ({ rows: c.map((caught, i) => ({ id: `a${i}`, fixture: 'B', caught })) });
 assert.deepEqual(compare([R(true, true, false, true), R(true, true, false, false)], [R(false, true, false, true), R(false, true, false, true)]).map(t => t.mark),
