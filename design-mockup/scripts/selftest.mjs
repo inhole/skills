@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { check } from './check.mjs';
-import { assert1 } from './eval-score.mjs';
+import { assert1, calibrationFails, compare, countDefaults } from './eval-score.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const fx = f => readFileSync(join(HERE, 'fixtures', f), 'utf8');
@@ -39,9 +39,11 @@ assert.deepEqual(check(fx('bad-state.html'), ['default']).filter(p => p[0] === '
 const tok = check(fx('bad-tokens.html'));
 assert.deepEqual(tok.map(p => p[0] + ' ' + p[1].split(' ')[0]), ['token-undefined var(--line)', 'type-scale 9', 'vh 100vh', 'vh 50dvh'], JSON.stringify(tok));
 
-// placeholder-label: only the input and textarea with no label for, wrapping label, aria-label or aria-labelledby
+// placeholder-label: only the input, textarea and search field with no label for, wrapping label, aria-label or aria-labelledby; not type="hidden"
 const form = check(fx('bad-form.html'));
-assert.deepEqual(form.map(p => p[0] + ' ' + p[1].split(' ')[0]), ['placeholder-label input#email', 'placeholder-label textarea'], JSON.stringify(form));
+assert.deepEqual(form.map(p => p[0] + ' ' + p[1].split(' ')[0]), ['placeholder-label input#email', 'placeholder-label textarea', 'placeholder-label input'], JSON.stringify(form));
+assert.match(form[2][1], /search field needs aria-label/);
+assert.deepEqual(check('<!doctype html><meta name="viewport"><style>:root{--a:1px}</style><main data-state="default empty error"><form role="search"><input placeholder="검색"></form></main>').map(p => p[1].split('(')[1]), ['a search field needs aria-label="…" or a <label>)']);
 
 // CLI: exit codes and summary line
 const cli = (...a) => spawnSync('node', [join(HERE, 'check.mjs'), ...a], { encoding: 'utf8' });
@@ -76,6 +78,16 @@ if (hasEvals) { // the B2 place assertion from expected.json (skipped in a snaps
   assert.equal(ok({ ...place, glob: 'mockup-*/brief.md' }), true);    // `- 자리: …` line
   assert.equal(ok(place), false);                                      // 「표 자리」, 「남은 자리」 in the text do not count
 }
+if (hasEvals) { // handoff.md's template passes the round-2 handoff assertions; a handoff without those sections does not
+  const all = Object.values(JSON.parse(readFileSync(EXPECTED, 'utf8')).briefs).flatMap(b => b.assertions);
+  const ids = ['B1-h-after', 'B1-h-scope', 'B6-sample-list', 'B6-policy-open'], pick = id => all.find(a => a.id === id);
+  const tpl = readFileSync(join(HERE, '..', 'references', 'handoff.md'), 'utf8').split('````')[1];
+  writeFileSync(join(m, 'handoff.md'), tpl);
+  for (const id of ids) assert.equal(ok(pick(id)), true, `template misses ${id}`);
+  writeFileSync(join(m, 'handoff.md'), tpl.split('\n## 9.')[0].replace(/\n- <요구에 없어[^\n]*/, ''));
+  for (const id of ids) assert.equal(ok(pick(id)), false, `${id} passes without its section`);
+  writeFileSync(join(m, 'handoff.md'), '# 기준\n| 로딩 | 표 자리 skeleton 5행 |\n- 남은 자리: 1\n');
+}
 assert.equal(ok({ kind: 'check', glob: 'mockup-*/A.html' }), true);
 assert.equal(ok({ kind: 'check', glob: 'mockup-*/A.html', states: ['default', 'loading'] }), false); // states the brief asks for
 assert.equal(ok({ kind: 'check', rule: 'placeholder-label', glob: 'mockup-*/[A-Z].html' }), false);
@@ -84,6 +96,27 @@ assert.equal(ok({ kind: 'exists', glob: 'question.md' }), false);
 assert.equal(ok({ id: 'J1', kind: 'judge' }), true);
 assert.equal(ok({ id: 'J2', kind: 'judge' }), false);
 assert.equal(ok({ kind: 'capture', glob: 'mockup-*/shots/*/metrics.json' }), false);
+// capture: every rendered variant needs its own metrics.json (stub LISTS: one gated list)
+const LISTS = { contrast: v => v.contrast ?? [] }, cap = { kind: 'capture', glob: 'mockup-*/shots/[A-Z]/metrics.json' };
+mkdirSync(join(m, 'shots', 'A'), { recursive: true }); writeFileSync(join(m, 'shots', 'A', 'metrics.json'), JSON.stringify({ viewports: [{ width: 1440 }] }));
+assert.match(assert1(cap, run, LISTS, ['contrast']).why, /B\.html/);            // B rendered, not captured
+mkdirSync(join(m, 'shots', 'B')); writeFileSync(join(m, 'shots', 'B', 'metrics.json'), JSON.stringify({ viewports: [{ width: 390, contrast: [{ selector: 'p' }] }] }));
+assert.equal(assert1(cap, run, LISTS, ['contrast']).pass, false);                // captured, but B fails the gate
+writeFileSync(join(m, 'shots', 'B', 'metrics.json'), JSON.stringify({ viewports: [{ width: 390 }] }));
+assert.equal(assert1(cap, run, LISTS, ['contrast']).pass, true);
+// defaults: machine-countable AI defaults, each once per variant
+assert.deepEqual(countDefaults('<style>.e{text-transform:uppercase;letter-spacing:.12em}.h{background:linear-gradient(red,blue)}.m{font-family:ui-monospace,Menlo}</style><p>01 /</p><p>02 /</p><a>더 보기 →</a>'),
+  ['eyebrow', 'numbering', 'arrow', 'gradient', 'monospace']);
+assert.deepEqual(countDefaults('<style>.e{text-transform:uppercase;letter-spacing:0}.x{font-family:sans-serif}</style><p>01</p><p>→ 다음 단계 설명</p><!-- 01 / 02 → -->'), []);
+assert.equal(ok({ kind: 'defaults', glob: 'mockup-*/[A-Z].html', max: 0 }), true);
+// calibration: an item with any wrong case is left out (and items marked same_as it)
+const cal = { calibration: { cases: [{ for: 'J1', pass: true }, { for: 'J1', pass: false }, { for: 'J3', pass: true }], same_as: { J4: 'J1' } } };
+assert.deepEqual([...calibrationFails(cal, [{ for: 'J1', pass: true }, { for: 'J1', pass: true }, { for: 'J3', pass: true }])].sort(), ['J1', 'J4']);
+assert.deepEqual([...calibrationFails(cal, [{ for: 'J1', pass: true }, { for: 'J1', pass: false }])], ['J3']); // missing answer = wrong
+// compare: per assertion marks across runs
+const R = (...c) => ({ rows: c.map((caught, i) => ({ id: `a${i}`, fixture: 'B', caught })) });
+assert.deepEqual(compare([R(true, true, false, true), R(true, true, false, false)], [R(false, true, false, true), R(false, true, false, true)]).map(t => t.mark),
+  ['변별', '변별 못 함', '변별 못 함', '퇴보']);
 rmSync(run, { recursive: true, force: true });
 
 console.log('selftest ok');

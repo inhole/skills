@@ -1,0 +1,20 @@
+<!doctype html>
+<!-- cancel-banner.html -->
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>수강 취소</title>
+<style>
+:root { --bg: #ffffff; --surface: #f6f8fa; --text: #1f2328; --muted: #59636e; --line: #d1d9e0; --accent: #0969da; --on-accent: #ffffff; --warn-bg: #fff8c5; --warn: #7d4e00; --danger: #c42b2b; --danger-bg: #fdecec; --radius: 6px; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.5 -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; color: var(--text); background: var(--bg); }
+h1 { font-size: 20px; margin: 0 0 16px; }
+.btn { background: var(--accent); color: var(--on-accent); border: 0; border-radius: var(--radius); padding: 8px 16px; font-size: 15px; }
+.muted { color: var(--muted); font-size: 13px; }
+table { width: 100%; border-collapse: collapse; } th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); }
+.badge { background: var(--warn-bg); color: var(--warn); border-radius: var(--radius); padding: 2px 8px; font-size: 13px; }
+.wrap { max-width: 480px; margin: 0 auto; padding: 24px 16px; display: grid; gap: 16px; } .card { background: var(--surface); border-radius: var(--radius); padding: 16px; display: grid; gap: 4px; } .row { display: flex; justify-content: space-between; } .big { font-size: 20px; font-weight: 700; } fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; } textarea { width: 100%; min-height: 80px; } .banner { background: var(--warn-bg); color: var(--warn); padding: 8px 16px; text-align: center; font-weight: 600; }
+</style></head><body>
+<div class="banner">견본 화면 · 금액은 예시입니다</div><main class="wrap" data-state="default"><h1>수강 취소 · 환불 신청</h1>
+<div class="card"><b>기초 회화 저녁반</b><div class="row"><span class="muted">결제일</span><span>2026-11-03</span></div><div class="row"><span class="muted">결제 금액</span><span>120,000원</span></div><div class="row"><span class="muted">들은 강의</span><span>3강 / 12강</span></div></div>
+<div class="card"><span class="muted">환불 예정 금액</span><span class="big" data-sample>90,000원</span></div>
+<fieldset><legend>취소 사유 (선택)</legend><label><input type="radio" name="r"> 일정이 맞지 않음</label><label><input type="radio" name="r"> 내용이 기대와 다름</label><label><input type="radio" name="r"> 기타</label></fieldset>
+<label for="memo">남길 말 (선택)</label><textarea id="memo"></textarea>
+<button class="btn">환불 신청</button></main></body></html>

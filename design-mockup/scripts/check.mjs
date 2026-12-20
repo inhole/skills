@@ -48,11 +48,14 @@ export function check(html, states = ['default', 'empty', 'error']) {
   // 2d. vh units: a full-page capture grows with the viewport height, so 100vh boxes come out as empty space (variants.md §3).
   for (const m of decls.replace(/"[^"]*"|'[^']*'/g, '').matchAll(/(?<![\w.-])\d*\.?\d+[dsl]?vh\b/gi)) out.push(['vh', `${m[0]} (use content height or px)`]);
   // 2e. Inputs labelled only by placeholder: the hint disappears on typing and the mockup's markup tends to be copied into code.
+  //     A search field needs a name too (aria-label is enough, WCAG 4.1.2); type="hidden" is never shown, so it is skipped.
   const labelFor = new Set([...doc.matchAll(/<label\b[^>]*\sfor\s*=\s*["']?([^"'\s>]+)/gi)].map(m => m[1]));
   for (const m of doc.matchAll(/<(input|textarea)\b[^>]*\splaceholder\s*=[^>]*>/gi)) {
     const tag = m[0], id = tag.match(/\sid\s*=\s*["']?([^"'\s>]+)/i)?.[1], before = doc.slice(0, m.index);
+    if (/\stype\s*=\s*["']?hidden\b/i.test(tag)) continue;
+    const search = /\stype\s*=\s*["']?search\b/i.test(tag) || /<[a-z][^>]*\srole\s*=\s*["']?search\b[^>]*>(?![\s\S]*<\/(?:form|div|section|search)>)[\s\S]*$/i.test(before);
     const wrapped = before.search(/<label\b[^>]*>(?![\s\S]*<\/label>)[\s\S]*$/i) >= 0;
-    if (!/\saria-label(?:ledby)?\s*=/i.test(tag) && !(id && labelFor.has(id)) && !wrapped) out.push(['placeholder-label', `${m[1].toLowerCase()}${id ? '#' + id : ''} has only a placeholder (add <label for> or wrap it in <label>)`]);
+    if (!/\saria-label(?:ledby)?\s*=/i.test(tag) && !(id && labelFor.has(id)) && !wrapped) out.push(['placeholder-label', `${m[1].toLowerCase()}${id ? '#' + id : ''} has only a placeholder (${search ? 'a search field needs aria-label="…" or a <label>' : 'add <label for> or wrap it in <label>'})`]);
   }
   // 3. Required states: data-state="<name>" on an element (one element may list several, space-separated).
   const have = new Set([...doc.matchAll(/<[a-z][^>]*\sdata-state\s*=\s*["']([^"']+)["']/gi)].flatMap(m => m[1].split(/\s+/)));
