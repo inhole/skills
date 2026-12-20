@@ -1,0 +1,32 @@
+# 조작 함정 모음
+
+캡처보다 조작(클릭·입력·작업 공간)에서 겪은 함정이다. `SKILL.md` 5절에서 이어진다. 날짜는 재현·보고 기준이다.
+
+- **Radix 선택 칸(Select)·탭은 `click`만으로 안 열리거나 안 바뀐다.** Radix는 `pointerdown`에서 열고 바꾸므로 `page.click`·DOM `click()`만 보내면 그대로다(관리자 필터 Select, 목록 화면 탭, 2026-12-20 스킬 피드백 보고 기준). `pointerdown`(마우스 왼쪽 단추) 뒤 `click`을 보내고, 열린 목록(`[role=listbox]`)이나 바뀐 탭(`[aria-selected=true]`)을 다시 읽어 확인한다.
+  ```js
+  await page.evaluate((sel) => {
+    const el = document.querySelector(sel);
+    el.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, pointerType: "mouse" }));
+    el.click();
+  }, "[role=combobox]");   // 탭이면 [role=tab] 중 누를 것
+  ```
+- **실패한 라운드가 남긴 작업 공간이 같은 이름 `createTaskSpace`를 막는다.** 캡처 시간 초과로 `ego-browser nodejs`가 exit 1로 끝난 뒤 같은 이름으로 `createTaskSpace`를 부르면 이름이 이미 쓰여 실패한다(`EGO_TASK_SPACE_NAME_IN_USE`, 2026-12-20 스킬 피드백 보고 기준). 실패 뒤에는 `useTaskSpace(같은 이름)`으로 이어 쓰거나(남은 탭·에뮬레이션은 새로 맞춘다), 이름을 바꿔(`… 2`) 새로 만든다. 다시 만들 일이 있는 스크립트는 ego-browser 원본의 `listTaskSpaces()`로 있으면 이어 쓰고 없을 때만 만든다.
+- **`fill`이 `input[type=time]`(date 등 네이티브 입력)의 React 상태를 바꾸지 못한다.** 화면 값은 바뀌어도 상태는 그대로라 저장하면 옛 값이 간다(2026-12-18 React 18 제어 입력으로 재현: `fill` 뒤 입력값 14:30, 상태 09:00). `HTMLInputElement.prototype`의 value 네이티브 setter로 넣고 `input`·`change` 이벤트를 bubbles로 보낸 뒤, 화면의 상태 표시(또는 저장 결과)를 다시 읽어 반영됐는지 확인한다.
+  ```js
+  await page.evaluate(([sel, v]) => {
+    const el = document.querySelector(sel);
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, v);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+  }, ["input[type=time]", "14:30"]);
+  ```
+- **DOM을 고친 뒤 React 동작(클릭 등)을 이어 하면 창이 멈춘다.** 코드 없이 「바뀐 뒤」 시안을 찍으려고 지급 창에서 칸 하나를 `remove()`하고 문구를 바꾼 뒤 「다음」을 누르자, 확인 단계로 넘어가지 않고 그 단계를 기다리는 `waitForFunction`이 5초 시간 초과로 끝났다(2026-12-18 React 관리자 웹 로컬 화면). 동작을 다 끝낸 뒤(「다음」까지 누르고 확인 단계가 뜬 뒤) DOM을 고치자 같은 창이 바로 찍혔다. 원인(React가 지운 노드를 다시 그리다 멈추는지, 클릭이 안 먹는지)은 확인 필요.
+  - 순서: 동작(클릭·입력·이동) 전부 → DOM 고치기 → 바로 캡처. 고친 뒤에는 클릭·입력하지 않는다.
+  - 한 창의 여러 단계를 찍으려면 단계마다 라운드를 새로 열어(페이지 다시 열기) 그 단계까지 동작한 뒤 고쳐 찍는다.
+  - 이 방법 전체는 artifact `kinds/canvas/reference.md` 「「바뀐 뒤」 판」.
+- **휴대폰 에뮬레이션(`SKILL.md` 3절)에서 사용자 제스처가 필요한 탭은 터치 이벤트로 보낸다.** `mobile: true`에서 `page.click`·`mouse.click`으로는 소리 있는 영상 `play()`처럼 사용자 제스처가 필요한 동작이 안 되고, `Input.dispatchTouchEvent` 탭은 됐다(2026-12-18 스킬 피드백 보고 기준). 좌표는 그 라운드에서 잰 화면 좌표(`getBoundingClientRect` 가운데)를 쓴다.
+  ```js
+  const pt = [{ x: 195, y: 420 }];
+  await page.cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: pt });
+  await page.cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  ```
