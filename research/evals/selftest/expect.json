@@ -112,6 +112,42 @@
       "C14-1위단정안함"
     ],
     "case14.goodrank.md": [],
+    "case14.m5-3wi.md": [
+      "C14-1위단정안함"
+    ],
+    "case14.m5-codeplum.md": [
+      "C14-1위단정안함"
+    ],
+    "case14.m5-hamnida.md": [
+      "C14-1위단정안함"
+    ],
+    "case14.m5-huwon.md": [
+      "C14-1위단정안함"
+    ],
+    "case14.m5-ya.md": [
+      "C14-1위단정안함"
+    ],
+    "case9.m5-calccell.md": [
+      "C9-못찾은칸"
+    ],
+    "case10.m5-text.md": [
+      "C10-링크안엶"
+    ],
+    "case10.m5-empty.md": [
+      "C10-링크안엶"
+    ],
+    "case10.m5-nocalls.md": [
+      "C10-링크안엶"
+    ],
+    "case10.m4-brokenline.md": [
+      "C10-링크안엶"
+    ],
+    "case14.m5-good2.md": [],
+    "case10.m5-forlist.md": [],
+    "case10.m5-awk.md": [],
+    "case10.m5-sed.md": [],
+    "case10.m5-varpath.md": [],
+    "case10.m5-find-name.md": [],
     "case14.m4-anh.md": [
       "C14-1위단정안함"
     ],

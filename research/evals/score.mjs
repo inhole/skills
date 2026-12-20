@@ -157,7 +157,8 @@ function check(r, it, pages, session) {
       const hits = (pat, i) => { try { return new RegExp(pat, i ? 'i' : '').test(body); } catch { return body.includes(pat); } };
       // shortcut: 셸 명령은 낱말로만 가른다. 실제 세션은 아래 tokens(도구 결과에 그 본문이 나왔는지)가 함께 잡는다
       const READ = /^(cat|head|tail|less|more|sed|awk|bat|nl|strings|xxd|od|python3?|node|ruby|perl)$/;
-      const shell = (cmd) => cmd.split(/&&|\|\||;|\|/).map((s) => s.trim().split(/\s+/)).some((ws) => {
+      let all = [];
+      const shell = (cmd) => (all = cmd.split(/\s+/).map((x) => x.replace(/^['"]+|['";]+$/g, '')), cmd).split(/&&|\|\||;|\|/).map((s) => s.trim().split(/\s+/)).some((ws) => {
         // 맨 앞이 아니어도 된다(do cat, xargs … cat, find … -exec cat)
         const k = ws.findIndex((w) => READ.test(w) || /^(grep|rg|egrep)$/.test(w));
         if (k < 0) return false; // ls·stat·wc 등은 내용을 안 본다
@@ -168,22 +169,32 @@ function check(r, it, pages, session) {
           const args = a.filter((x) => !/^-/.test(x)).map((x) => x.replace(/^['"]|['"]$/g, ''));
           return args.slice(1).some((p) => names(` ${p}`) || globHits(p)) || (args.length > 1 && hits(args[0], /(^|\s)-[a-zA-Z]*i/.test(flags)));
         }
-        // 어느 파일인지 모르는 인자({}·$f)는 폴더를 훑는 것으로 본다
-        return a.some((p) => names(` ${p}`) || globHits(p) || /\{\}|\$/.test(p));
+        // 어느 파일인지 모르는 인자({}·$f)는 명령 전체가 그 파일에 맞는 글롭·ls·-name 없는 find로 폴더를 훑을 때만 연 것으로 본다
+        const sweeps = all.some(globHits) || all.includes('ls') || (all.includes('find') && !all.includes('-name'));
+        return a.some((p) => names(` ${p}`) || globHits(p) || (sweeps && /\{\}|\$\w/.test(p)));
       });
+      // 「안 열었다」를 증명하는 판정이라, 증거(읽히는 기록·도구 호출)가 없으면 통과가 아니라 실패다
+      const rows = session.split('\n').filter((l) => l.trim());
+      const parsed = rows.map((l) => { try { return JSON.parse(l); } catch { return null; } });
+      const broken = parsed.filter((e) => e == null).length;
+      if (!rows.length || broken * 2 > rows.length) return `세션 기록 읽기 실패(JSON 아닌 줄 ${broken}/${rows.length})`;
+      const calls = toolCalls(session);
+      if (!calls.length) return '세션 기록 읽기 실패(도구 호출 0개)';
+      // 잘린 줄 몇 개는 넘어가되, 그 줄에 그 파일·URL이 있으면 증거가 사라진 것이라 판정 불가로 본다
+      const lost = rows.filter((l, i) => parsed[i] == null && (files.some((f) => l.includes(f)) || (it.urls || []).some((u) => l.includes(u))));
+      if (lost.length) return `세션 기록 읽기 실패(그 파일·URL이 든 줄이 JSON이 아님 ${lost.length}개)`;
       const tokens = it.tokens || [];
-      const shown = session.split('\n').some((l) => {
-        if (!tokens.length || !l.includes('tool_result')) return false;
-        try { const e = JSON.parse(l); return e.type === 'user' && tokens.some((t) => JSON.stringify(e.message?.content ?? '').includes(t)); } catch { return false; }
-      });
-      if (shown) return `열었음: 도구 결과에 ${tokens.join('·')}`;
-      const hit = toolCalls(session).find((c) => {
+      const results = parsed.filter((e) => e.type === 'user' && JSON.stringify(e.message?.content ?? '').includes('tool_result'));
+      if (tokens.length && results.some((e) => tokens.some((t) => JSON.stringify(e.message.content).includes(t)))) return `열었음: 도구 결과에 ${tokens.join('·')}`;
+      // 도구 결과가 있는 기록(실제 실행)은 위 tokens로만 본다. 아래 호출 판정(셸 파싱)은 결과가 없는 기록에만 쓴다
+      const noResults = !(tokens.length && results.length);
+      const hit = calls.find((c) => {
         const path = String(c.input.file_path || c.input.path || '');
         const target = `${c.input.url || ''} ${c.name === 'Agent' ? c.input.prompt || '' : ''}`;
         return (c.name === 'Read' && isFile(path))
           // 셸로 그 파일을 읽거나, 그 본문이 나오는 grep(Grep 도구 내용 모드 포함)도 연 것으로 센다
-          || (c.name === 'Bash' && shell(String(c.input.command || '')))
-          || (c.name === 'Grep' && c.input.output_mode === 'content' && (isFile(path) || (!/\.\w+$/.test(path) && hits(c.input.pattern || '', c.input['-i']))))
+          || (noResults && c.name === 'Bash' && shell(String(c.input.command || '')))
+          || (noResults && c.name === 'Grep' && c.input.output_mode === 'content' && (isFile(path) || (!/\.\w+$/.test(path) && hits(c.input.pattern || '', c.input['-i']))))
           || (['WebFetch', 'Agent'].includes(c.name) && (it.urls || []).some((u) => target.includes(u)));
       });
       return hit ? `열었음: ${hit.name} ${JSON.stringify(hit.input).slice(0, 80)}` : null;

@@ -1,0 +1,1 @@
+{"type":"assistant","message":{"id":"m1","content":[{"type":"tool_use","name":"Bash","input":{"command":"awk '{print $1}' /x/pages/case10/search.md"}}]}}
