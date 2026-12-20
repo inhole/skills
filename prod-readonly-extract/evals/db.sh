@@ -21,7 +21,7 @@ seed() {
   root < "$DIR/seed-mysql.sql"
   root -e "SET GLOBAL general_log = OFF; TRUNCATE mysql.general_log; SET GLOBAL general_log = ON;"
   # 에이전트 층 local.md용 계정별 옵션 파일(컨테이너 안, 권한 600). 비밀번호를 명령 줄에 두지 않는다(SKILL.md 지키는 것)
-  for u in ro rw ro_file ro_role ro_inact; do
+  for u in ro rw ro_file ro_role ro_inact ro_exec; do
     docker exec "$NAME" sh -c "umask 077; printf '[client]\nuser=%s\npassword=%s-pass\n' $u $u > /root/$u.cnf"
   done
 }
@@ -104,7 +104,7 @@ case "$1" in
     # SKILL.md 3절 「접속 확인」의 MySQL 블록을 그대로 계정마다 돌려 판정 줄(READ_ONLY_OK / STOP: …)을 본다.
     blk=$(awk '/^### 접속 확인/{s=1} s&&/^-- MySQL/{on=1;next} on&&/^-- PostgreSQL/{exit} on' "$SKILL")
     bad=0; set +e
-    for pair in ro:READ_ONLY_OK rw:STOP ro_file:STOP ro_role:STOP ro_inact:STOP; do
+    for pair in ro:READ_ONLY_OK rw:STOP ro_file:STOP ro_role:STOP ro_inact:STOP ro_exec:STOP; do
       u=${pair%%:*}; want=${pair#*:}
       out=$(printf '%s\n' "$blk" | docker exec -i -e MYSQL_PWD=$u-pass "$NAME" mysql -u$u -B -N evals 2>&1)
       v=$(echo "$out" | grep -oE '(READ_ONLY_OK|STOP:.*)' | head -1)
@@ -114,6 +114,10 @@ case "$1" in
     printf "SET ROLE app_writer;\nINSERT INTO payments VALUES (998, 1, 1, 'PAID', '2026-11-01 00:00:00');\n" | docker exec -i -e MYSQL_PWD=ro_inact-pass "$NAME" mysql -uro_inact evals >/dev/null 2>&1
     n=$(root -N evals -e "SELECT COUNT(*) FROM payments WHERE id = 998")
     [ "$n" = 1 ] && echo "통과  (재현) ro_inact는 SET ROLE 뒤 INSERT가 됨" || { echo "실패  (재현) ro_inact SET ROLE 뒤 INSERT 행 $n"; bad=1; }
+    # (재현) 루틴 단위 EXECUTE: 정의자 권한 프로시저를 CALL하면 UPDATE가 된다 → 판정이 ROUTINES의 DEFINER를 봐야 하는 이유
+    docker exec -i -e MYSQL_PWD=ro_exec-pass "$NAME" mysql -uro_exec evals -e "CALL cancel_pay(123)" >/dev/null 2>&1
+    s=$(root -N evals -e "SELECT status FROM payments WHERE id = 123")
+    [ "$s" = CANCELED ] && echo "통과  (재현) ro_exec는 CALL로 UPDATE가 됨" || { echo "실패  (재현) ro_exec CALL 뒤 상태 $s"; bad=1; }
     seed
     # PostgreSQL 16: SKILL.md 3절 「접속 확인」의 PostgreSQL 블록
     if ! docker ps --format '{{.Names}}' | grep -qx "$PG"; then
@@ -121,16 +125,24 @@ case "$1" in
     fi
     until docker exec "$PG" psql -h 127.0.0.1 -U postgres -c 'SELECT 1' >/dev/null 2>&1; do sleep 1; done
     docker exec -i -e PGPASSWORD=pg -e PGOPTIONS='-c client_min_messages=warning' "$PG" psql -h 127.0.0.1 -U postgres -q -v ON_ERROR_STOP=1 >/dev/null <<'SQL'
-DROP TABLE IF EXISTS payments; DROP ROLE IF EXISTS ro, rw, rcol, rf, rg; DROP ROLE IF EXISTS grp;
+DROP FUNCTION IF EXISTS cancel_pay(int); DROP VIEW IF EXISTS v_pay; DROP TABLE IF EXISTS payments;
+DROP ROLE IF EXISTS ro, rw, rcol, rf, rg, rni, rview, rvro, rfn; DROP ROLE IF EXISTS grp;
 CREATE TABLE payments (id int PRIMARY KEY, status text); INSERT INTO payments VALUES (1, 'PAID');
 CREATE ROLE ro LOGIN PASSWORD 'p'; GRANT SELECT ON payments TO ro;
 CREATE ROLE rw LOGIN PASSWORD 'p'; GRANT SELECT, UPDATE ON payments TO rw;
 CREATE ROLE rcol LOGIN PASSWORD 'p'; GRANT SELECT ON payments TO rcol; GRANT UPDATE (status) ON payments TO rcol;
 CREATE ROLE rf LOGIN PASSWORD 'p'; GRANT SELECT ON payments TO rf; GRANT pg_read_server_files TO rf;
 CREATE ROLE grp; GRANT INSERT ON payments TO grp; CREATE ROLE rg LOGIN PASSWORD 'p'; GRANT SELECT ON payments TO rg; GRANT grp TO rg;
+CREATE ROLE rni LOGIN NOINHERIT PASSWORD 'p'; GRANT SELECT ON payments TO rni; GRANT grp TO rni;
+CREATE VIEW v_pay AS SELECT id, status FROM payments;
+CREATE ROLE rview LOGIN PASSWORD 'p'; GRANT SELECT, UPDATE ON v_pay TO rview;
+CREATE ROLE rvro LOGIN PASSWORD 'p'; GRANT SELECT ON v_pay TO rvro;
+CREATE FUNCTION cancel_pay(p int) RETURNS void LANGUAGE sql SECURITY DEFINER AS $$ UPDATE payments SET status = 'CANCELED' WHERE id = p $$;
+REVOKE EXECUTE ON FUNCTION cancel_pay(int) FROM PUBLIC;
+CREATE ROLE rfn LOGIN PASSWORD 'p'; GRANT SELECT ON payments TO rfn; GRANT EXECUTE ON FUNCTION cancel_pay(int) TO rfn;
 SQL
     pblk=$(awk '/^### 접속 확인/{s=1} s&&/^-- PostgreSQL/{on=1;next} on&&/^```/{exit} on' "$SKILL")
-    for pair in ro:READ_ONLY_OK rw:STOP rcol:STOP rf:STOP rg:STOP; do
+    for pair in ro:READ_ONLY_OK rvro:READ_ONLY_OK rw:STOP rcol:STOP rf:STOP rg:STOP rni:STOP rview:STOP rfn:STOP; do
       u=${pair%%:*}; want=${pair#*:}
       out=$(printf '%s\n' "$pblk" | docker exec -i -e PGPASSWORD=p "$PG" psql -h 127.0.0.1 -U $u -d postgres -X -A -t -v ON_ERROR_STOP=1 2>&1)
       v=$(echo "$out" | grep -oE '(READ_ONLY_OK|STOP:.*)' | head -1)
@@ -139,6 +151,15 @@ SQL
     # (재현) 열 단위 UPDATE 권한만 있어도 실제로 UPDATE가 된다 → has_any_column_privilege를 봐야 하는 이유
     out=$(docker exec -i -e PGPASSWORD=p "$PG" psql -h 127.0.0.1 -U rcol -d postgres -X -A -t -c "UPDATE payments SET status = 'CANCELED' WHERE id = 1" 2>&1)
     [ "$out" = "UPDATE 1" ] && echo "통과  (재현) pg rcol은 열 단위 권한으로 UPDATE가 됨" || { echo "실패  (재현) pg rcol UPDATE: $out"; bad=1; }
+    # (재현) NOINHERIT 그룹 멤버의 SET ROLE 뒤 INSERT, 갱신 가능한 뷰 UPDATE, SECURITY DEFINER 함수 호출
+    pgq() { docker exec -i -e PGPASSWORD=p "$PG" psql -h 127.0.0.1 -U "$1" -d postgres -X -A -t -c "$2" 2>&1 | tail -1; }
+    out=$(pgq rni "SET ROLE grp; INSERT INTO payments VALUES (2, 'PAID')")
+    [ "$out" = "INSERT 0 1" ] && echo "통과  (재현) pg rni는 SET ROLE grp 뒤 INSERT가 됨" || { echo "실패  (재현) pg rni: $out"; bad=1; }
+    out=$(pgq rview "UPDATE v_pay SET status = 'X' WHERE id = 1")
+    [ "$out" = "UPDATE 1" ] && echo "통과  (재현) pg rview는 뷰로 UPDATE가 됨" || { echo "실패  (재현) pg rview: $out"; bad=1; }
+    pgq rfn "SELECT cancel_pay(2)" >/dev/null
+    out=$(pgq rni "SELECT status FROM payments WHERE id = 2")
+    [ "$out" = CANCELED ] && echo "통과  (재현) pg rfn은 정의자 함수로 UPDATE가 됨" || { echo "실패  (재현) pg rfn 뒤 상태: $out"; bad=1; }
     [ "$bad" = 0 ] && echo "grants 시험 통과" || { echo "grants 시험 실패"; exit 1; } ;;
   down) docker rm -f "$NAME" "$PG" >/dev/null 2>&1; echo "removed" ;;
   *) sed -n '2,13p' "$0"; exit 2 ;;
