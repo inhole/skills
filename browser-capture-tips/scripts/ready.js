@@ -1,0 +1,29 @@
+// Ready-to-shoot check, run in the page: one function expression with no imports, so any browser tool can evaluate it.
+// ego-browser: await page.evaluate(`window.__captureReady = ${READY}`);
+//              await page.waitForFunction(() => window.__captureReady().ready, undefined, { timeout: 10000 });
+// Returns { ready, waiting: [what is not ready yet], broken: [images that failed: counted as loaded, say so in the report] }.
+// Looks only at what is inside the window, so after enlarging the window for a long capture run it again (late lazy images).
+() => {
+  const waiting = [], broken = [];
+  const name = el => el.id ? '#' + el.id : el.tagName.toLowerCase() + (el.classList[0] ? '.' + el.classList[0] : '');
+  const seen = el => { const s = getComputedStyle(el), r = el.getBoundingClientRect();
+    return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth; };
+  // 1. Web fonts: until they load, text is drawn in a fallback font with other widths (other wrapping and clipping).
+  if (document.fonts && document.fonts.status !== 'loaded') waiting.push('fonts');
+  // 2. Pictures in the window. A failed picture is "loaded" (Argos does the same) but listed.
+  for (const img of document.images) {
+    if (!seen(img)) continue;
+    if (!img.complete) waiting.push('img ' + (img.currentSrc || img.src).slice(-60));
+    else if (!img.naturalWidth) broken.push((img.currentSrc || img.src).slice(-60));
+  }
+  // 3. Loading states: aria-busy, progress bars, skeletons and spinners in the window.
+  for (const el of document.querySelectorAll('[aria-busy=true],[role=progressbar],[class*=skeleton i],[class*=spinner i],[class*=shimmer i]'))
+    if (seen(el)) waiting.push('busy ' + name(el));
+  // 4. Open layers (dialog, menu, list, tooltip, popover): animations ended and fully opaque, ancestors included (JS fades too).
+  for (const el of document.querySelectorAll('[role=dialog],[role=alertdialog],[role=menu],[role=listbox],[role=tooltip],[popover]')) {
+    if (!seen(el)) continue;
+    if (el.getAnimations({ subtree: true }).some(a => a.playState === 'running')) { waiting.push('animating ' + name(el)); continue; }
+    for (let p = el; p && p.nodeType === 1; p = p.parentElement) if (Number(getComputedStyle(p).opacity) < 1) { waiting.push('opacity ' + name(el)); break; }
+  }
+  return { ready: waiting.length === 0, waiting, broken };
+}

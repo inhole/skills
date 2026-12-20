@@ -4,20 +4,14 @@ ego-browser로 화면을 캡처·QA할 때 함께 읽는 보충 스킬이다. eg
 
 ## 무엇을 하나
 
-- 드롭다운·메뉴·툴팁·확인 창은 연 뒤 애니메이션이 끝나고 불투명도가 1이 될 때까지 `waitForFunction`으로 기다렸다 찍는다(고정 대기 안 씀).
-- 1440 폭은 창 크기 조정이 아니라 에뮬레이션(`Emulation.setDeviceMetricsOverride`)으로 맞추고, 찍기 전에 `innerWidth`를 확인한다.
-- 내용이 창보다 짧아 아래가 빈 여백으로 찍히면 높이를 줄이거나 내용 높이만큼 잘라 다시 찍는다. 끝나면 에뮬레이션을 푼다.
-- 브라우저 배율이 100%가 아닌 프로필이면 대상 사이트로 이동한 뒤 라운드에 한 번만 `devicePixelRatio`로 재고, 배율 100% 프로필을 쓰거나 폭·`deviceScaleFactor`를 배율로 보정해 찍은 뒤 그려진 영역만 잘라 1440으로 줄인다.
-- 배율 보정 뒤에는 클릭을 DOM `click()`·Enter로 누르고, 폭은 `scrollWidth`·`clientWidth`로 확인하며, 1440을 포함한 모든 폭에서 타일 그림인지 보고 타일이면 왼쪽 위 한 칸만 잘라 키운다. 휴대폰 폭(`mobile: true`)은 배율 환산 없이 390·dsf 1로 맞춘다.
-- 에뮬레이션 중 옆 시트·다이얼로그를 연 뒤 캡처가 계속 멈추면 에뮬레이션을 풀고 페이지를 다시 열어 실제 창 폭으로 찍는다.
-- 휴대폰 폭 긴 페이지는 fullPage(첫 화면 조각 반복) 대신 창 높이를 문서 높이로 맞춘 뒤 화면 캡처한다.
-- 틀이 100dvh이고 안쪽 칸(`main`)만 스크롤하는 앱 셸은 문서 높이 대신 가장 긴 안쪽 스크롤 칸의 높이로 창을 키워 찍는다.
-- 배율 프로필에서 `page.screenshot`이 빈·일부 그림이면 CDP `Page.captureScreenshot`(fromSurface)로 찍는다. 휴대폰 에뮬레이션에서 영상 재생처럼 제스처가 필요한 탭은 `Input.dispatchTouchEvent`로 보낸다.
-- `fill`이 React의 time·date 입력 상태를 못 바꾸면 네이티브 value setter와 `input`·`change` 이벤트로 넣고 다시 읽어 확인한다.
-- Radix 선택 칸·탭은 `pointerdown` 뒤 `click`을 보낸다. 실패한 라운드 뒤 같은 이름 `createTaskSpace`가 막히면 `useTaskSpace`로 이어 쓰거나 이름을 바꾼다.
-- 시안용으로 DOM을 고쳐 찍을 때는 동작(클릭·입력)을 다 끝낸 뒤 고치고 바로 찍는다. 고친 뒤 React 동작을 이어 하면 창이 멈춘다.
-- 에뮬레이션은 한 라운드 안에서만 유지되므로 휴대폰 폭(390)은 캡처하는 라운드마다 다시 맞추고 폭을 확인한다.
-- 찍은 뒤 그림 폭·파일 크기(빈 흰 그림)·흰 영역 비율·창 높이에서 끊김·대상이 다 들어왔는지 확인한다. 요소는 화면에 들여온 뒤 그 자리에서 좌표를 재서 자른다.
+- 찍는 순서를 한 라운드에 묶는다: 폭 맞추기 → 안정화(CSS 움직임 얼리기) → 동작 → 준비 확인 → 가리기 → 찍기 → 확인.
+- 1440 폭은 창 크기 조정이 아니라 에뮬레이션(`Emulation.setDeviceMetricsOverride`)으로 맞추고, 찍기 전에 `innerWidth`를 확인한다. 휴대폰 폭(390)은 에뮬레이션이 라운드마다 풀리므로 캡처하는 라운드마다 다시 맞춘다. 짧은 화면의 아래 여백은 높이를 줄이거나 잘라 다시 찍는다.
+- 찍기 전에 `scripts/ready.js`로 웹 글꼴·이미지(지연 이미지 포함)·`aria-busy`·스켈레톤·스피너·열린 창·메뉴·툴팁 애니메이션(JS 애니메이션 포함)이 끝날 때까지 조건 대기한다(고정 대기·`networkidle` 안 씀). 긴 캡처는 창을 키운 뒤 한 번 더 기다린다.
+- `scripts/freeze.js`와 `prefers-reduced-motion`으로 CSS 애니메이션·전환·커서·스크롤바를 얼린다(ui-ux-polish capture.mjs와 같은 값).
+- 운영·실데이터 화면은 `scripts/mask.js`로 개인정보를 가린다: 아는 열은 선택자로, 나머지는 전화·이메일·주민번호 모양을 훑어 회색 상자로 덮고(배치 유지), 찍은 뒤 남은 것이 0건인지 확인한다.
+- 시계·상대 시각·캐러셀·쿠키 배너는 숨기기(자리 남김)·지우기(자리 없앰)를 구분하고, 시각은 `Date`를 고정한다.
+- 찍은 뒤 `scripts/check-shot.mjs`로 폭·빈 그림·흰 비율·아래 빈 배경·타일 그림(배율 보정)·반복 조각(휴대폰 fullPage)·두 장 같음을 한 번에 본다. 통과해도 그림을 열어 대상이 다 들어왔는지 본다.
+- 배율 100% 아닌 프로필, 휴대폰 긴 캡처·안쪽 스크롤 앱 셸·캡처 멈춤, 요소만 찍기(여백·여러 요소), 조작 함정(Radix `pointerdown`, React time 입력 `fill`, 같은 이름 작업 공간, 터치 탭, DOM 수정 뒤 멈춤)은 `references/`에 증상별로 둔다.
 
 ## 쓰는 때
 
@@ -25,7 +19,18 @@ ego-browser로 화면 확인·QA·전후 캡처를 할 때. ego-browser 캡처�
 
 ## 필요한 것
 
-ego-browser(Ego Lite).
+- ego-browser(Ego Lite).
+- Node.js 18 이상(`scripts/`, 의존성 없음).
+- ImageMagick 7 `magick`(`check-shot.mjs`, 타일·흰 비율 판정, 자르기)과 macOS 기본 `sips`(크기 바꾸기). `magick`이 없으면 타일·흰 비율 판정을 건너뛰고 그림을 열어 눈으로 확인한다.
+
+## 파일
+
+- `SKILL.md`: 찍는 순서, 결정표, 1–7절.
+- `references/`: `zoom-profile.md`(배율 프로필), `long-capture.md`(긴 캡처·앱 셸·멈춤), `element-capture.md`, `dynamic-content.md`, `interaction-pitfalls.md`, `verified.md`(본문 규칙의 확인 기록).
+- `scripts/`: 페이지 안에서 돌리는 `ready.js`·`freeze.js`·`mask.js`, 찍은 뒤 확인 `check-shot.mjs`, evals 채점 `eval-check.mjs`, `selftest.mjs`(`node scripts/selftest.mjs`, `--ego`면 기계 evals까지).
+- `evals/`: 함정을 심은 고정 화면과 정답, 옛 스킬과 비교하는 방법(`evals/README.md`).
+
+CDP `Page.captureScreenshot`의 `fromSurface`·`captureBeyondViewport`는 실험 기능이라 Ego Lite 버전에 따라 달라질 수 있다. 그 기능을 쓰는 안내 줄에는 확인한 날짜를 붙여 둔다.
 
 ## 스킬 피드백
 

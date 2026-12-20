@@ -1,0 +1,50 @@
+# 긴 캡처·앱 셸·캡처 멈춤
+
+`SKILL.md` 3절에서 이어진다. 휴대폰 긴 페이지, 안쪽 스크롤 영역(앱 셸), 캡처가 멈추거나 시간 초과일 때 읽는다. 날짜는 재현·보고 기준이다(Ego Lite, macOS).
+
+## 긴 페이지
+
+- **긴 페이지 전체는 fullPage 대신 창 높이를 문서 높이로 맞춰 화면 캡처한다.** 390·`mobile: true`에서 `screenshot({ fullPage: true })`는 오류 없이 첫 화면 높이 조각이 반복된 그림을 낸다. 문서 높이를 재서 에뮬레이션 높이를 그만큼 다시 맞춘 뒤 일반 화면 캡처로 찍는다.
+  ```js
+  const h = await page.evaluate(() => document.documentElement.scrollHeight);
+  await page.cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: h, deviceScaleFactor: 1, mobile: true });
+  await page.screenshot({ path: "/abs/phone-full.png" });   // fullPage 쓰지 않음
+  ```
+  높이를 바꾸면 `100vh` 요소가 늘어날 수 있으니 그림을 열어 확인한다(`SKILL.md` 4절). 증상과 이 우회는 2026-12-17 스킬 피드백 보고 기준이다.
+- **창 높이를 키운 뒤 준비 확인을 다시 한다.** 창을 키우면 그제야 지연 이미지(`loading="lazy"`)를 요청한다. 키운 직후 찍으면 그 자리가 비어 찍힌다. 키운 뒤 `SKILL.md` 2절 `ready.js` 대기를 한 번 더 돌린다(2026-12-20 evals `gallery.html`에서 확인: 키운 직후 찍으면 아래 이미지가 흰 칸).
+- **아주 긴 페이지는 나눠 찍는다(확인 필요).** 창 높이를 수만 px로 키우면 멈춤·메모리 문제가 날 수 있다(chrome-devtools-mcp의 큰 그림 8000px 이슈). 문서 높이가 8000px을 넘으면 8000px씩 `scrollTo` 하며 구간을 나눠 찍고 보고에 구간 수를 적는다. 실측 전이라 겪으면 스킬 피드백으로 남긴다.
+
+## 안쪽 스크롤 영역(앱 셸)
+
+- **안쪽 스크롤 영역(앱 셸)은 문서 높이로 재지 않는다.** 틀이 `100dvh`이고 `main` 같은 안쪽 칸만 스크롤하는 화면(사이드바 + 본문 관리자 셸)은 `document.documentElement.scrollHeight`가 창 높이와 같다. 그래서 `fullPage`는 창 높이만 찍고, 문서 높이로 늘린 캡처는 아래가 잘리고, 페이지 좌표 `clip`은 창 아래를 흰색으로 찍는다(2026-12-18 로컬 앱 셸 페이지로 재현: fullPage 924 높이, 아래 방법 1936 높이로 끝까지). 폭과 관계없이(1440·390) 이렇게 한다.
+  1. `overflow-y`가 `auto|scroll`이고 실제로 넘치는 요소 중 가장 긴 `scrollHeight + top`을 잰다(문서 높이와 큰 쪽). 그 칸은 `scrollTop = 0`으로 맞춘다.
+  2. 에뮬레이션 높이를 그 값으로 키운다(틀이 `100dvh`라 칸이 같이 늘어난다).
+  3. 키운 뒤 다시 재서 칸의 `scrollHeight`와 `clientHeight`가 같은지(더 넘치지 않는지) 보고, 일반 화면 캡처(또는 화면 좌표 `clip`)로 찍는다. `fullPage`는 쓰지 않는다.
+  ```js
+  const h = await page.evaluate(() => {
+    let max = document.documentElement.scrollHeight;
+    for (const el of document.querySelectorAll("*")) {
+      if (!/(auto|scroll)/.test(getComputedStyle(el).overflowY) || el.scrollHeight <= el.clientHeight) continue;
+      el.scrollTop = 0;
+      max = Math.max(max, el.scrollHeight + el.getBoundingClientRect().top + scrollY);
+    }
+    return Math.ceil(max);
+  });
+  const W = 1440, MOBILE = false;                            // 휴대폰이면 390, true
+  await page.cdp("Emulation.setDeviceMetricsOverride", { width: W, height: h, deviceScaleFactor: 1, mobile: MOBILE });
+  const still = await page.evaluate(() => [...document.querySelectorAll("*")].some((el) =>
+    /(auto|scroll)/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 1));
+  if (still) console.log("아직 넘치는 칸 있음: 본문 칸이면 높이를 다시 재서 맞추고, 작은 목록 칸이면 그대로 둔다");
+  await page.screenshot({ path: "/abs/shell-full.png" });   // fullPage 쓰지 않음
+  ```
+
+## 캡처가 멈추거나 시간 초과일 때
+
+- **캡처가 멈추면 한 번 다시 찍는다.** 에뮬레이션을 건 뒤 `screenshot()`이 가끔 `PageUnresponsiveError`(15초 안에 프레임 없음)로 실패한다(390에서 화면·clip 캡처를 번갈아 찍으면 두 번에 한 번꼴). 같은 라운드에서 같은 옵션으로 한 번 다시 찍으면 찍혔다. 두 번째도 실패하면 페이지 상태를 보고 멈춘다. CDP `Page.captureScreenshot`도 같다(2026-12-18: 실패·성공이 번갈아 나왔고, 실패 뒤 `Page.bringToFront` 하고 다시 찍으면 8번 모두 찍힘).
+  - **옆 시트·다이얼로그를 연 뒤 멈추면 에뮬레이션을 풀고 찍는다.** 1440 에뮬레이션 중 목록 행을 눌러 옆 시트(상세 패널)를 열자 `screenshot`이 `PageUnresponsiveError`로 멈췄고, `bringToFront` 뒤 재시도·raw CDP `Page.captureScreenshot`도 시간 초과였다(2026-12-19 스킬 피드백 보고 기준). 이때는 `Emulation.clearDeviceMetricsOverride`로 풀고 페이지를 다시 열어(그 시트까지 다시 열고) 실제 창 폭으로 찍는다. 보고에 「에뮬레이션 없이 창 폭 N으로 찍음」이라고 적는다.
+- **에뮬레이션 뒤 `fullPage`가 매번 시간 초과면 CDP로 찍는다.** (`fullPage`는 환경에 따라 창 높이만 찍거나, 첫 화면 조각을 반복하거나, 시간 초과로 실패한다. 어느 쪽이든 긴 캡처는 창 높이를 키운 일반 캡처나 아래 CDP로 찍는다.) 2026-12-18 Ego Lite에서 폭 에뮬레이션(1440·390) 뒤 `screenshot({ fullPage: true })`가 매번 15초 시간 초과였다(에뮬레이션 없이는 됨). `Page.captureScreenshot`에 `captureBeyondViewport: true`와 문서 크기 `clip`(`scale: 1`)을 주면 전체가 찍혔다(위 재시도 함께).
+
+
+## 실험 기능 표기
+
+`Page.captureScreenshot`의 `fromSurface`·`captureBeyondViewport`는 CDP에서 실험 기능이라 Ego Lite 버전이 바뀌면 동작이 달라질 수 있다. 이 문서와 `zoom-profile.md`의 해당 줄은 확인한 날짜를 붙여 두고, 새 버전에서 다르게 동작하면 날짜와 함께 고친다.
