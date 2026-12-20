@@ -243,6 +243,7 @@ rmSync(resultFile);
 if (result.error) { console.log(JSON.stringify(result)); process.exit(1); }
 for (const v of result.viewports) if (v.focusSteps) { v.focus = focusFindings(v.focusSteps, { limit: cfg.tabs }); delete v.focusSteps; }
 writeFileSync(join(cfg.out, 'metrics.json'), JSON.stringify(result, null, 2));
+if (cfg.reflow && !result.viewports.some(v => v.textSpacing)) console.log('note: --reflow text 200% and text-spacing passes need a desktop width over 480 in --viewports (none given); not measured');
 
 for (const v of result.viewports) {
   const png = readFileSync(join(cfg.out, v.shot)); // PNG header: width and height at bytes 16 and 20
