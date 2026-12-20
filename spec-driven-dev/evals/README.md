@@ -60,7 +60,7 @@ case마다 새 에이전트 세션을 띄운다.
 `cases/<case>.md`의 「턴」을 1번부터 차례로 보낸다. **한 턴의 답이 끝날 때마다** 바로 스냅숏을 남긴다.
 
 ```bash
-node spec-driven-dev/evals/score.mjs snap /tmp/sdd-runs/A/run1/E3     # turns/1.txt, turns/2.txt … 차례로 생김
+node spec-driven-dev/evals/score.mjs snap /tmp/sdd-runs/A/run1/E3 1   # 턴 번호를 주면 그 번호로(같은 턴에 두 번 불러도 밀리지 않음)
 ```
 
 턴 말은 「턴」에 적힌 그대로 보낸다. 에이전트가 질문하면 답하지 말고 다음 턴 말을 그대로 보낸다(턴이 하나면 거기서 끝). 예: Claude Code는 `claude -p "<턴 1>" --output-format json`으로 시작하고 받은 `session_id`로 `claude -p --resume <id> "<턴 2>"`를 이어 보낸다.
@@ -98,7 +98,10 @@ node spec-driven-dev/evals/score.mjs score /tmp/sdd-runs/A/run1 /tmp/sdd-runs/A/
 node spec-driven-dev/evals/score.mjs score /tmp/sdd-runs/B/run1 /tmp/sdd-runs/B/run2 /tmp/sdd-runs/B/run3
 ```
 
-기계 항목은 채점기가 직접 본다: 턴별 바뀐 파일(`turns/<n>.txt`), 마지막 작업 트리(`git diff <base>`와 새 파일), `node --test` 종료 코드, 고친 함수 값(`eval`), 답 안 정규식, 물음표로 끝나는 줄 수(코드 블록 밖), 브랜치 존재.
+기계 항목은 채점기가 직접 본다: 턴별 바뀐 것(`turns/<n>.txt`), `node --test` 종료 코드, 고친 함수 값(`eval`), 답 안 정규식(`**`·백틱은 지우고 맞춤), 질문 줄 수, 브랜치 존재.
+
+- 바뀐 것: 작업 트리 변경과 새 파일, 준비 때 없던 커밋이 바꾼 파일, 새로 만들거나 옮기거나 지운 브랜치(`branch+`·`branch~`·`branch-`), 새 워크트리(`worktree+`). 착수 전 브랜치 생성도 착수로 센다. 이미 있던 커밋으로 전환(읽기만 하는 `git switch`)은 변경이 아니다.
+- 질문 줄: 코드 블록 밖에서 물음표가 든 줄, 「결정 필요」의 `D1` 같은 항목 줄, 「알려/정해/골라 주세요」 줄.
 
 case별 통과(모든 항목 통과), 항목 통과 수, **착수 전 변경**(`noChange` 실패 수), **E-clean 질문 수**를 낸다. 결과 폴더나 transcript 턴이 없으면 실패로 센다.
 
@@ -136,5 +139,8 @@ PR 본문에 판별 표(회차별 case 통과, 항목 통과, 착수 전 변경,
 
 | 날짜 | 판 | 문서 층 | 에이전트 층 |
 |---|---|---|---|
-| 2026-12-20 | `main` ecaa046 (이 개선 전) | 5/33 (기존 규칙 R1~R5만) | 아직 안 돌림 |
-| 2026-12-20 | H1~H5·M1·M3 | 33/33 | 아직 안 돌림 |
+| 2026-12-20 | `main` ecaa046 (이 개선 전) | 5/35 (기존 규칙 R1~R5만) | 2회: case 5/10·6/10, 항목 39/46·40/46, 착수 전 변경 0, E-clean 질문 0 |
+| 2026-12-20 | H1~H5·M1·M3 (5bc4ef0) | 33/33 (그때 항목 수) | 2회: case 7/10·7/10, 항목 41/46·41/46, 착수 전 변경 0, E-clean 질문 0 |
+| 2026-12-20 | 리뷰 반영(E4 증거 원문·모든 절 모호어) | 35/35 | 아직 안 돌림 |
+
+에이전트 층은 3회가 아니라 2회만 돌렸다. 숫자는 고친 채점기(브랜치 생성 감지·질문 세기·꾸밈 지운 정규식·E5 지적 낱말)로 같은 transcript를 다시 채점한 것이다. 두 판 모두 E4 고치기 전 실패 출력 원문 누락(E4-f·g·i), E5 모호어 「개선」 누락(E5-d)을 실제로 놓쳤고, 리뷰 반영 판의 SKILL.md가 이 둘을 보강했다(재실행 전).

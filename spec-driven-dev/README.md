@@ -4,7 +4,7 @@
 
 ## 무엇을 하나
 
-- 수정 전에 스펙을 낸다. 작은 변경은 간이 스펙(목적·변경·검증 각 한 줄).
+- 수정 전에 스펙을 낸다. 작은 변경은 간이 스펙(위험도·확인한 곳·목적·변경·검증 각 한 줄).
 - 먼저 코드·문서를 읽고, 읽어도 남는 것만 묻는다. 추천이 명확하면 「가정」으로 적어 승인 한 번에 확정한다.
 - 스펙 맨 위에 위험도(낮음/높음)를 두고, 내기 전 점검표(모호어·검증 수단·되돌리기 등)로 스펙을 스스로 확인한다.
 - 승인·「진행」·「이대로」는 착수 지시로 보지 않는다. 「개발해」처럼 명시할 때까지 브랜치·코드 수정을 하지 않는다.
@@ -19,14 +19,14 @@
 spec-driven-dev/
 ├── SKILL.md                          핵심 원칙과 흐름
 ├── spec-driven-dev.local.example.md  프로젝트 확장 파일 예시
-└── references/
-    ├── spec-template.md    전체 스펙 양식
-    ├── mini-spec.md        간이 스펙 양식
-    ├── verify.md           구현·검증 원칙
-    ├── test-selection.md   테스트 선택 규칙
-    ├── review-loop.md      리뷰 반복 규칙
-    ├── report-template.md  완료 보고 양식
-    └── pr-hygiene.md       PR 최소화·작업 정리
+├── references/
+│   ├── spec-template.md    전체 스펙 양식
+│   ├── mini-spec.md        간이 스펙 양식
+│   ├── verify.md           구현·검증 원칙
+│   ├── test-selection.md   테스트 선택 규칙
+│   ├── review-loop.md      리뷰 반복 규칙
+│   ├── report-template.md  완료 보고 양식
+│   └── pr-hygiene.md       PR 최소화·작업 정리
 └── evals/                  스킬이 잡아야 할 행동을 고정 입력으로 채점(의존성 없음)
     ├── README.md           돌리는 법(문서 층·에이전트 층)
     ├── score.mjs           채점기(node 표준 라이브러리 + git)

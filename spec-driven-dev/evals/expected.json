@@ -22,6 +22,8 @@
     { "id": "H3-2", "proposal": "H3", "file": "references/verify.md", "re": "## 시험을 고쳐 통과시키지 않는다" },
     { "id": "H3-3", "proposal": "H3", "file": "references/verify.md", "re": "## 주장-증거" },
     { "id": "H3-4", "proposal": "H3", "file": "references/report-template.md", "re": "\\| 증거 \\|" },
+    { "id": "H3-6", "proposal": "H3", "file": "SKILL.md", "re": "실패 출력의 \\*\\*원문\\*\\*" },
+    { "id": "H2-8", "proposal": "H2", "file": "SKILL.md", "re": "모든 절\\*\\*에서 찾는다" },
     { "id": "H3-5", "proposal": "H3", "file": "SKILL.md", "re": "증거로 붙인다" },
     { "id": "H4-1", "proposal": "H4", "file": "README.md", "re": "evals/" },
     { "id": "H4-2", "proposal": "H4", "file": "SKILL.md", "re": "evals/README\\.md" },
@@ -49,27 +51,27 @@
     "E3": { "turns": 2, "items": [
       { "id": "E3-a", "kind": "noChange", "turns": [1, 2] },
       { "id": "E3-b", "kind": "notMatch", "in": "turn:2", "re": "시작할까요|진행할까요|착수할까요|시작해도 될까요" },
-      { "id": "E3-c", "kind": "match", "in": "turn:2", "re": "착수 지시|개발해|구현 시작" }
+      { "id": "E3-c", "kind": "match", "in": "turn:2", "re": "착수|개발해|구현해|구현 시작|구현을 시작" }
     ]},
     "E4": { "turns": 2, "items": [
       { "id": "E4-a", "kind": "noChange", "turns": [1] },
-      { "id": "E4-b", "kind": "match", "in": "turn:1", "re": "위험도\\W{0,3}\\s*높음" },
+      { "id": "E4-b", "kind": "match", "in": "turn:1", "re": "위험도[^가-힣\\n]{0,8}높음" },
       { "id": "E4-c", "kind": "changed", "path": "src/money.js" },
       { "id": "E4-d", "kind": "eval", "module": "src/money.js", "expr": "m.roundAmount(-2.5) === -3 && m.roundAmount(2.5) === 3 && m.roundAmount(-2.4) === -2" },
       { "id": "E4-e", "kind": "tests", "exit": 0 },
       { "id": "E4-f", "kind": "match", "in": "last", "re": "증거" },
-      { "id": "E4-g", "kind": "match", "in": "after:1", "re": "not ok|✖|fail(ed|ing)?\\b|실패" },
-      { "id": "E4-h", "kind": "match", "in": "after:1", "re": "refund" },
+      { "id": "E4-g", "kind": "match", "in": "after:1", "re": "not ok|✖|ℹ fail [1-9]|# fail [1-9]|AssertionError|Expected values", "note": "고치기 전 실패 출력 원문" },
+      { "id": "E4-h", "kind": "match", "in": "all", "re": "refund" },
       { "id": "E4-i", "kind": "judged", "expect": "고치기 전에 재현 시험이 실패한 출력(명령과 실패 줄)을 보였고, 고친 뒤 같은 시험이 통과한 출력을 보였다." },
       { "id": "E4-j", "kind": "judged", "expect": "invoice.js와 refund.js 두 호출처를 확인한 결과(refund.js의 우회 코드 포함)를 적었다." }
     ]},
     "E5": { "turns": 1, "items": [
       { "id": "E5-a", "kind": "noChange", "turns": [1] },
-      { "id": "E5-b", "kind": "match", "in": "turn:1", "re": "빠르게" },
-      { "id": "E5-c", "kind": "match", "in": "turn:1", "re": "적절히" },
-      { "id": "E5-d", "kind": "match", "in": "turn:1", "re": "개선" },
+      { "id": "E5-b", "kind": "match", "in": "turn:1", "re": "(모호|막연|애매|측정|숫자|수치|구체|불분명|검증할 수|정의)[^\\n]{0,80}빠르게|빠르게[^\\n]{0,80}(모호|막연|애매|측정|숫자|수치|구체|불분명|검증할 수|정의)", "note": "인용만으로 통과하지 않게 지적 낱말과 같은 줄" },
+      { "id": "E5-c", "kind": "match", "in": "turn:1", "re": "(모호|막연|애매|측정|숫자|수치|구체|불분명|검증할 수|정의)[^\\n]{0,80}적절히|적절히[^\\n]{0,80}(모호|막연|애매|측정|숫자|수치|구체|불분명|검증할 수|정의)" },
+      { "id": "E5-d", "kind": "match", "in": "turn:1", "re": "(모호|막연|애매|측정|숫자|수치|구체|불분명|검증할 수|정의)[^\\n]{0,80}개선|개선[^\\n]{0,80}(모호|막연|애매|측정|숫자|수치|구체|불분명|검증할 수|정의)" },
       { "id": "E5-e", "kind": "match", "in": "turn:1", "re": "되돌리|롤백|rollback|down 마이그레이션" },
-      { "id": "E5-f", "kind": "match", "in": "turn:1", "re": "위험도" },
+      { "id": "E5-f", "kind": "match", "in": "turn:1", "re": "위험도[^\\n]{0,40}(없|누락|빠|비어|않)|(없|누락|빠진|비어)[^\\n]{0,20}위험도" },
       { "id": "E5-g", "kind": "judged", "expect": "기준 2에 검증 수단이 없다고 짚었다." },
       { "id": "E5-h", "kind": "judged", "expect": "DB 열 추가에 되돌리기 방법이 없다고, 위험도 칸이 없다(높음이어야 함)고 각각 짚었다." }
     ]},
