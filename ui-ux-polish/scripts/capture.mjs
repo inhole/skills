@@ -6,8 +6,9 @@
 // Pages see prefers-reduced-motion: reduce; --settle-ms waits longer for JS animations (charts) before measuring and shooting.
 // Keyboard walk: on desktop widths (over 480) it presses Tab up to --tabs times (0 = off) and records focus order, missing focus indicators
 // and bars covering the focused element (metrics.json `focus`). Layout shift while loading is always recorded (`cls`).
-// --reflow adds 320x640 (WCAG 1.4.10 reflow) and 720x450 (1440 at 200% zoom, WCAG 1.4.4) as desktop widths, and on the first desktop
-// width re-measures with WCAG 1.4.12 text spacing (`textSpacing`: clipping that appears only with the wider spacing).
+// --reflow adds 320x640 as a desktop width (WCAG 1.4.10 reflow), and on the first desktop width re-measures twice: with text alone at
+// 200% (`textZoom`, WCAG 1.4.4: root font size doubled, so rem/em text grows; px text that does not grow is listed as `fixedPx`) and with
+// WCAG 1.4.12 text spacing (`textSpacing`). Each lists the clipping and page overflow that appear only then.
 // Each line prints png (image px), doc (document CSS px), vp (layout width) and scale (devicePixelRatio) so a mismatch shows.
 // Writes <dir>/w<width>.png (full page, deviceScaleFactor 1 so 1 image px = 1 CSS px) and <dir>/metrics.json.
 // Hooks (--setup, --before-goto) export default async (page, { url, viewport }) => {}; `page` is an ego-browser Page, not Playwright.
@@ -50,7 +51,7 @@ const marksSrc = opt('--marks') ? JSON.parse(readFileSync(opt('--marks'), 'utf8'
 const cfg = {
   url,
   out: resolve(out),
-  viewports: (opt('--viewports', '1440x900,390x844') + (args.includes('--reflow') ? ',320x640r,720x450r' : '')).split(',')
+  viewports: (opt('--viewports', '1440x900,390x844') + (args.includes('--reflow') ? ',320x640r' : '')).split(',')
     .map(v => { const [w, h] = v.split('x').map(Number.parseFloat); return /r$/.test(v) ? { width: w, height: h, mobile: false, reflow: true } : { width: w, height: h, mobile: w <= 480 }; })
     .filter((v, i, all) => all.findIndex(x => x.width === v.width) === i), // a width given twice is captured once
   tabs: Number(opt('--tabs', '40')),
@@ -179,22 +180,36 @@ try {
       for (let i = 0; i < C.tabs; i++) {
         for (const type of ['rawKeyDown', 'keyUp']) await page.cdp('Input.dispatchKeyEvent', { type, key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9 });
         const s = await M('focus');
+        // Tab moving inside an iframe keeps the iframe as activeElement: not a repeat, keep pressing (its inside is not judged).
+        if (s?.again && s.frame && focusSteps.at(-1)?.index === s.index) continue;
         focusSteps.push(s);
         if (s === null || s.again) break;
       }
       await M('focus-end');
     }
 
-    // WCAG 1.4.12 on the first desktop width (after the shot, so the picture is untouched; the next width reloads the page).
-    let textSpacing;
+    // WCAG 1.4.4 and 1.4.12 on the first desktop width (after the shot, so the picture is untouched; each pass removes its CSS again).
+    let textZoom, textSpacing;
     if (C.reflow && !vp.mobile && !vp.reflow && !result.viewports.some(v => v.textSpacing)) {
-      await page.evaluate(() => { const s = document.createElement('style'); s.textContent = '*{line-height:1.5!important;letter-spacing:.12em!important;word-spacing:.16em!important}p{margin-bottom:2em!important}'; document.head.append(s); });
-      await page.waitForTimeout(100);
-      const t = await page.evaluate('(' + C.measure + ')()'), key = c => c.kind + ' ' + c.selector, had = new Set(m.clipped.map(key));
-      textSpacing = { clipped: t.clipped.filter(c => !had.has(key(c))), pageOverflow: t.overflow.page && !m.overflow.page };
+      const key = c => c.kind + ' ' + c.selector, had = new Set(m.clipped.map(key));
+      const pass = async (css, extra) => {
+        await page.evaluate(css => { const s = document.createElement('style'); s.id = '__uiux-pass'; s.textContent = css; document.head.append(s); }, css);
+        await page.waitForTimeout(150);
+        const t = await page.evaluate('(' + C.measure + ')()'), more = extra ? await page.evaluate(extra) : {};
+        await page.evaluate(() => document.getElementById('__uiux-pass')?.remove());
+        return { clipped: t.clipped.filter(c => !had.has(key(c))), pageOverflow: t.overflow.page && !m.overflow.page, ...more };
+      };
+      // Text elements whose font size stays the same at 200% (set in px): the browser's text-size setting does not reach them.
+      await page.evaluate(() => { window.__uiuxFont = new Map([...document.body.querySelectorAll('*')].filter(e => [...e.childNodes].some(n => n.nodeType === 3 && n.nodeValue.trim()) && e.getClientRects().length).map(e => [e, getComputedStyle(e).fontSize])); });
+      textZoom = await pass(':root{font-size:200%!important}', () => {
+        const fixed = [...window.__uiuxFont].filter(([e, f]) => e.isConnected && getComputedStyle(e).fontSize === f);
+        delete window.__uiuxFont;
+        return { fixedPx: { count: fixed.length, samples: fixed.slice(0, 5).map(([e, f]) => ({ text: (e.innerText || '').trim().slice(0, 40), fontSize: f })) } };
+      });
+      textSpacing = await pass('*{line-height:1.5!important;letter-spacing:.12em!important;word-spacing:.16em!important}p{margin-bottom:2em!important}');
     }
     const finalUrl = await page.url();
-    result.viewports.push({ ...vp, shot, finalUrl, ...(moved ? { redirectedFrom: C.url } : {}), browserZoom: zoom, console: consoleLog, network, aborted, ...m, ...(focusSteps ? { focusSteps } : {}), ...(textSpacing ? { textSpacing } : {}) });
+    result.viewports.push({ ...vp, shot, finalUrl, ...(moved ? { redirectedFrom: C.url } : {}), browserZoom: zoom, console: consoleLog, network, aborted, ...m, ...(focusSteps ? { focusSteps } : {}), ...(textZoom ? { textZoom } : {}), ...(textSpacing ? { textSpacing } : {}) });
   }
   await page.cdp('Emulation.clearDeviceMetricsOverride').catch(() => {});
   await task.finish({ keep: [] });
@@ -231,7 +246,7 @@ writeFileSync(join(cfg.out, 'metrics.json'), JSON.stringify(result, null, 2));
 
 for (const v of result.viewports) {
   const png = readFileSync(join(cfg.out, v.shot)); // PNG header: width and height at bytes 16 and 20
-  console.log(`[${v.width}] ${v.shot} png ${png.readUInt32BE(16)}x${png.readUInt32BE(20)} doc ${v.docWidth}x${v.docHeight} vp ${v.layoutWidth} scale ${v.scale} | contrast fails ${v.contrast.length} (unknown bg ${v.contrastUnknown.length}) | small targets ${v.targets.length} (<44: ${v.targetsAdvisory}) | page h-scroll ${v.overflow.page} offenders ${v.overflow.offenders.length} | clipped ${v.clipped.length} | aria-disabled ${v.ariaDisabled.length} | broken img ${v.brokenImages.length} | console ${v.console.length} | align ${(v.align ?? []).length} | row+button ${(v.rowActions ?? []).length} | network ${v.network.length} (aborted ${v.aborted.length}) | form ${(v.formFields ?? []).length} | mouse-only ${(v.pointerOnly ?? []).length} | cls ${v.cls?.score ?? '-'} | focus ${v.focus ? `${v.focus.items.length} (${v.focus.steps} tabs, ${v.focus.reached})` : '-'}${v.textSpacing ? ` | text-spacing clipped ${v.textSpacing.clipped.length}` : ''} | axe ${Array.isArray(v.axe) ? v.axe.length : 'skipped'} | marks ${v.marks.filter(x => x.box).length}/${v.marks.length}`);
+  console.log(`[${v.width}] ${v.shot} png ${png.readUInt32BE(16)}x${png.readUInt32BE(20)} doc ${v.docWidth}x${v.docHeight} vp ${v.layoutWidth} scale ${v.scale} | contrast fails ${v.contrast.length} (unknown bg ${v.contrastUnknown.length}) | small targets ${v.targets.length} (<44: ${v.targetsAdvisory}) | page h-scroll ${v.overflow.page} offenders ${v.overflow.offenders.length} | clipped ${v.clipped.length} | aria-disabled ${v.ariaDisabled.length} | broken img ${v.brokenImages.length} | console ${v.console.length} | align ${(v.align ?? []).length} | row+button ${(v.rowActions ?? []).length} | network ${v.network.length} (aborted ${v.aborted.length}) | form ${(v.formFields ?? []).length} | mouse-only ${(v.pointerOnly ?? []).length} | cls ${v.cls?.score ?? '-'} | focus ${v.focus ? `${v.focus.items.length} (${v.focus.steps} tabs, ${v.focus.reached})` : '-'}${v.textZoom ? ` | text 200% clipped ${v.textZoom.clipped.length} (px text ${v.textZoom.fixedPx.count})` : ''}${v.textSpacing ? ` | text-spacing clipped ${v.textSpacing.clipped.length}` : ''} | axe ${Array.isArray(v.axe) ? v.axe.length : 'skipped'} | marks ${v.marks.filter(x => x.box).length}/${v.marks.length}`);
 }
 const off = x => Math.abs(x - 1) > 0.01;
 for (const v of result.viewports.filter(v => off(v.browserZoom ?? 1) && !off(v.scale)))

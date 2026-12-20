@@ -13,7 +13,7 @@ Every mode judges each screen as easy to see and easy to learn (good / OK / bad,
 Review runs in four steps:
 
 1. **Code**: rule-based static review with `file:line` (Vercel Web Interface Guidelines plus a checklist for contrast, targets, typography, narrow layouts, state and CSS cascade defects).
-2. **Screen**: opens a running URL in ego-browser (Ego Lite) at 1440 and 390 px (`--reflow` adds 320 and 720 = 1440 at 200% zoom) and measures computed text contrast, target size, horizontal overflow, clipped/truncated content, hidden scrollers, broken images, alignment, form-field labels, mouse-only controls, layout shift while loading, a keyboard walk (Tab order, missing focus indicator, focus hidden under fixed bars), text spacing, console and network errors (and axe-core if installed). The agent then looks at every screenshot.
+2. **Screen**: opens a running URL in ego-browser (Ego Lite) at 1440 and 390 px (`--reflow` adds 320 and two passes on the desktop width: text alone at 200% and WCAG text spacing) and measures computed text contrast, target size, horizontal overflow, clipped/truncated content, hidden scrollers, broken images, alignment, form-field labels, mouse-only controls, layout shift while loading, a keyboard walk (Tab order, missing focus indicator, focus hidden under fixed bars), text spacing, console and network errors (and axe-core if installed). The agent then looks at every screenshot.
 3. **Verify**: every candidate is re-checked against the other source (code ↔ screen) and marked confirmed / partial / false-positive.
 4. **Report**: tables by severity, optionally an HTML report with numbered boxes on the screenshots.
 

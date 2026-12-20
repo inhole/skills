@@ -28,7 +28,7 @@ Rules that `web-interface-guidelines.md` does not cover or covers without number
 
 ## 4. Layout at narrow widths
 
-- No horizontal page scroll at 390px or at 320px (WCAG 1.4.10 reflow; `--reflow` captures 320). Text at 200% zoom (the 720 capture) is not cut and nothing overlaps (1.4.4); text with wider spacing is not cut (`textSpacing`, 1.4.12): fixed heights around text are the usual cause.
+- No horizontal page scroll at 390px or at 320px (WCAG 1.4.10 reflow; `--reflow` captures 320). Text at 200% (`textZoom`: text alone enlarged, layout width kept) is not cut and nothing overlaps (1.4.4); text in px does not grow (`fixedPx`); text with wider spacing is not cut (`textSpacing`, 1.4.12): fixed heights around text are the usual cause.
 - Content does not jump while loading (`cls` over 0.1): reserve space for late banners, images (`width`/`height` or `aspect-ratio`) and ads.
 - A horizontal scroller with hidden scrollbar needs a cue: a partly visible next item, edge fade, or arrows. An item cut on the *left* edge at first paint usually means the scroller starts mid-way or the first item is too long.
 - Fixed bottom UI (toasts, bars) with `viewport-fit=cover` needs `env(safe-area-inset-bottom)`.
@@ -102,7 +102,7 @@ English-only rules in `web-interface-guidelines.md` (the file stays unedited ups
 - The visible label is tied to the field (`<label for>` or wrapping `<label>`; `label-not-linked`): a screen reader otherwise reads only "edit text".
 - Required or optional is marked the same way in the whole form (`required-unmarked`); if most fields are required, mark the optional ones instead.
 - Inline validation waits until the user leaves the field (no "invalid e-mail" while still typing), disappears as soon as the value is fixed, and does not replace the check on submit.
-- After a failed submit, every entered value stays, the first wrong field gets focus, and each error says what is wrong and how to fix it next to the field (L4). A submit that reloads the page and clears the form is High.
+- After a failed submit, every entered value stays, the first wrong field gets focus, and each error says what is wrong and how to fix it next to the field (L4). A submit that reloads the page and clears the form is High on the main task, else Medium (triage.md).
 - Do not ask again for what the user already gave in this flow (WCAG 3.3.7 redundant entry): fill it in or let them pick it.
 - Login, password and code fields allow paste and password managers (`auth-autocomplete-off`, `paste-blocked`; WCAG 3.3.8); use `autocomplete="current-password"`, `new-password`, `one-time-code`. A paste handler added in JS is found in code (`onPaste` + `preventDefault`).
 - Field width hints at the expected length (a 6-digit code is not full width); input type and `inputmode` match the data (tel, email, numeric).

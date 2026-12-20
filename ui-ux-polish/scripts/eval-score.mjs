@@ -8,7 +8,8 @@
 // Agent layer (a full review per fixture):
 //   node eval-score.mjs --serve [port]              serves evals/fixtures on 127.0.0.1 until stopped (for the reviews).
 //   node eval-score.mjs --findings <dir> [--json]   scores <dir>/<fixture>.json (report.mjs findings.json) against every item.
-// Exit 1: a machine-layer item missed, or anything reported on clean.html (agent layer: a confirmed finding on clean.html).
+// Exit 1: a fixture without its metrics.json or findings file, a machine-layer item missed, or anything reported on clean.html
+// (agent layer: any finding there whose verdict is not false-positive).
 // Exit 3: ego-browser not reachable (machine layer). Exit 2: usage.
 import { execFile } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -32,11 +33,14 @@ export const LISTS = {
   formFields: v => v.formFields ?? [],
   pointerOnly: v => v.pointerOnly ?? [],
   focus: v => v.focus?.items ?? [],
+  textZoom: v => v.textZoom?.clipped ?? [],
   textSpacing: v => v.textSpacing?.clipped ?? [],
   cls: v => (v.cls?.score > 0.1 ? (v.cls.sources.length ? v.cls.sources : [{ selector: 'page' }]) : []),
 };
 
-const hit = (d, item) => (!d.kind || item.kind === d.kind) && (item.selector ?? '').includes(d.selector);
+// `#pw` must not match `#pw2`: the key may not be followed by a name character.
+export const has = (hay, key) => new RegExp(key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\w-])').test(hay);
+const hit = (d, item) => (!d.kind || item.kind === d.kind) && (!d.selector || has(item.selector ?? '', d.selector));
 
 // metrics: { 'table-amounts.html': metrics.json object | null }. Items without `metric` are agent-only and not scored here.
 export function scoreMetrics(expected, metrics) {
@@ -52,8 +56,8 @@ export function scoreMetrics(expected, metrics) {
       rows.push({ fixture, id: d.id, type: d.type, metric: d.metric, selector: d.selector, caught: widths.length > 0, widths, captured: !!m });
     }
   }
-  const caught = rows.filter(r => r.caught).length;
-  return { layer: 'machine', caught, total: rows.length, recall: rows.length ? caught / rows.length : 1, falsePositives, rows };
+  const caught = rows.filter(r => r.caught).length, missing = Object.keys(expected.fixtures).filter(f => !metrics[f]);
+  return { layer: 'machine', caught, total: rows.length, recall: rows.length ? caught / rows.length : 1, missing, falsePositives, rows };
 }
 
 // findings: { 'table-amounts.html': findings.json object | null }. A finding counts unless its verdict is false-positive.
@@ -66,14 +70,14 @@ export function scoreFindings(expected, findings) {
     const used = new Set();
     for (const d of defects) {
       const keys = d.agentMatch ?? [d.selector];
-      const f = list.find(f => keys.some(k => k && hay(f).includes(k)));
+      const f = list.find(f => !used.has(f) && keys.some(k => k && has(hay(f), k))); // one finding catches one item
       if (f) used.add(f);
       rows.push({ fixture, id: d.id, type: d.type, selector: d.selector, caught: !!f, by: f?.id ?? null, reviewed: !!findings[fixture] });
     }
     unplanned.push(...list.filter(f => !used.has(f)).map(f => ({ fixture, id: f.id, problem: f.problem })));
   }
-  const caught = rows.filter(r => r.caught).length;
-  return { layer: 'agent', caught, total: rows.length, recall: rows.length ? caught / rows.length : 1, falsePositives, unplanned, rows };
+  const caught = rows.filter(r => r.caught).length, missing = Object.keys(expected.fixtures).filter(f => !findings[f]);
+  return { layer: 'agent', caught, total: rows.length, recall: rows.length ? caught / rows.length : 1, missing, falsePositives, unplanned, rows };
 }
 
 // Static server for evals/fixtures (no directory listing, nothing outside the folder).
@@ -89,9 +93,10 @@ const serve = port => new Promise(ok => {
 
 const print = r => {
   console.log(`${r.layer} layer: caught ${r.caught}/${r.total} (recall ${(r.recall * 100).toFixed(0)}%), false positives on clean.html ${r.falsePositives.length}`);
+  if (r.missing.length) console.log(`  NO RESULT FILE (counted as failed): ${r.missing.join(', ')}`);
   for (const f of [...new Set(r.rows.map(x => x.fixture))]) {
     const rs = r.rows.filter(x => x.fixture === f), miss = rs.filter(x => !x.caught);
-    console.log(`  ${f}: ${rs.length - miss.length}/${rs.length}${miss.length ? ' | missed: ' + miss.map(x => `${x.id} ${x.type} ${x.selector || x.metric}`).join('; ') : ''}`);
+    console.log(`  ${f}: ${rs.length - miss.length}/${rs.length}${miss.length ? ' | missed: ' + miss.map(x => `${x.id} ${x.type} ${x.selector || x.metric || ''}`).join('; ') : ''}`);
   }
   for (const p of r.falsePositives) console.log(`  FALSE POSITIVE ${p.fixture}${p.width ? ' [' + p.width + ']' : ''}: ${p.metric ?? p.id} ${p.kind ?? ''} ${p.selector ?? p.problem ?? ''}`);
   if (r.unplanned?.length) console.log(`  not planted (check by hand, may be real): ${r.unplanned.length}`);
@@ -127,10 +132,10 @@ if (isCli) {
           if (run.code !== 0) console.error(`eval-score: capture ${n} exit ${run.code}: ${(run.stdout + run.stderr).trim().split('\n').slice(-2).join(' | ')}`);
         }
       } finally { server.close(); }
-      console.log(`captures: ${dir}`);
+      console.error(`captures: ${dir}`); // stderr: --json output stays parseable
     }
     r = scoreMetrics(expected, Object.fromEntries(names.map(n => [n, readJson(join(dir, base(n), 'metrics.json'))])));
   }
   if (args.includes('--json')) console.log(JSON.stringify(r, null, 2)); else print(r);
-  process.exit(r.falsePositives.length || (r.layer === 'machine' && r.caught < r.total) ? 1 : 0);
+  process.exit(r.missing.length || r.falsePositives.length || (r.layer === 'machine' && r.caught < r.total) ? 1 : 0);
 }

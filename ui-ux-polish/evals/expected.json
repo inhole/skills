@@ -55,10 +55,10 @@
     "layout.html": {
       "task": "회원이 점검 공지를 읽는다",
       "defects": [
-        { "id": "LY1", "type": "WCAG 1.4.10", "selector": "#schedule", "metric": "overflow", "note": "600px box scrolls the page sideways at 320 and 390" },
-        { "id": "LY2", "type": "WCAG 1.4.4", "selector": "#title", "metric": "clipped", "note": "fixed-height title cut at 720 (1440 at 200%)" },
+        { "id": "LY1", "type": "WCAG 1.4.10", "selector": "#schedule", "metric": "overflow", "note": "340px box: fits at 390, scrolls the page sideways at 320 (only --reflow sees it)" },
+        { "id": "LY2", "type": "WCAG 1.4.4", "selector": "#tag", "metric": "textZoom", "note": "100px label with rem text: cut only when text is 200% (only --reflow sees it)" },
         { "id": "LY3", "type": "WCAG 1.4.12", "selector": "#summary", "metric": "textSpacing", "note": "fixed-height box cuts text with wider spacing" },
-        { "id": "LY4", "type": "CLS", "selector": "", "agentMatch": ["#notice-banner", "CLS", "layout shift", "레이아웃 이동"], "metric": "cls", "note": "banner inserted 300 ms after load pushes the notice down" },
+        { "id": "LY4", "type": "CLS", "selector": "", "agentMatch": ["#notice-banner", "CLS", "layout shift", "레이아웃 이동"], "metric": "cls", "note": "400px banner inserted just after the first paint pushes the notice down" },
         { "id": "LY5", "type": "WCAG 1.4.3", "selector": "#posted", "metric": "contrast", "note": "#9a9a9a date line" }
       ]
     },

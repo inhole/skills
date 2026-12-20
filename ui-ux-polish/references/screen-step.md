@@ -15,10 +15,10 @@ node <skill>/scripts/capture.mjs <url> --out <dir> \
   [--wait 800]
   [--settle-ms 1500]             # extra wait for JS animations (chart entry) before measuring and shooting
   [--tabs 40]                    # keyboard walk: Tab presses on each desktop width (0 = off)
-  [--reflow]                     # add 320x640 (WCAG 1.4.10) and 720x450 (1440 at 200% zoom, 1.4.4); text-spacing pass (1.4.12)
+  [--reflow]                     # add 320x640 (WCAG 1.4.10); on the first desktop width a text-only 200% pass (1.4.4) and a text-spacing pass (1.4.12)
 ```
 
-Use `--reflow` in every review whose page people read or fill in (most of them); it adds two captures. The keyboard walk runs on desktop widths (over 480, not the `--reflow` ones): it starts at the top of the page and presses Tab until focus leaves the page, comes back to the first element, loops, or reaches `--tabs`.
+Use `--reflow` in every review whose page people read or fill in (most of them); it adds one capture and two measuring passes. The keyboard walk runs on desktop widths (over 480, not the `--reflow` ones): it starts at the top of the page and presses Tab until focus leaves the page, comes back to the first element, loops, or reaches `--tabs`.
 
 Each output line starts with `png 1440x900 doc 1440x2200 vp 1440 scale 1`: image pixels, document size in CSS px, layout width and devicePixelRatio. Device scale is fixed at 1, so image px = CSS px. A `note:` line follows when `vp` differs from the requested width (no `<meta name="viewport">`, so phone widths lay out at 980). Per-site zoom in the Ego profile is cancelled for the capture and noted (`browser zoom 90% ... cancelled`; `metrics.json` keeps it as `browserZoom`); if it could not be, capture exits 4: ask the user to open the site in that Ego profile, press ⌘0 (100%) and run again.
 
@@ -58,6 +58,7 @@ Only point it at local or staging URLs the user gave. The script only reads; `--
 | `pointerOnly` | Elements with `cursor: pointer` that are not focusable and hold nothing focusable (a `div` with `onclick`) | Mouse-only (WCAG 2.1.1). Confirm the click handler in code; a decorative pointer cursor is a false positive |
 | `focus` | Keyboard walk on desktop widths: `steps`, `reached` (`end`, `wrapped`, `trap`, `limit`, `none`), `sequence` (names in Tab order) and `items`: `no-indicator` (nothing about it or its parent looks different when focused), `obscured` (`covered` ≥ 0.5 by a fixed or sticky bar, WCAG 2.4.11), `order` (jumps back up in the same column, 2.4.3), `positive-tabindex`, `trap` (`loop`, 2.1.2) | Read `sequence` against the screen: it is the order a keyboard user meets. `none` with controls on the page means Tab never reached the page (focus stuck in browser UI): walk by hand. Focus inside an iframe is not judged |
 | `cls` | Layout shift while loading: `score` (largest session window), `shifts`, `sources` (elements that moved most) | Over 0.1 is a candidate (web.dev "needs improvement"); the sources are often the moved content, not the cause: find what was inserted above them |
+| `textZoom` | With `--reflow`, first desktop width only: root font size set to 200% (text only, layout width unchanged, as browser text-size settings do); `clipped` items that appear only then, `pageOverflow`, and `fixedPx` (count and samples of visible text set in px, which this pass cannot enlarge) | Fixed widths and heights around rem/em text; px text does not grow with the user's setting: use rem |
 | `textSpacing` | With `--reflow`, first desktop width only: `clipped` items that appear only with WCAG 1.4.12 spacing (line 1.5, letter 0.12em, word 0.16em, paragraph 2em), `pageOverflow` | Fixed heights and widths around text; fix with `min-height` or let it wrap |
 | `axe` | axe-core WCAG A/AA violations if `axe-core` resolves, else a skip note | Treat as candidates like everything else |
 | `marks` | `box` (first visible match) and `boxes` (all, up to 20) for `--marks` selectors | Feed to `report.mjs --metrics` |

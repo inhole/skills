@@ -9,7 +9,7 @@ tr.item{cursor:pointer} tr.item:hover{background:#f6f8fa}
   <thead><tr><th>썸네일</th><th>강의</th><th>찜</th><th></th></tr></thead>
   <tbody>
     <tr class="item" onclick="location.hash='c1'"><td><img id="thumb-1" class="thumb" alt="" style="object-fit:cover;object-position:center" src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='100'><rect width='300' height='100' fill='%23d0d7de'/><circle cx='150' cy='50' r='40' fill='%230969da'/></svg>"></td>
-      <td>기초 문법</td><td><button id="fav" aria-label="찜하기" style="min-height:0;width:18px;height:18px;padding:0;border:0">♡</button></td><td><button class="view">보기</button></td></tr>
+      <td>기초 문법</td><td><button id="fav" aria-label="찜하기" aria-pressed="false" onclick="event.stopPropagation();this.setAttribute('aria-pressed',this.ariaPressed==='true'?'false':'true');this.textContent=this.ariaPressed==='true'?'♥':'♡'" style="min-height:0;width:18px;height:18px;padding:0;border:0">♡</button></td><td><button class="view">보기</button></td></tr>
     <tr class="item" onclick="location.hash='c2'"><td><img id="thumb-2" class="thumb" alt="" style="object-fit:cover;object-position:left" src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='100'><rect width='300' height='100' fill='%23d0d7de'/><circle cx='150' cy='50' r='40' fill='%23cf222e'/></svg>"></td>
       <td>실전 회화</td><td><button aria-label="찜하기" style="min-height:0;width:18px;height:18px;padding:0;border:0">♡</button></td><td><button class="view">보기</button></td></tr>
   </tbody>

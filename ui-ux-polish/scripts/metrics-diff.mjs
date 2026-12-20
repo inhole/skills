@@ -32,6 +32,7 @@ const CHECKS = {
   formFields: v => (v.formFields ?? []).map(x => `${x.kind} ${x.selector}`),
   pointerOnly: v => (v.pointerOnly ?? []).map(x => x.selector),
   focus: v => (v.focus?.items ?? []).map(x => `${x.kind} ${x.selector}`),
+  textZoom: v => (v.textZoom?.clipped ?? []).map(c => `${c.kind} ${c.selector}`),
   textSpacing: v => (v.textSpacing?.clipped ?? []).map(c => `${c.kind} ${c.selector}`),
   cls: v => (v.cls?.score > 0.1 ? ['layout shift over 0.1'] : []),
 };

@@ -19,8 +19,9 @@ export function focusFindings(steps, { limit = 40 } = {}) {
     if (s.covered >= 0.5) add('obscured', s, { covered: s.covered });
     if (s.tabIndex > 0) add('positive-tabindex', s, { tabIndex: s.tabIndex });
     // A jump back up within the same column (x ranges overlap): reading order is broken. Sidebar → main content is a new column, not a jump.
-    const p = steps[k - 1];
-    if (p && !p.again && p.box && s.box && s.box.y + s.box.h <= p.box.y - 8 && s.box.x < p.box.x + p.box.w && p.box.x < s.box.x + s.box.w) add('order', s, { after: p.text || p.selector });
+    // Compare with the previous element as measured at this press (`prev`), not its stored box: an inner scroller may have moved it.
+    const p = steps[k - 1], pb = s.prev ?? p?.box;
+    if (p && !p.again && pb && s.box && s.box.y + s.box.h <= pb.y - 8 && s.box.x < pb.x + pb.w && pb.x < s.box.x + s.box.w) add('order', s, { after: p.text || p.selector });
   }
   if (reached === 'limit' && steps.length < limit) reached = 'end';
   return { steps: order.length, reached, sequence: order.slice(0, limit), items };

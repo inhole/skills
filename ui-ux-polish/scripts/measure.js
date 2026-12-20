@@ -74,13 +74,15 @@ function measure(markList = [], mode) {
     if (!st || !el || el === document.body || el === document.documentElement || el.id === '__uiux-focus-start') return null;
     let index = st.seen.indexOf(el); const again = index >= 0; if (!again) index = st.seen.push(el) - 1;
     const b = st.base.get(el), r = el.getBoundingClientRect();
+    // The previous element measured again now: an inner scroller (app shell) may have scrolled since, so its stored box is stale.
+    const prev = st.last && st.last !== el && st.last.isConnected ? box(st.last) : null; st.last = el;
     let covered = 0;
     for (const bar of st.bars) {
       if (bar.contains(el) || el.contains(bar) || !visible(bar)) continue;
       const q = bar.getBoundingClientRect(), w = Math.min(r.right, q.right) - Math.max(r.left, q.left), h = Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top);
       if (w > 0 && h > 0 && r.width * r.height > 0) covered = Math.max(covered, (w * h) / (r.width * r.height));
     }
-    return { index, again, selector: sel(el), text: name(el), box: box(el), tabIndex: el.tabIndex, frame: el.localName === 'iframe',
+    return { index, again, selector: sel(el), text: name(el), box: box(el), prev, tabIndex: el.tabIndex, frame: el.localName === 'iframe',
       indicator: !b || b[0] !== look(el) || b[1] !== look(el.parentElement), covered: Math.round(covered * 100) / 100 };
   }
   if (mode === 'focus-end') { document.activeElement?.blur?.(); document.getElementById('__uiux-focus-start')?.remove(); scrollTo(0, 0); delete window.__uiuxFocus; return null; }
