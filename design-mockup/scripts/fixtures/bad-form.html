@@ -1,0 +1,13 @@
+<!doctype html>
+<!-- bad: one input and one textarea labelled only by placeholder. label for, wrapping label, aria-label, aria-labelledby and no placeholder pass. -->
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root { --text: #1f2328; } label { color: var(--text); }</style></head>
+<body><main data-state="default"><form>
+<label for="name">이름</label><input id="name" placeholder="홍길동">
+<label>전화 <input placeholder="010-0000-0000"></label>
+<input aria-label="검색" placeholder="검색어">
+<span id="memo-l">메모</span><textarea aria-labelledby="memo-l" placeholder="메모"></textarea>
+<input id="email" placeholder="이메일">
+<textarea placeholder="남길 말"></textarea>
+<input id="plain" type="text">
+</form></main><section data-state="empty error">상태</section></body></html>

@@ -1,0 +1,28 @@
+<!doctype html>
+<!-- existing screen: the course detail page the new tab goes into -->
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>강좌 상세</title>
+<style>
+:root { --bg: #ffffff; --surface: #f6f8fa; --text: #1f2328; --muted: #59636e; --line: #d1d9e0; --accent: #0969da; --on-accent: #ffffff;
+  --fs-sm: 13px; --fs-md: 15px; --fs-lg: 20px; --sp-2: 8px; --sp-3: 16px; --sp-4: 24px; --radius: 6px; }
+* { box-sizing: border-box; }
+body { margin: 0; font: var(--fs-md)/1.5 -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; color: var(--text); background: var(--bg); }
+header { display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-3) var(--sp-4); border-bottom: 1px solid var(--line); }
+header nav { display: flex; gap: var(--sp-3); color: var(--muted); }
+main { max-width: 1120px; margin: 0 auto; padding: var(--sp-4); }
+h1 { font-size: var(--fs-lg); margin: 0 0 var(--sp-2); }
+.tabs { display: flex; flex-wrap: wrap; gap: var(--sp-2); border-bottom: 1px solid var(--line); margin: var(--sp-3) 0; }
+.tabs a { padding: var(--sp-2) var(--sp-3); color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; }
+.tabs a[aria-current="page"] { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+.muted { color: var(--muted); font-size: var(--fs-sm); }
+</style></head>
+<body>
+<header><strong>학원 관리</strong><nav><a>강좌</a><a>학생</a><a>결제</a><a>설정</a></nav></header>
+<main data-state="default">
+  <p class="muted">강좌 › 발음 교정</p>
+  <h1>발음 교정</h1>
+  <nav class="tabs" aria-label="강좌 메뉴"><a aria-current="page" href="#">개요</a><a href="#">수강생</a><a href="#">출석</a><a href="#">자료</a></nav>
+  <p>주 2회 · 12주 · 정원 15명</p>
+</main>
+<section data-state="empty error" class="muted">상태 없음</section>
+</body></html>

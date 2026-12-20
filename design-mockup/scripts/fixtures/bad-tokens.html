@@ -1,0 +1,13 @@
+<!doctype html>
+<!-- bad: undefined token, 7 font sizes, vh units. var() with a fallback, a token defined on a class and 1vw do not count. -->
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root { --text: #1f2328; --bg: #ffffff; --fs-body: 14px; --fs-title: 24px; }
+.card { --pad: 12px; padding: var(--pad); width: 1vw; }
+body { color: var(--text); background: var(--bg); font-size: var(--fs-body); min-height: 100vh; }
+h1 { font-size: var(--fs-title); border-color: var(--line); }
+h2 { font-size: 20px; } h3 { font-size: 18px; } p { font-size: 14px; } small { font-size: 12px; }
+.meta { font-size: 11px; color: var(--muted, inherit); } .tag { font-size: 13px; }
+.side { height: calc(50dvh - 8px); }
+</style></head>
+<body><main data-state="default"><h1>제목</h1><p style="font-size: inherit">본문</p></main><section data-state="empty error">상태</section></body></html>

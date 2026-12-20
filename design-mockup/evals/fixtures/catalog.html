@@ -1,0 +1,29 @@
+<!doctype html>
+<!-- catalog -->
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>상품</title>
+<style>
+:root { --bg: #ffffff; --surface: #f6f8fa; --text: #1f2328; --muted: #59636e; --line: #d1d9e0; --accent: #0969da; --on-accent: #ffffff; --danger: #cf222e;
+  --fs-sm: 13px; --fs-md: 15px; --fs-lg: 20px; --sp-1: 4px; --sp-2: 8px; --sp-3: 16px; --sp-4: 24px; --radius: 6px; }
+* { box-sizing: border-box; }
+body { margin: 0; font: var(--fs-md)/1.5 -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; color: var(--text); background: var(--bg); }
+main { max-width: 1120px; margin: 0 auto; padding: var(--sp-4) var(--sp-3); }
+h1 { font-size: var(--fs-lg); margin: 0 0 var(--sp-3); }
+.btn { font: inherit; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); color: var(--text); min-height: 40px; }
+.btn-primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.muted { color: var(--muted); font-size: var(--fs-sm); }
+.states { border-top: 1px solid var(--line); margin-top: var(--sp-4); padding-top: var(--sp-3); display: grid; gap: var(--sp-3); grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.state { border: 1px dashed var(--line); border-radius: var(--radius); padding: var(--sp-3); }
+.chips { display: flex; gap: var(--sp-2); overflow-x: auto; white-space: nowrap; margin-bottom: var(--sp-3); } .grid { display: grid; gap: var(--sp-3); grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); } .item { border: 1px solid var(--line); border-radius: var(--radius); padding: var(--sp-3); } .ph { height: 96px; background: var(--surface); border-radius: var(--radius); }
+</style></head>
+<body>
+<main data-state="default">
+<h1>상품</h1>
+<div class="chips" id="k-chips"><button class="btn" type="button">전체</button><button class="btn" type="button">새로 들어온 것</button><button class="btn" type="button">많이 산 것</button><button class="btn" type="button">할인 중</button><button class="btn" type="button">곧 끝나는 것</button><button class="btn" type="button">묶음 상품</button></div>
+<div class="grid"><div class="item"><div class="ph"></div><p>상품 1</p><p class="muted">12,000원</p></div><div class="item"><div class="ph"></div><p>상품 2</p><p class="muted">0원</p></div><div class="item"><div class="ph"></div><p>상품 3</p><p class="muted">3,450,000원</p></div><div class="item"><div class="ph"></div><p>상품 4</p><p class="muted">8,900원</p></div></div>
+</main>
+<section class="states" aria-label="상태">
+  <div class="state" data-state="empty"><p>아직 등록된 항목이 없어요.</p><button class="btn btn-primary" type="button">새로 등록</button></div>
+  <div class="state" data-state="error"><p>목록을 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.</p><button class="btn" type="button">다시 시도</button></div>
+</section>
+</body></html>

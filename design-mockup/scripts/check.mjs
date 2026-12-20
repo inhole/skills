@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Lint mockup HTML files before capture: one self-contained file, colours only as :root tokens, required states, doctype, viewport meta.
+// Lint mockup HTML files before capture: one self-contained file, colours only as :root tokens, required states, doctype, viewport meta,
+// no undefined var(--token), at most 6 font sizes, no vh units, no input labelled only by its placeholder.
 // Usage: node check.mjs <file.html|dir> [...] [--states default,empty,error]
 // Exit 0 = all pass, 1 = problems (one line each: file: rule: detail), 2 = usage.
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
@@ -33,6 +34,25 @@ export function check(html, states = ['default', 'empty', 'error']) {
   const attrs = [...doc.matchAll(/\s(?:style|fill|stroke|stop-color|color|bgcolor)\s*=\s*("[^"]*"|'[^']*')/gi)].map(m => m[1].slice(1, -1)).join('\n');
   for (const src of [css.replace(/"[^"]*"|'[^']*'/g, ''), attrs]) for (const m of src.replace(/url\([^)]*\)/gi, '').matchAll(COLOR)) out.push(['colour', `${m[0]} outside :root (use var(--token))`]);
   if (!styles.some(s => (s.match(ROOT_BLOCK) ?? []).some(b => /--[\w-]+\s*:/.test(b)))) out.push(['tokens', 'no :root { --token: … } block']);
+  // 2b. var(--x) with no fallback must be defined somewhere (a broken reference silently falls back to the browser default).
+  const decls = css + '\n' + attrs, all = styles.join('\n') + '\n' + attrs;
+  const defined = new Set([...all.matchAll(/(--[\w-]+)\s*:/g)].map(m => m[1]));
+  for (const n of new Set([...all.matchAll(/var\(\s*(--[\w-]+)\s*\)/g)].map(m => m[1]))) if (!defined.has(n)) out.push(['token-undefined', `var(${n}) has no --token: definition`]);
+  // 2c. Type scale: distinct font-size values outside :root, a var() counted as its :root value when known. 6 leaves room for a small state strip.
+  // shortcut: font-size only, not the `font:` shorthand; add it when a mockup slips sizes through it.
+  const rootVal = Object.fromEntries(styles.flatMap(s => s.match(ROOT_BLOCK) ?? []).flatMap(b => [...b.matchAll(/(--[\w-]+)\s*:\s*([^;}]+)/g)]).map(m => [m[1], m[2].trim()]));
+  const sizes = new Set([...decls.matchAll(/font-size\s*:\s*([^;}"']+)/gi)].map(m => m[1].trim().replace(/\s*!important$/, ''))
+    .filter(v => !/^(?:inherit|initial|unset|revert)$/i.test(v)).map(v => v.replace(/^var\(\s*(--[\w-]+)\s*\)$/, (x, n) => rootVal[n] ?? x)));
+  if (sizes.size > 6) out.push(['type-scale', `${sizes.size} font sizes (max 6): ${[...sizes].join(', ')}`]);
+  // 2d. vh units: a full-page capture grows with the viewport height, so 100vh boxes come out as empty space (variants.md §3).
+  for (const m of decls.replace(/"[^"]*"|'[^']*'/g, '').matchAll(/(?<![\w.-])\d*\.?\d+[dsl]?vh\b/gi)) out.push(['vh', `${m[0]} (use content height or px)`]);
+  // 2e. Inputs labelled only by placeholder: the hint disappears on typing and the mockup's markup tends to be copied into code.
+  const labelFor = new Set([...doc.matchAll(/<label\b[^>]*\sfor\s*=\s*["']?([^"'\s>]+)/gi)].map(m => m[1]));
+  for (const m of doc.matchAll(/<(input|textarea)\b[^>]*\splaceholder\s*=[^>]*>/gi)) {
+    const tag = m[0], id = tag.match(/\sid\s*=\s*["']?([^"'\s>]+)/i)?.[1], before = doc.slice(0, m.index);
+    const wrapped = before.search(/<label\b[^>]*>(?![\s\S]*<\/label>)[\s\S]*$/i) >= 0;
+    if (!/\saria-label(?:ledby)?\s*=/i.test(tag) && !(id && labelFor.has(id)) && !wrapped) out.push(['placeholder-label', `${m[1].toLowerCase()}${id ? '#' + id : ''} has only a placeholder (add <label for> or wrap it in <label>)`]);
+  }
   // 3. Required states: data-state="<name>" on an element (one element may list several, space-separated).
   const have = new Set([...doc.matchAll(/<[a-z][^>]*\sdata-state\s*=\s*["']([^"']+)["']/gi)].flatMap(m => m[1].split(/\s+/)));
   for (const s of states) if (!have.has(s)) out.push(['state', `missing data-state="${s}"`]);

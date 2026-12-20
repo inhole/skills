@@ -5,7 +5,9 @@
 - 안마다 한 파일(`A.html`). 외부 CSS·JS·폰트·이미지·CDN 없이 `<style>` 하나로. 이미지 자리는 토큰 색 상자.
 - 머리에 `<meta charset="utf-8">`, `<meta name="viewport" content="width=device-width, initial-scale=1">`.
 - 색은 `:root { --… }`에만 hex·rgb를 쓰고 나머지는 `var(--…)`. 그림자 색도 토큰으로.
-- 간격·글자 크기는 인벤토리의 단계만 쓴다. 같은 종류 요소는 같은 간격.
+- 간격·글자 크기는 인벤토리의 단계만 쓴다. 같은 종류 요소는 같은 간격. 글자 크기는 상태 띠까지 6가지 이하(`check.mjs` `type-scale`). `var(--x)`로 쓴 토큰은 모두 `:root`에 정의한다(`token-undefined`).
+- 자리: 기존 화면 안에 들어가는 기능(탭·창·옆 패널·단계)이면 그 틀을 함께 그린다. 기존 화면 캡처를 배경 이미지로 깔지 않고, 머리·내비·탭 줄만 토큰으로 간단히 다시 그린 뒤 새 부분을 그 안에 둔다(탭이면 새 탭이 선택된 모양). owner가 「어디에 붙는지」를 보고 고르게 하려는 것이다.
+- 입력에는 보이는 라벨(`<label for>` 또는 감싼 `<label>`)을 붙인다. placeholder만 있는 입력은 시안 그대로 구현으로 옮겨진다(`placeholder-label`). 필수 표시 별표(`*`)는 CSS `::after`가 아니라 라벨 글자로 쓴다(캡처 측정이 CSS로 그린 별표를 못 읽어 「필수 표시 없음」으로 잡는다).
 - 상태 표시: 기본 화면 바깥 요소에 `data-state="default"`, 그 아래 「상태」 띠에 빈·오류를 작게 나란히(`data-state="empty"`, `data-state="error"`). 로딩·긴 내용 등 추가 상태는 brief의 상태 목록에 있으면 같은 방식으로 더하고 `check.mjs --states default,empty,error,loading`.
 - 390 폭에서도 읽히게: 가로 넘침 없음, 표는 카드 목록이나 핵심 열만으로 바꾼다. 칩·탭 줄을 가로 스크롤로 두면 폰에서 스크롤 막대가 숨어 뒤가 잘려 보인다(capture `clipped`의 `scroll-x`). 폰에서는 줄바꿈 격자로 바꾼다.
 - 의미 있는 태그(`main`·`nav`·`table`·`button`·`label`)를 쓴다. 구현으로 옮길 때 그대로 컴포넌트가 된다.
@@ -15,6 +17,7 @@
 
 1. 추천 안을 먼저 끝까지(기본·빈·오류, 1440·390) 만들고 check·캡처까지 통과시킨다.
 2. 둘째 안은 같은 토큰·예시 데이터로 축만 바꿔 만든다. 첫 안을 복사해 색만 바꾸지 않는다.
+3. 두 안이 끝나면 `brief.md` §4의 두 안 차이 시험(제목·주 단추 문구 바꿔 넣기)을 캡처로 다시 한다. 비슷하면 둘째 안을 셋째 카드로 바꿔 다시 렌더한다.
 
 ## 3. 점검과 캡처
 
@@ -24,16 +27,21 @@
 S="<이 스킬 폴더>"; M="<결과 폴더 mockup-<slug>>"; UX="$S/../ui-ux-polish/scripts"
 node "$S/scripts/check.mjs" "$M"                                        # 종료 0까지 고침
 python3 -m http.server 8765 --bind 127.0.0.1 --directory "$M" &         # 캡처용 로컬 서버 (끝나면 끈다)
-node "$UX/capture.mjs" http://127.0.0.1:8765/A.html --out "$M/shots/A" --viewports 1440x600,390x600
-node "$UX/capture.mjs" http://127.0.0.1:8765/B.html --out "$M/shots/B" --viewports 1440x600,390x600
+node "$UX/capture.mjs" http://127.0.0.1:8765/A.html --out "$M/shots/A" --viewports 1440x600,390x600 --reflow
+node "$UX/capture.mjs" http://127.0.0.1:8765/B.html --out "$M/shots/B" --viewports 1440x600,390x600 --reflow
 ```
 
-- 창 높이는 600으로 둔다. 캡처는 전체 페이지라 내용만큼 길어지고, 내용이 창보다 짧으면 아래가 빈 여백으로 찍혀 canvas가 「잘린 캡처 의심」을 낸다. 그래서 시안에 `vh` 단위를 쓰지 않는다.
-- 통과 기준(capture 출력 한 줄씩): `contrast fails 0`, `page h-scroll false`, `console 0`, `broken img 0`, `clipped`는 `metrics.json`의 `clipped[].kind`가 `ellipsis`·`line-clamp`(의도한 말줄임)인 것만 남아야 한다. `scroll-x`(숨은 가로 스크롤)·`clipped-x`·`clipped-y`·`text-overflows-box`는 고친다. 실패면 시안을 고치고 다시 찍는다.
+- `--reflow`는 320 폭(`w320.png`), 글자만 200%, 글자 간격 넓힘을 더 잰다. 1440에서는 Tab 이동(초점 보임·고정 머리에 가림)을 잰다. 시안은 정적이라 이 측정이 싸다.
+- brief의 「누가·기기」에 태블릿이 있으면 `--viewports`에 `768x600`을 더한다(Material의 중간 창 크기 600–839).
+
+- 창 높이는 600으로 둔다. 캡처는 전체 페이지라 내용만큼 길어지고, 내용이 창보다 짧으면 아래가 빈 여백으로 찍혀 canvas가 「잘린 캡처 의심」을 낸다. 그래서 시안에 `vh`·`dvh`·`svh` 단위를 쓰지 않는다(`check.mjs` `vh`).
+- 통과 기준(capture 출력 한 줄씩): `contrast fails 0`, `page h-scroll false`(320 포함), `console 0`, `broken img 0`, `focus 0`(1440, 초점 보임·가림), `form 0`(placeholder만 있는 입력·연결 안 된 라벨 등), `clipped`는 `metrics.json`의 `clipped[].kind`가 `ellipsis`·`line-clamp`(의도한 말줄임)인 것만 남아야 한다. `scroll-x`(숨은 가로 스크롤)·`clipped-x`·`clipped-y`·`text-overflows-box`는 고친다. 실패면 시안을 고치고 다시 찍는다.
+- `focus`가 `no-indicator`면 그 요소의 `outline: none`을 지우거나 토큰 색의 초점 테두리를 그린다. `form`이 `required-unmarked`인데 별표를 글자로 썼다면 측정 쪽 한계이니 메모에 적고 넘어간다.
 - 대비 쌍만 따로 볼 때는 `node "$UX/contrast.mjs" <글자색> <배경색>`(hex만 받는다. rgb는 hex로 바꿔서).
 - `small targets`는 시안에서는 참고만(구현 때 컴포넌트 크기를 따른다).
 - 종료 3(ego-browser 없음)이면 ego-browser 스킬로 같은 주소를 1440·390에서 전체 화면 캡처하고, 대비는 토큰 쌍을 `contrast.mjs`로 확인한다. 보고에 「측정 없이 캡처만」이라고 적는다.
 - `shots/*/w1440.png`는 안마다 한 장 직접 본다. 390은 숫자가 이상하거나 표가 있을 때 본다.
+- 카드 주장 확인: 캡처를 보며 카드에 적은 「첫 화면」(먼저 보이는 것)과 「주 작업 N번」이 1440·390에서 실제로 맞는지 본다. 비교판 메모에 「카드대로」 또는 「다름: <무엇이>」를 적는다. 다르면 카드를 고치거나 시안을 고친다.
 
 ## 4. 비교판 (artifact canvas)
 
@@ -48,7 +56,7 @@ artifact 스킬의 `kinds/canvas/reference.md` 흐름(렌더 → 업로드 → b
     { "id": "A", "title": "A · <이름> (추천)", "images": [
         { "src": "../shots/A/w1440.png", "label": "PC 1440", "width": 855 },
         { "src": "../shots/A/w390.png", "label": "휴대폰 390", "width": 375, "crop_h": 1600 } ],
-      "notes": [ { "tone": "low", "text": "축 · <배치>\n주 작업 <N>번\n<장점 한 줄>" },
+      "notes": [ { "tone": "low", "text": "축 · <배치>\n자리 · <기존 화면 안 탭 등>\n주 작업 <N>번 · 카드대로\n<장점 한 줄>" },
                  { "tone": "info", "text": "큰 변경 · 없음" } ] },
     { "id": "B", "title": "B · <이름>", "images": [ … ], "notes": [ … ] },
     { "id": "C", "title": "C · <이름> (카드만)", "kind": "mockup", "w": 520, "h": 360,
@@ -62,4 +70,5 @@ python3 "$S/../artifact/render.py" canvas "$M/canvas/data.json" --canvas-out "$M
 - 경고 「잘린·빈 캡처 의심」은 0이어야 한다. 나오면 그 안을 다시 찍는다.
 - canvas 산출물(`canvas/out`의 `.dc.html`·이미지)은 열지 않고 렌더 출력으로 판단한다.
 - Artifact 도구가 없으면(Codex) 렌더까지 하고, 캡처 경로와 방향 카드 표로 고르게 한다.
-- owner가 고르면 그 결론을 canvas 댓글에 남기고 handoff로 넘어간다.
+- owner가 섞어 달라고 하면 섞을 단위를 영역으로 되물어 적는다(예: 「배치 A, 요약 띠 B, 폰 카드 A」). 그대로 섞은 안을 렌더해 check·캡처를 다시 하고 판을 하나 더한다. 「A의 느낌 + B의 색」처럼 영역이 없는 요청은 어느 영역인지 한 번 묻는다.
+- owner가 고르면 그 결론을 canvas 댓글에 남기고 handoff로 넘어간다. 결과 폴더가 임시 폴더면 handoff 전에 SKILL.md §3대로 옮긴다.
