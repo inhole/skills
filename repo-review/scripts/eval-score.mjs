@@ -59,14 +59,17 @@ export function matchScore(finding, item) {
 }
 
 // 앞선 지적 상태 말을 다섯 가지로 맞춘다. 정식 낱말이 먼저, 「변경 없음」「미해결」처럼 그대로를 뜻하는 부정형이 다음, 비슷한 말이 마지막.
-// 부정이 든 마디(「못 찾음 아님」「다시 열 이유 없음」)는 그 마디의 상태로 치지 않는다.
+// 글 머리가 정식 낱말이면(틀의 「<상태> — <근거>」 꼴) 근거에 부정어가 있어도 그 낱말이다.
+// 그 밖에 부정이 든 마디(「못 찾음 아님」「다시 열 이유 없음」)는 그 마디의 상태로 치지 않는다.
 const CANON = /그대로|달라짐|고쳐짐|못 찾음|다시 엶/;
 const STILL = /변경\s*없|변화\s*없|미해결|해결\s*안|해결되지\s*않|안\s*고|고치지\s*않|고쳐지지\s*않|unfixed|not\s+fixed|unchanged/i;
 const NEG = /아님|아니|이유\s*없|않|안\s|미해결|not\s|\bun\w/i;
 const SIMILAR = [['다시 엶', /다시\s*엶|다시\s*열|재오픈|reopen/i], ['고쳐짐', /고쳐짐|고침|고쳤|고친|해결|fixed/i], ['못 찾음', /못\s*찾|사라|absent/i],
   ['달라짐', /달라|바뀜|변경|updated/i], ['그대로', /그대로|유지|unchanged|남아/i]];
 export const priorState = s => {
-  const t = String(s ?? ''), clauses = t.split(/[,.;—()/]/).filter(c => !NEG.test(c));
+  const t = String(s ?? '').trim(), head = t.match(/^(그대로|달라짐|고쳐짐|못 찾음|다시 엶)\s*(?:$|[:—–(,.;]|-\s)/);
+  if (head) return head[1];
+  const clauses = t.split(/[,.;:—()/]|\s-\s/).filter(c => !NEG.test(c));
   for (const c of clauses) { const m = c.match(CANON); if (m) return m[0]; }
   if (STILL.test(t)) return '그대로';
   return SIMILAR.find(([, re]) => clauses.some(c => re.test(c)))?.[0] ?? null;
