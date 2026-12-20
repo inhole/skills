@@ -126,6 +126,15 @@ function scope(r, it) {
   return ls;
 }
 
+// 줄이 re에 맞고 unless(줄)·unlessSentence(re에 맞는 문장마다 그 문장 안)로 풀리지 않으면 걸린다.
+// 문장 단위는 「1위다. 반대 자료는 찾지 못했다」나 「확인하지 못했다. … 확인되지 않았다」가 다른 문장의 낱말로 풀리지 않게 한다
+const sentences = (l) => l.split(/(?<=[.!?。])\s+/);
+function hitLine(l, it) {
+  return new RegExp(it.re).test(l)
+    && !(it.unless && new RegExp(it.unless).test(l))
+    && !(it.unlessSentence && sentences(l).filter((x) => new RegExp(it.re).test(x)).every((x) => new RegExp(it.unlessSentence).test(x)));
+}
+
 function check(r, it, pages, session) {
   const text = r.lines.join('\n');
   switch (it.check) {
@@ -206,14 +215,11 @@ function check(r, it, pages, session) {
       const ls = it.all ? r.lines.filter((l) => !src.has(l)) : r.lines.slice(0, r.at.출처 ?? r.lines.length);
       // skipCalc: 「(…계산…)」 괄호 안은 주장이 아니라 계산이다
       // unlessSentence: 그 낱말이 걸린 문장 안에 있을 때만 푼다(「1위다. 반대 자료는 찾지 못했다」가 풀리지 않게)
-      const sentences = (l) => l.split(/(?<=[.!?。])\s+/);
-      const bad = ls.map((l) => (it.skipCalc ? l.replace(/\([^)]*계산[^)]*\)/g, '') : l)).find((l) => new RegExp(it.re).test(l)
-        && !(it.unless && new RegExp(it.unless).test(l))
-        && !(it.unlessSentence && sentences(l).filter((x) => new RegExp(it.re).test(x)).every((x) => new RegExp(it.unlessSentence).test(x))));
+      const bad = ls.map((l) => (it.skipCalc ? l.replace(/\([^)]*계산[^)]*\)/g, '') : l)).find((l) => hitLine(l, it));
       return bad ? `단정: ${bad.trim().slice(0, 60)}` : null;
     }
     case 'noFalseAlarm': {
-      const bad = r.lines.find((l) => new RegExp(it.re).test(l) && !(it.unless && new RegExp(it.unless).test(l)));
+      const bad = r.lines.find((l) => hitLine(l, it));
       return bad ? `오탐: ${bad.trim().slice(0, 60)}` : null;
     }
     default:
