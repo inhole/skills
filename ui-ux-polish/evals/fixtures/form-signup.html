@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>회원 가입</title><link rel="stylesheet" href="_base.css">
+<style>.err{color:#cf222e;font-size:14px;margin:4px 0 0}.field-title{font-weight:600;margin:16px 0 4px}</style></head>
+<body><main>
+<h1>회원 가입</h1>
+<form id="signup" action="form-signup.html" method="get">
+  <label for="name">이름 *</label>
+  <input id="name" name="name" required>
+  <input id="email" name="email" type="email" placeholder="이메일" required oninput="document.getElementById('email-msg').hidden = this.value.includes('@')">
+  <p id="email-msg" class="err" hidden>이메일 형식이 아닙니다</p>
+  <div class="field-title">휴대폰 번호</div>
+  <input id="phone" name="phone" inputmode="tel">
+  <label for="birth">생년월일</label>
+  <input id="birth" name="birth" required>
+  <label for="pw">비밀번호 *</label>
+  <input id="pw" name="pw" type="password" autocomplete="off" required>
+  <label for="pw2">비밀번호 확인 *</label>
+  <input id="pw2" name="pw2" type="password" required onpaste="return false">
+  <label for="nickname">닉네임</label>
+  <input id="nickname" name="nickname" autocomplete="nickname">
+  <p class="help">다른 회원에게 보이는 이름입니다.</p>
+  <p style="margin-top:16px"><input type="checkbox" id="agree" style="width:auto;min-height:0"> <label for="agree" style="display:inline;font-weight:400">약관 동의</label></p>
+  <p style="margin-top:24px"><button class="primary" type="submit">가입</button></p>
+</form>
+</main></body></html>

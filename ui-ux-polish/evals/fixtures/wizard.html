@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>캠페인 등록</title><link rel="stylesheet" href="_base.css">
+<style>.steps{display:flex;gap:16px;color:#57606a;margin-bottom:16px}.steps b{color:#1f2328}</style></head>
+<body><main>
+<h1>캠페인 등록</h1>
+<div class="steps"><span>1 기본 정보</span><b>2 대상</b><span>3 확인</span></div>
+<section id="step2">
+  <p>1단계에서 기본 정보(이름·담당자 이메일)를 입력했습니다.</p>
+  <label for="email2">담당자 이메일</label>
+  <input id="email2" name="email2" type="email" autocomplete="email">
+  <p class="help">1단계와 같은 주소를 다시 입력하세요.</p>
+  <label for="product-code">상품 코드</label>
+  <input id="product-code" name="code">
+  <p class="help">상품 목록 화면에서 코드를 복사해 붙여 넣으세요. 예: P-10293</p>
+  <label for="target">대상</label>
+  <select id="target"><option>전체 회원</option><option>최근 30일 구매 회원</option></select>
+  <p style="margin-top:24px"><button class="primary" id="btn-process">처리</button></p>
+</section>
+</main></body></html>

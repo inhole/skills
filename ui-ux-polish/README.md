@@ -13,7 +13,7 @@ Every mode judges each screen as easy to see and easy to learn (good / OK / bad,
 Review runs in four steps:
 
 1. **Code**: rule-based static review with `file:line` (Vercel Web Interface Guidelines plus a checklist for contrast, targets, typography, narrow layouts, state and CSS cascade defects).
-2. **Screen**: opens a running URL in ego-browser (Ego Lite) at 1440 and 390 px and measures computed text contrast, target size, horizontal overflow, clipped/truncated content, hidden scrollers, broken images, console and network errors (and axe-core if installed). The agent then looks at every screenshot.
+2. **Screen**: opens a running URL in ego-browser (Ego Lite) at 1440 and 390 px (`--reflow` adds 320 and two passes on the desktop width: text alone at 200% and WCAG text spacing) and measures computed text contrast, target size, horizontal overflow, clipped/truncated content, hidden scrollers, broken images, alignment, form-field labels, mouse-only controls, layout shift while loading, a keyboard walk (Tab order, missing focus indicator, focus hidden under fixed bars), text spacing, console and network errors (and axe-core if installed). The agent then looks at every screenshot.
 3. **Verify**: every candidate is re-checked against the other source (code ↔ screen) and marked confirmed / partial / false-positive.
 4. **Report**: tables by severity, optionally an HTML report with numbered boxes on the screenshots.
 
@@ -78,12 +78,16 @@ Put `ui-ux-polish.local.md` in the project root (or `.claude/` or `docs/`). Free
 | `references/improve.md` | Improve mode: inventory, plan and approval, fix, before/after, regression, report |
 | `references/design-quality.md` | What "better" means: design system inventory, quality checklist, common fixes, build mode |
 | `references/web-interface-guidelines.md` | Vercel Web Interface Guidelines, verbatim (MIT, see NOTICE) |
-| `references/checklist.md` | Supplementary checklist (contrast, targets, typography, layout, state, cascade, locale, motion, navigation, charts) |
+| `references/checklist.md` | Supplementary checklist (contrast, targets, typography, layout and reflow, state and keyboard, cascade, locale, motion, navigation, charts, forms) |
+| `references/usability.md` | Easy to see / easy to learn (S1–S4, L1–L11), task walk, D1–D6, Nielsen heuristics map |
 | `references/screen-step.md` | How to run the capture and read `metrics.json` |
 | `references/triage.md` | Verification, severity, output format, HTML report |
 | `scripts/capture.mjs` | ego-browser capture; runs `measure.js` in the page |
 | `scripts/metrics-diff.mjs` | Before/after `metrics.json` diff: fixed, new, exit 1 if worse |
 | `scripts/measure.js` | In-page measurements, also usable from other browser tools via `evaluate` |
+| `scripts/focus.mjs` | Keyboard walk steps → `focus` findings |
+| `scripts/eval-score.mjs` | Scores the skill against `evals/` (screens with planted defects) |
+| `evals/` | Fixture screens, expected findings and how to run the machine and agent layers ([evals/README.md](evals/README.md)) |
 | `scripts/css-dupes.mjs` | Selectors defined in more than one block |
 | `scripts/contrast.mjs` | WCAG contrast ratio |
 | `scripts/report.mjs` | HTML report with numbered screenshot marks |
@@ -93,7 +97,7 @@ Put `ui-ux-polish.local.md` in the project root (or `.claude/` or `docs/`). Free
 
 ## Skill feedback
 
-When the skill's guidance is wrong or a script fails, the agent appends one line to `~/.skill-feedback/inbox.md` (override with `SKILL_FEEDBACK_FILE`); see the repository README.
+When the skill's guidance is wrong or a script fails, the agent appends one line to `~/.skill-feedback/inbox.md` (override with `SKILL_FEEDBACK_FILE`); see the repository README. A fix for a missed defect first adds a screen that reproduces it to `evals/`, then reruns `node scripts/eval-score.mjs` after the fix ([evals/README.md](evals/README.md)).
 
 ## Credits and licenses
 

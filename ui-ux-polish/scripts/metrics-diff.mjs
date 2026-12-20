@@ -29,6 +29,12 @@ const CHECKS = {
   console: v => (v.console ?? []).map(c => `${c.type}: ${c.text}`),
   network: v => (v.network ?? []).map(n => `${n.status ?? n.failure} ${n.url}`),
   axe: v => (Array.isArray(v.axe) ? v.axe.map(x => `${x.id} (${x.nodes})`) : []),
+  formFields: v => (v.formFields ?? []).map(x => `${x.kind} ${x.selector}`),
+  pointerOnly: v => (v.pointerOnly ?? []).map(x => x.selector),
+  focus: v => (v.focus?.items ?? []).map(x => `${x.kind} ${x.selector}`),
+  textZoom: v => (v.textZoom?.clipped ?? []).map(c => `${c.kind} ${c.selector}`),
+  textSpacing: v => (v.textSpacing?.clipped ?? []).map(c => `${c.kind} ${c.selector}`),
+  cls: v => (v.cls?.score > 0.1 ? ['layout shift over 0.1'] : []),
 };
 
 export function diff(before, after) {
