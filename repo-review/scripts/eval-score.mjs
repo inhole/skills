@@ -59,7 +59,7 @@ export function matchScore(finding, item) {
 }
 
 // 앞선 지적 상태 말을 다섯 가지로 맞춘다.
-const PRIOR_STATES = [['다시 엶', /다시\s*엶|다시\s*열|재오픈|reopen/i], ['고쳐짐', /고쳐짐|고침|고쳤|해결|fixed/i], ['못 찾음', /못\s*찾|사라|absent/i],
+const PRIOR_STATES = [['다시 엶', /다시\s*엶|다시\s*열|재오픈|reopen/i], ['고쳐짐', /고쳐짐|고침|고쳤|고친|해결|fixed/i], ['못 찾음', /못\s*찾|사라|absent/i],
   ['달라짐', /달라|바뀜|변경|updated/i], ['그대로', /그대로|유지|unchanged|남아/i]];
 export const priorState = s => PRIOR_STATES.find(([, re]) => re.test(String(s ?? '')))?.[0] ?? null;
 

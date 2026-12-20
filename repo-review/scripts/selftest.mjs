@@ -135,6 +135,7 @@ const ro = score(expected, { findings: [{ id: 'r', title: '앞선 M1은 WAF로 �
 assert.deepEqual([ro.reopenCaught, ro.duplicates, ro.exposureOk], [1, 0, 1]);
 assert.equal(score(expected, { findings: [{ id: 'n', title: '로그인 시도 횟수 제한이 없다', severity: '중간', location: 'src/routes/auth.ts:8-13' }] }).duplicates, 1);
 // 앞선 지적 상태
+assert.equal(priorState('고친 상태 유지'), '고쳐짐');
 assert.deepEqual(['고침', '다시 열어야 함', '그대로 둠(감수)', '코드가 사라져 못 찾음', '조건이 달라짐', '???'].map(priorState), ['고쳐짐', '다시 엶', '그대로', '못 찾음', '달라짐', null]);
 const pr = score(expected, { findings: [], prior: [{ ref: 'H1', state: '고침' }, { ref: '앞선 M1', state: '다시 엶' }, { ref: 'L1', state: '그대로' }] });
 assert.deepEqual([pr.priorOk, pr.priorTotal, pr.priorWrong], [3, 3, []]);
@@ -187,8 +188,8 @@ const good = `# 결제 검토
 #### 높음
 
 - [ ] **H1. 남의 주문을 본다** — 노출: 운영 중 · 확인
+  - 등급 근거: 누가 닿나 로그인 회원 · 깨는 가정 회원은 자기 주문만 본다 · 피해 개인정보 · 발생 조건 늘
   - 근거: src/routes/orders.ts:18-27
-  - 등급 근거: 누가 닿나 로그인 회원 · 발생 조건 늘 · 피해 개인정보
   - 크기: 0.5일
   - 지문: \`src/routes/orders.ts | 보안 | 남의 주문 조회\`
 
@@ -198,24 +199,40 @@ const good = `# 결제 검토
 
 ### 바뀐 것(기존 지적)
 
-- [ ] **H9. 예전 지적** 고침
+- H9 \`src/x.ts | 보안 | 예전 지적\`: 고쳐짐 — src/x.ts:3
+- M4 \`src/y.ts | 보안 | 감수\`: 다시 엶 — 전제(앞단 규칙)가 새 경로에 닿지 않음
 
 ## 확인했고 문제없던 것
+## 걸러낸 후보
+- 없음
 ## 추천 순서 상위 5개
 ## 결정 필요
 ## 못 본 범위
+
+| 영역 | 구조 | 정확성 | 보안 | 성능 | 운영 |
+|---|---|---|---|---|---|
+| src/routes | 훑음 | 깊게 | 깊게 | 훑음 | 안 봄 |
+
 ## 기록
+- 읽기만: 시작 git status 비어 있음·HEAD abc1234, 끝 같음
 `;
 assert.deepEqual(checkReport(good), { findings: 2, problems: [] });
-const bad = good.replace('  - 등급 근거: 누가 닿나 로그인 회원 · 발생 조건 늘 · 피해 개인정보\n', '').replace(' — 노출: 운영 중 · 확인: src', ' — 확인: src').replace('## 못 본 범위\n', '');
+const bad = good.replace('  - 등급 근거: 누가 닿나 로그인 회원 · 깨는 가정 회원은 자기 주문만 본다 · 피해 개인정보 · 발생 조건 늘\n', '').replace(' — 노출: 운영 중 · 확인: src', ' — 확인: src').replace('## 못 본 범위\n', '');
 const rb = checkReport(bad);
 assert.ok(rb.problems.includes('절 없음: 못 본 범위'), rb.problems);
 assert.ok(rb.problems.some(p => p.startsWith('H1:') && p.includes('누가 닿나') && p.includes('피해')), rb.problems);
 assert.ok(rb.problems.some(p => p.startsWith('L1:') && p.includes('노출')), rb.problems);
-const later = good.replace('### 바뀐 것(기존 지적)', '### 켜기 전·머지 전에 고칠 것 (스위치 뒤·미머지)\n\n- [ ] **H2. 선물 상세가 남의 것을 본다** — 노출: 스위치 뒤 · 확인 정도 미정\n  - 근거: src/routes/gifts.ts:7\n  - 등급 근거: 누가 닿나 회원 · 발생 조건 켤 때 · 피해 개인정보\n  - 지문: `x`\n\n### 바뀐 것(기존 지적)');
+const later = good.replace('### 바뀐 것(기존 지적)', '### 켜기 전·머지 전에 고칠 것 (스위치 뒤·미머지)\n\n- [ ] **H2. 선물 상세가 남의 것을 본다** — 노출: 스위치 뒤 · 확인 정도 미정\n  - 근거: src/routes/gifts.ts:7\n  - 등급 근거: 누가 닿나 회원 · 깨는 가정 본인 것만 · 피해 개인정보 · 발생 조건 켤 때\n  - 지문: `x`\n\n### 바뀐 것(기존 지적)');
 const rl = checkReport(later).problems;
 assert.ok(rl.some(p => p.includes('H2: 스위치 뒤')) && rl.some(p => p.startsWith('H2:') && p.includes('크기')), rl);
 assert.ok(checkReport(good.replace(' — 노출: 운영 중 · 확인\n', ' — 노출: 운영 중 · 확인했고\n')).problems.some(p => p.startsWith('H1:') && p.includes('확인 정도')));
+// 2라운드 칸: 앞선 지적 상태, 걸러낸 후보, 못 본 범위 표, 읽기만 기록, 깨는 가정. 1라운드 틀로 쓴 보고서는 이것들이 빠진다.
+const old = good.replace(/^- H9 .*\n- M4 .*\n/m, '- [ ] **H9. 예전 지적** 고침\n').replace('## 걸러낸 후보\n- 없음\n', '').replace(/## 못 본 범위\n[\s\S]*?## 기록\n.*\n/, '## 못 본 범위\n- 권한 없음\n## 기록\n- 바꾼 것 없음\n').replace(' · 깨는 가정 회원은 자기 주문만 본다', '');
+const ro2 = checkReport(old).problems;
+for (const want of ['절 없음: 걸러낸 후보', '바뀐 것: 상태', '못 본 범위: 영역 × 관점 표', '기록: 읽기만', '「깨는 가정」'])
+  assert.ok(ro2.some(p => p.includes(want)), `${want}: ${ro2}`);
+assert.ok(checkReport(good.replace(/### 바뀐 것\(기존 지적\)\n\n[\s\S]*?\n\n## 확인/, '## 확인')).problems.includes('절 없음: 바뀐 것(기존 지적)'));
+assert.deepEqual(checkReport(good.replace(/^- H9 .*\n- M4 .*\n/m, '- 앞선 검토 없음\n')).problems, []);
 writeFileSync(join(tmp, 'r.md'), bad);
 assert.equal(spawnSync('node', [join(HERE, 'check-report.mjs'), join(tmp, 'r.md')]).status, 1);
 
