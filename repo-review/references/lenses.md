@@ -40,7 +40,7 @@
 - 비밀: 저장소·**이력**(`git log -p -S`)·웹 번들·로그·오류 응답. 이력에만 남은 키도 바꿨는지 확인 전까지는 살아 있다고 본다.
 - 개인정보: 로그 인자, 응답의 노출 칸, 외부 AI·분석 도구로 나가는 값.
 - 의존성 경고: 실제로 운영 번들·런타임에 들어가는지 확인 뒤 등급.
-- **공급망**(OWASP Top 10:2025 A03): 먼저 외부인이 PR·이슈를 열 수 있나(공개 저장소·포크 PR)를 본다. 비공개면 셋만: 비밀·배포 권한이 있는 job의 외부 액션을 커밋으로 고정했나, 최상위 `permissions`가 읽기 전용인가, 오래 사는 자격 증명을 쓰나. 공개면 `pull_request_target`에서 PR 코드 체크아웃, `run:` 안의 이슈·PR 본문 표현식(주입)을 더한다. `actions/*`·`github/*` 태그와 쓰기 권한이 있어야 하는 일은 지적하지 않는다([getsentry `gha-security-review`](https://github.com/getsentry/skills/blob/main/skills/gha-security-review/SKILL.md), [OpenSSF Scorecard checks](https://github.com/ossf/scorecard/blob/main/docs/checks.md)). 배포 브랜치·태그 보호, lock 파일 커밋.
+- **공급망**(OWASP Top 10:2025 A03): CI 토큰 권한(쓰기 범위), 외부 액션을 커밋으로 고정했나, 배포 브랜치·태그 보호, lock 파일 커밋.
 - **예외 처리**(A10): 예외를 삼켜 성공으로 응답, 검증이 실패하면 통과(fail-open), 외부 호출이 중간에 실패한 뒤 상태(돈은 나갔는데 기록은 실패, 그 반대).
 - **경보**(A09): 오류가 로그에만 남고 받는 사람이 없는 것(돈·권한 실패 경로일 때만).
 

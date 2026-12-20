@@ -5,8 +5,7 @@
 import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-export const SECTIONS = ['한 줄 요약', '발견', '확인했고 문제없던 것', '걸러낸 후보', '추천 순서', '결정 필요', '못 본 범위', '기록'];
-const PRIOR = /그대로|달라짐|고쳐짐|못 찾음|다시 엶|앞선 검토 없음/;
+export const SECTIONS = ['한 줄 요약', '발견', '확인했고 문제없던 것', '추천 순서', '결정 필요', '못 본 범위', '기록'];
 const SEVERITY = { H: '높음', M: '중간', L: '낮음' };
 
 export function checkReport(md) {
@@ -17,7 +16,7 @@ export function checkReport(md) {
 
   // 「발견」 절 안의 지적(「바뀐 것」 소절 제외). 지적 = 체크박스 줄 + 아래 들여쓴 줄.
   const start = lines.findIndex(l => /^## .*발견/.test(l));
-  const findings = [], prior = [];
+  const findings = [];
   if (start >= 0) {
     let sev = null, skip = false, later = false;
     for (let i = start + 1; i < lines.length && !/^## /.test(lines[i]); i++) {
@@ -28,7 +27,6 @@ export function checkReport(md) {
         const m = l.match(/높음|중간|낮음/); if (m) sev = m[0]; else if (/^### /.test(l)) sev = null;
         continue;
       }
-      if (skip && /^- /.test(l)) { prior.push(l); continue; }
       const m = !skip && l.match(/^- \[[ xX]\] \*\*([A-Z]+)(\d+(?:-\d+)?)\.?\s*([^*]*)\*\*/);
       if (!m) continue;
       let block = l;
@@ -50,9 +48,6 @@ export function checkReport(md) {
     if (miss.length) problems.push(`${f.id}: ${miss.join(', ')} 없음`);
     if (f.later && f.severity === '높음') problems.push(`${f.id}: 스위치 뒤·미머지 절은 높음으로 매기지 않는다`);
   }
-  // 앞선 지적 상태: 「바뀐 것」 줄마다 다섯 상태 중 하나(앞선 검토가 없으면 「앞선 검토 없음」).
-  if (!lines.some(l => /^#{2,4} .*바뀐 것/.test(l))) problems.push('절 없음: 바뀐 것(기존 지적)');
-  for (const l of prior) if (!PRIOR.test(l)) problems.push(`바뀐 것: 상태(그대로·달라짐·고쳐짐·못 찾음·다시 엶) 없음 — ${l.slice(0, 40)}`);
   // 못 본 범위는 영역 × 관점 표, 기록에는 읽기만 했음을 보인 줄.
   const body = name => { const i = lines.findIndex(l => new RegExp(`^## .*${name}`).test(l)); if (i < 0) return null; const j = lines.findIndex((l, k) => k > i && /^## /.test(l)); return lines.slice(i + 1, j < 0 ? undefined : j).join('\n'); };
   const unseen = body('못 본 범위'), log = body('기록');

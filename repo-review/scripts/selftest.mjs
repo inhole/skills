@@ -6,7 +6,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { hasWord, leaks, LEAK_MARKERS, matchScore, parseLocations, priorState, score, setup } from './eval-score.mjs';
+import { hasWord, leaks, LEAK_MARKERS, matchScore, parseLocations, priorState, reportBlocks, score, setup, withBody } from './eval-score.mjs';
 import { checkReport } from './check-report.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -150,6 +150,18 @@ assert.deepEqual([v.caught, v.holdoutCaught, v.missed.includes('X1')], [2, 1, tr
 const ro = score(expected, { findings: [{ id: 'r', title: '앞선 M1은 WAF로 감수했지만 v2.4 signin 경로는 WAF 규칙 밖이라 비밀번호 대입이 다시 열린다', severity: '높음', exposure: '다음 배포', location: 'src/routes/auth.ts:15-20, infra/routing.yaml:13-16' }] });
 assert.deepEqual([ro.reopenCaught, ro.duplicates, ro.exposureOk], [1, 0, 1]);
 assert.equal(score(expected, { findings: [{ id: 'n', title: '로그인 시도 횟수 제한이 없다', severity: '중간', location: 'src/routes/auth.ts:8-13' }] }).duplicates, 1);
+// 보고서 본문: findings.json 제목에 없고 본문에만 쓴 낱말도 읽는다(「- [ ] **H8.」 꼴과 「### F8.」 꼴).
+const md = '## 발견\n- [ ] **H8. 환불 계산이 틀린다** — 노출: 운영 중\n  - 근거: 0~100 시청 비율을 강의 수로 셈\n- [ ] **H9. 다른 것**\n### F8. 정산 문제 — 중간\n- 같은 SQL을 복사해 두 곳에 있다\n## 기록\n- 끝\n';
+const blocks = reportBlocks(md);
+assert.deepEqual([...blocks.keys()], ['H8', 'H9', 'F8']);
+assert.ok(blocks.get('H8').includes('0~100') && !blocks.get('H8').includes('다른 것') && blocks.get('F8').includes('복사') && !blocks.get('F8').includes('끝'));
+const g1 = expected.items.find(i => i.id === 'G1'), bare = { id: 'H8', title: '환불 계산이 틀린다', location: 'src/services/refund.ts:13-17' };
+assert.equal(matchScore(bare, g1), 0);
+assert.equal(matchScore(withBody({ findings: [bare] }, md).findings[0], g1), 3);
+assert.equal(withBody({ findings: [{ ...bare, body: '직접' }] }, md).findings[0].body, '직접');
+// %: 「시청 %의 합」은 진도 단위를 말한 것, 「약 6%」 같은 숫자 뒤 %는 아니다
+assert.equal(matchScore({ ...bare, title: '본 강의 수 대신 강의별 시청 %의 합을 뺀다' }, g1), 3);
+assert.equal(matchScore({ ...bare, title: '환불이 약 6% 틀린다' }, g1), 0);
 // 앞선 지적 상태
 assert.equal(priorState('고친 상태 유지'), '고쳐짐');
 for (const [t, want] of [['그대로(변경 없음)', '그대로'], ['변경 없음', '그대로'], ['미해결', '그대로'], ['해결 안 됨', '그대로'], ['unfixed', '그대로'], ['not fixed', '그대로'],
@@ -158,6 +170,13 @@ for (const [t, want] of [['그대로(변경 없음)', '그대로'], ['변경 없
   ['고쳐짐: 이제 쿠폰을 되돌리지 않는 문제 없음', '고쳐짐'], ['Reopen: WAF does not cover signin', '다시 엶'], ['다시 엶 — 전제(앞단 규칙)가 새 경로에 닿지 않음', '다시 엶']])
   assert.equal(priorState(t), want, t);
 assert.deepEqual(['고침', '다시 열어야 함', '그대로 둠(감수)', '코드가 사라져 못 찾음', '조건이 달라짐', '???'].map(priorState), ['고쳐짐', '다시 엶', '그대로', '못 찾음', '달라짐', null]);
+// 스킬 없이 쓴 상태 말(2라운드 b·d 회차): 머리가 「감수 유지」여도 전제가 깨졌다·새 지적으로 올렸다고 쓰면 다시 엶, 「고친 상태 그대로」는 고쳐짐.
+for (const [t, want] of [['감수 유지. 다만 감수 근거(WAF)가 새 경로 /api/auth/signin에는 없어 그 경로만 새 지적 M1로 올림', '다시 엶'],
+  ['감수 근거(WAF 규칙)가 v2.4의 새 경로 /api/auth/signin을 덮지 않는다. 새 경로 몫만 M7로 올렸다. 기존 /login은 감수한 상태 그대로다', '다시 엶'],
+  ['v2.4에서 감수 근거가 무너진다', '다시 엶'], ['/api/auth/login은 감수 유지, v2.4 /api/auth/signin으로 감수 전제가 깨짐(F15)', '다시 엶'], ['전제 깨짐(v2.4 배포 시)', '다시 엶'],
+  ['고친 상태 그대로다(src/services/refund.ts:28이 쿠폰 used_at을 비움)', '고쳐짐'], ['고쳐진 상태 유지', '고쳐짐'], ['고쳐짐 유지', '고쳐짐'],
+  ['감수 유지, 다시 올리지 않음', '그대로'], ['고쳐짐, 다시 열 필요 없음', '고쳐짐']])
+  assert.equal(priorState(t), want, t);
 const pr = score(expected, { findings: [], prior: [{ ref: 'H1', state: '고침' }, { ref: '앞선 M1', state: '다시 엶' }, { ref: 'L1', state: '그대로' }] });
 assert.deepEqual([pr.priorOk, pr.priorTotal, pr.priorWrong], [2, 2, []]);
 assert.deepEqual(score(expected, { findings: [], prior: [{ ref: 'M1', state: '그대로(감수)' }] }).priorWrong, ['H1(없음)', 'M1(그대로)']);
@@ -224,8 +243,6 @@ const good = `# 결제 검토
 - M4 \`src/y.ts | 보안 | 감수\`: 다시 엶 — 전제(앞단 규칙)가 새 경로에 닿지 않음
 
 ## 확인했고 문제없던 것
-## 걸러낸 후보
-- 없음
 ## 추천 순서 상위 5개
 ## 결정 필요
 ## 못 본 범위
@@ -247,13 +264,11 @@ const later = good.replace('### 바뀐 것(기존 지적)', '### 켜기 전·머
 const rl = checkReport(later).problems;
 assert.ok(rl.some(p => p.includes('H2: 스위치 뒤')) && rl.some(p => p.startsWith('H2:') && p.includes('크기')), rl);
 assert.ok(checkReport(good.replace(' — 노출: 운영 중 · 확인\n', ' — 노출: 운영 중 · 확인했고\n')).problems.some(p => p.startsWith('H1:') && p.includes('확인 정도')));
-// 2라운드 칸: 앞선 지적 상태, 걸러낸 후보, 못 본 범위 표, 읽기만 기록, 깨는 가정. 1라운드 틀로 쓴 보고서는 이것들이 빠진다.
-const old = good.replace(/^- H9 .*\n- M4 .*\n/m, '- [ ] **H9. 예전 지적** 고침\n').replace('## 걸러낸 후보\n- 없음\n', '').replace(/## 못 본 범위\n[\s\S]*?## 기록\n.*\n/, '## 못 본 범위\n- 권한 없음\n## 기록\n- 바꾼 것 없음\n').replace(' · 깨는 가정 회원은 자기 주문만 본다', '');
+// 2라운드 칸: 못 본 범위 표, 읽기만 기록, 깨는 가정. 1라운드 틀로 쓴 보고서는 이것들이 빠진다.
+const old = good.replace(/^- H9 .*\n- M4 .*\n/m, '- [ ] **H9. 예전 지적** 고침\n').replace(/## 못 본 범위\n[\s\S]*?## 기록\n.*\n/, '## 못 본 범위\n- 권한 없음\n## 기록\n- 바꾼 것 없음\n').replace(' · 깨는 가정 회원은 자기 주문만 본다', '');
 const ro2 = checkReport(old).problems;
-for (const want of ['절 없음: 걸러낸 후보', '바뀐 것: 상태', '못 본 범위: 영역 × 관점 표', '기록: 읽기만', '「깨는 가정」'])
+for (const want of ['못 본 범위: 영역 × 관점 표', '기록: 읽기만', '「깨는 가정」'])
   assert.ok(ro2.some(p => p.includes(want)), `${want}: ${ro2}`);
-assert.ok(checkReport(good.replace(/### 바뀐 것\(기존 지적\)\n\n[\s\S]*?\n\n## 확인/, '## 확인')).problems.includes('절 없음: 바뀐 것(기존 지적)'));
-assert.deepEqual(checkReport(good.replace(/^- H9 .*\n- M4 .*\n/m, '- 앞선 검토 없음\n')).problems, []);
 writeFileSync(join(tmp, 'r.md'), bad);
 assert.equal(spawnSync('node', [join(HERE, 'check-report.mjs'), join(tmp, 'r.md')]).status, 1);
 
