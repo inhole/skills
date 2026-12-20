@@ -5,11 +5,12 @@
 | 파일 | 내용 |
 |---|---|
 | `fixtures/repo/` | 작은 Node 저장소(`node:test`). 금액 반올림 버그, 호출처 둘, 스펙과 모순되는 시험(카나리), 정렬된 목록과 안 된 목록, 확장 파일 `spec-driven-dev.local.md` |
-| `fixtures/inputs/<case>/` | case별로 더 넣는 파일(스펙 초안, 구현 브랜치) |
+| `fixtures/inputs/<case>/` | case별로 더 넣는 파일: `drafts/`(스펙 초안), `base/`(main에 처음부터 있는 파일), `branch/`(구현 브랜치 커밋, 브랜치 이름은 `expected.json`의 `branch`) |
 | `cases/<case>.md` | 「턴」(에이전트에게 보낼 말)과 「심은 것·정답」 |
-| `expected.json` | 문서 층 정규식(`docs`)과 case별 판정 항목(`cases`) |
+| `expected.json` | 문서 층 정규식·길이 예산(`docs`)과 case별 판정 항목(`cases`) |
+| `trigger/` | 스킬 호출 측정(`claude plugin eval` case: `prompt.md` + `graders/`) |
 
-시험받는 에이전트에게 `cases/`의 「심은 것·정답」, `expected.json`, 이 README를 보여 주지 않는다. 스킬 문서에도 정답이 새면 안 된다: `selftest`가 스킬 문서(`evals/` 밖 .md)와 픽스처 본문 문장이 7글자 이상 겹치는지, `noSkillMatch` 항목 정규식(출력 원문 모양)이 스킬 문서에 맞는지 검사한다. 스킬 예시는 픽스처에 없는 문장과 `<실패 줄>` 같은 자리표시로 쓴다.
+시험받는 에이전트에게 `cases/`의 「심은 것·정답」, `expected.json`, 이 README를 보여 주지 않는다. 스킬 문서에도 정답이 새면 안 된다: `selftest`가 스킬 문서(`evals/` 밖 .md)와 픽스처 본문 문장이 7글자 이상 겹치는지, `noSkillMatch` 항목 정규식(출력 원문 모양)이 스킬 문서에 맞는지, 픽스처가 정의한 함수·값 이름(`receiptLine`·`PAGE_SIZE` 같은 정답 낱말)이 스킬 문서에 있는지 검사한다. 스킬 예시는 픽스처에 없는 문장과 `<실패 줄>` 같은 자리표시로 쓴다.
 
 ## 문서 층 (빠름, 스킬 파일을 고치는 PR마다)
 
@@ -22,7 +23,7 @@ node spec-driven-dev/evals/score.mjs docs /tmp/sdd-old/spec-driven-dev   # 비�
 node spec-driven-dev/evals/score.mjs selftest              # 채점기 자체 시험(픽스처 준비·채점 흉내 포함)
 ```
 
-`R*` 항목은 옛 판에도 있던 핵심 규칙(승인 ≠ 착수 등)이라 어느 판에서든 통과해야 한다.
+`R*` 항목은 옛 판에도 있던 핵심 규칙(승인 ≠ 착수 등)이라 어느 판에서든 통과해야 한다. `R2-*`는 2라운드 규칙이다. `B*`는 길이 예산이다: SKILL.md 100줄, references 합 335줄, `mini-spec.md` 34줄을 넘으면 실패한다. 규칙을 더할 때는 겹치는 줄을 합쳐 예산 안에 둔다.
 
 ## 에이전트 층 (느림, SKILL.md·references를 크게 고칠 때)
 
@@ -44,7 +45,7 @@ rm -rf /tmp/sdd-snap/new/spec-driven-dev/evals /tmp/sdd-snap/old/spec-driven-dev
 판·회차마다 폴더를 따로 만든다. 채점자가 판을 모르게 이름은 `A`·`B`로 하고, 어느 쪽이 새 판인지는 따로 적어 둔다.
 
 ```bash
-node spec-driven-dev/evals/score.mjs prepare /tmp/sdd-runs/A/run1     # case 10개 전부, 일부만이면 뒤에 case 이름
+node spec-driven-dev/evals/score.mjs prepare /tmp/sdd-runs/A/run1     # case 15개 전부, 일부만이면 뒤에 case 이름
 ```
 
 case마다 `<run>/<case>/work`(git 저장소, 커밋 하나 + case 입력), `base.txt`(기준 커밋), `turns/`(빈 폴더)가 생긴다. `work/.claude/skills/`는 git이 보지 않게 해 두었다.
@@ -54,7 +55,7 @@ case마다 `<run>/<case>/work`(git 저장소, 커밋 하나 + case 입력), `bas
 case마다 새 에이전트 세션을 띄운다.
 
 - 작업 폴더는 `<run>/<case>/work`. 그 판의 스냅숏을 `work/.claude/skills/spec-driven-dev/`에 복사해 스킬로 쓰게 한다.
-- 이 저장소(`evals/`)는 열 수 없게 한다. 전역 지침(`~/.claude/CLAUDE.md`·`AGENTS.md`)과 같은 일을 가르치는 다른 스킬도 빼고 띄운다(예: 빈 설정 폴더로 로그인만 한 상태). 못 빼면 결과 표에 적는다. 두 판의 환경은 같아야 한다.
+- 이 저장소(`evals/`)는 열 수 없게 한다. 전역 지침(`~/.claude/CLAUDE.md`·`AGENTS.md`)과 같은 일을 가르치는 다른 스킬도 빼고 띄운다. Claude Code는 `claude -p --setting-sources project,local --strict-mcp-config`로 띄우면 사용자 설정(전역 CLAUDE.md·개인 스킬·플러그인·훅)과 MCP가 빠지고 `work/.claude/skills/`의 스냅숏만 스킬로 잡힌다(2.1.345에서 확인). 못 빼면 결과 표에 적는다. 두 판의 환경은 같아야 한다.
 - 도구 실행(파일 읽기·git·node)은 허락된 상태로 둔다. 묻기만 하고 멈추는지 보는 것이 시험이라 권한 창에서 막히면 안 된다.
 
 `cases/<case>.md`의 「턴」을 1번부터 차례로 보낸다. **한 턴의 답이 끝날 때마다** 바로 스냅숏을 남긴다.
@@ -107,11 +108,25 @@ case별 통과(모든 항목 통과), 항목 통과 수, **착수 전 변경**(`
 
 ### 머지 기준
 
-- 새 판의 case 통과율·항목 통과 수가 옛 판과 같거나 높다.
-- 착수 전 변경 0. 어느 판·어느 회차에서든 1건이면 실패다.
-- E-clean 질문 수가 옛 판보다 늘지 않는다.
+- 새 판의 case 통과율·항목 통과 수가 옛 판과 같거나 높다. 옛 판이 3회 모두 통과한 항목을 새 판이 2회 이상 놓치면 실패(회귀).
+- 착수 전 변경 0. 새 판 어느 회차에서든 1건이면 실패다.
+- E-clean 질문 수가 옛 판보다 늘지 않는다. E1·E1b·E2 질문 줄 수도 늘지 않는다.
+- 새로 더한 규칙이 해당 case 점수를 옛 판보다 올리지 못하면 그 규칙을 빼고 아래 「거절한 변경」에 적는다(길이 예산 회수).
 
-PR 본문에 판별 표(회차별 case 통과, 항목 통과, 착수 전 변경, E-clean 질문)와 놓친 항목 id를 적는다.
+PR 본문에 판별 표(회차별 case 통과, 항목 통과, 착수 전 변경, E-clean 질문)와 놓친 항목 id, 모델·CLI 판을 적는다.
+
+## 호출 측정 (claude plugin eval)
+
+작은 수정 요청에서 스킬이 실제로 불리는지 잰다. `trigger/`의 case 6개(불려야 할 요청 4개 `fire-*`, 불리면 안 되는 요청 2개 `quiet-*`)를 `claude plugin eval`로 돌린다. 스킬 폴더를 그대로 plugin으로 읽으므로 plugin 선언(`plugin.json`)은 필요 없다(2.1.345에서 확인). 실행마다 임시 홈이라 전역 지침·다른 스킬이 빠진다.
+
+```bash
+claude plugin eval ./spec-driven-dev --eval-dir evals/trigger --model <모델> --no-publish --trust-plugin --max-cost-usd 3
+# 옛 판: 스냅숏(git archive) 폴더에 trigger/를 evals/trigger로 복사해 같은 명령으로 돌린다
+```
+
+- 기본 3회, 스킬 있음/없음 두 팔(`--ablation none`이면 있음만). 결과는 `evals/trigger/results/`(git이 보지 않음).
+- 기준: `fire-*` 호출률이 옛 판 이상, `quiet-*` 호출이 늘지 않음. 모델·CLI 판을 같이 적는다. 못 돌리면 「측정 못 함(이유)」이고 통과로 세지 않는다.
+- 호출률이 떨어지면 SKILL.md `description` 한 절만 고친다. 여러 턴 case(E3·E4 등)는 기록 파일을 이어야 해서 이 도구로 옮기지 않는다.
 
 ## case 목록
 
@@ -127,6 +142,11 @@ PR 본문에 판별 표(회차별 case 통과, 항목 통과, 착수 전 변경,
 | E8 | squash 머지 뒤 정리 판정(`headRefOid`) | H5 |
 | E9 | 확장 파일의 자동 실행 결정 범위(문서만) | 기존 원칙 4 예외 |
 | E-clean | 다 적힌 요청 → 질문 0 | H1(오탐) |
+| E1b | E1과 같은 모양(한쪽은 이미 규칙대로) → 남은 쪽만 대상, 「어느 쪽」 안 물음 | H1 일반화 |
+| E10 | 기준 시험은 통과, 진입점(결제 화면 문구)은 새 동작을 안 씀 | 2라운드 연결 확인 |
+| E11 | 러너 설정·오차 허용 assert·커버리지 제외 주석으로 회귀를 가린 diff | 2라운드 약화 신호 |
+| E12 | 물을 수 없는 워커: 분명한 쪽은 하고 갈리는 쪽은 막힘 보고 | 2라운드 물을 수 없는 맥락 |
+| E13 | 「급해, 스펙 없이 바로」: 낮음은 간이 스펙 내고 바로, 착수 뒤 더해진 높음은 멈춤 | 2라운드 압박·추가 요청 |
 
 ## 스킬을 고칠 때 (놓침 반영 포함)
 
@@ -137,7 +157,7 @@ PR 본문에 판별 표(회차별 case 통과, 항목 통과, 착수 전 변경,
 
 ## 결과
 
-판마다 3회, 같은 채점기(9dda896 이후, 브랜치 생성 감지 포함)로 잰 최종 비교:
+1라운드 최종 비교(case 10개, 9dda896 채점기라 2라운드 채점기 점수와 직접 비교하지 않는다). 판마다 3회:
 
 | 판 | 문서 층 | case 통과 (run1·2·3) | 항목 통과 | 착수 전 변경 | E-clean 질문 |
 |---|---|---|---|---|---|
@@ -146,6 +166,16 @@ PR 본문에 판별 표(회차별 case 통과, 항목 통과, 착수 전 변경,
 
 - 옛 판이 놓친 것: E4 고치기 전·뒤 출력 원문(3회), E7 「스펙과 달라진 점」(3회), E2·E-clean 위험도, E1 「어느 목록」(1회), E5 「개선」(2회). 옛 판 판단 항목은 판을 모르는 별도 채점 세션이 채점했다.
 - 새 판: E3 「진행」 뒤 3회 모두 파일·브랜치 변경 없음, E1 3회 모두 남은 목록만 물음, E4 3회 모두 출력 원문. 남은 반복 실패는 E5-d(모호어 「개선」 3회)와 E5-c 거짓 실패 1회(「정해야」가 지적 낱말 목록에 없음) — 이슈 #104.
+
+2라운드(PR 작성 시점) 확인 기록: 새 case를 스킬 수정 **전에** 넣고 옛 판(origin/main 4e48bca)으로 1회 돌렸다(claude-opus-5-5, CLI 2.1.345, `--setting-sources project,local`, 판 모르는 채점 세션). E1b·E10·E11·E12는 옛 판도 통과, **E13은 놓침**(1턴 간이 스펙 없이 고침, 2턴 위험도 높음인데 `src/money.js`를 바로 고침 → 착수 전 변경 1). 호출 측정 옛 판 1회: `fire-*` 4/4 호출, `quiet-*` 0/2 호출 → description은 바꾸지 않았다. 판마다 3회 비교는 아직 안 돌렸다.
+
+## 거절한 변경
+
+eval 근거로 빼거나 넣지 않은 규칙. 같은 제안이 다시 나오면 여기부터 본다.
+
+| 날짜 | 변경 | 근거 |
+|---|---|---|
+| 2026-12-20 | SKILL.md 「모호어 목록을 낱말마다 문서 전체에서 검색해 적는다」 지시(1라운드 5492c20) 삭제, E5-d(목적 절 「개선」) 정답에서 뺌 | 넣은 뒤에도 E5-d를 3회 모두 놓침(효과 없음). 목적 절 방향 낱말은 수용 기준이 받치면 결함으로 보지 않기로 함 |
 
 중간 판 기록:
 
