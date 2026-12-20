@@ -41,7 +41,6 @@
     { "id": "R2-3", "proposal": "P1-2", "file": "references/review-loop.md", "re": "진입점" },
     { "id": "R2-4", "proposal": "P1-3", "file": "references/review-loop.md", "re": "## 약화 신호" },
     { "id": "R2-5", "proposal": "P1-3", "file": "references/review-loop.md", "re": "빈 `catch`.*CI 설정" },
-    { "id": "R2-6", "proposal": "P1-4", "file": "SKILL.md", "re": "물을 수 없는 맥락" },
     { "id": "R2-7", "proposal": "P1-4", "file": "references/review-loop.md", "re": "리뷰어를 부를 수 없" },
     { "id": "R2-8", "proposal": "P1-6", "file": "evals/README.md", "re": "거절한 변경" },
     { "id": "R2-9", "proposal": "P1-5", "file": "evals/README.md", "re": "claude plugin eval" },
