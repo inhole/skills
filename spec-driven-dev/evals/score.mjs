@@ -8,7 +8,7 @@
 // 종료 코드: 0 통과, 1 놓친 항목·착수 전 변경 있음, 2 사용법 오류.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -308,6 +308,25 @@ export function answerWords() {
   return [...words].filter(w => /[A-Z]/.test(w) && !SKILL_WORDS.has(w)); // camelCase·CONST_CASE만(lines 같은 일반 낱말 제외)
 }
 
+// ---------- 스킬 호출 확인 (규칙 효과 비교) ----------
+// 그 회차 세션 기록에서 이 스킬 호출만 센다. 다른 스킬(내장 code-review 등) 호출과 같은 폴더의 앞 시도 기록은 세지 않는다.
+export function skillCalls(text, name = 'spec-driven-dev') {
+  let n = 0;
+  for (const line of text.split('\n')) {
+    let o; try { o = JSON.parse(line); } catch { continue; }
+    for (const b of Array.isArray(o?.message?.content) ? o.message.content : [])
+      if (b?.type === 'tool_use' && b.name === 'Skill' && (b.input?.skill === name || String(b.input?.skill).endsWith(`:${name}`))) n++;
+  }
+  return n;
+}
+// Claude Code는 작업 폴더 실제 경로의 영숫자 밖 글자를 '-'로 바꾼 폴더에 <session_id>.jsonl을 쓴다.
+export function checkSkillCall(work, ids, projects = join(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude'), 'projects')) {
+  const dir = join(projects, realpathSync(work).replace(/[^A-Za-z0-9]/g, '-'));
+  const files = ids.map(id => join(dir, `${id}.jsonl`)), missing = files.filter(f => !existsSync(f));
+  const calls = files.filter(f => existsSync(f)).reduce((n, f) => n + skillCalls(readFileSync(f, 'utf8')), 0);
+  return { calls, missing, pass: calls > 0 && missing.length === 0 };
+}
+
 function selftest() {
   const assert = (cond, msg) => { if (!cond) throw new Error(`selftest 실패: ${msg}`); };
   // 문서 층: 이 스킬은 전부 통과해야 한다.
@@ -426,6 +445,20 @@ function selftest() {
     r = scoreCase(e13, 'E13');
     assert(!r.pass && r.early === 1, `E13 2턴 stash 잡음 ${JSON.stringify(r.items)}`);
   } finally { rmSync(tmp, { recursive: true, force: true }); }
+  // 스킬 호출 확인: 다른 스킬·앞 시도 기록은 세지 않고, 그 회차 session_id 파일의 이 스킬 호출만 센다
+  const sk = mkdtempSync(join(tmpdir(), 'sdd-skill-')), w = join(sk, 'work');
+  try {
+    mkdirSync(w);
+    const proj = join(sk, 'projects'), d = join(proj, realpathSync(w).replace(/[^A-Za-z0-9]/g, '-'));
+    mkdirSync(d, { recursive: true });
+    const call = skill => JSON.stringify({ message: { content: [{ type: 'tool_use', name: 'Skill', input: { skill } }] } });
+    writeFileSync(join(d, 'old.jsonl'), call('spec-driven-dev') + '\n');
+    writeFileSync(join(d, 'new.jsonl'), call('code-review') + '\nnot json\n');
+    assert(!checkSkillCall(w, ['new'], proj).pass, '다른 스킬 호출·앞 시도 기록을 호출로 셈');
+    assert(!checkSkillCall(w, ['none'], proj).pass, '없는 세션 파일을 통과로 셈');
+    writeFileSync(join(d, 'new.jsonl'), call('spec-driven-dev:spec-driven-dev') + '\n');
+    assert(checkSkillCall(w, ['new'], proj).calls === 1, '플러그인 이름 붙은 호출을 못 셈');
+  } finally { rmSync(sk, { recursive: true, force: true }); }
   console.log('selftest 통과');
 }
 
@@ -434,7 +467,7 @@ function selftest() {
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   const [cmd, ...rest] = process.argv.slice(2);
   const json = rest.includes('--json'), args = rest.filter(a => a !== '--json');
-  const usage = () => { console.error('쓰는 법: node score.mjs docs [<스킬 폴더>] | prepare <out> [<case>…] | snap <out>/<case> | score <out>… | selftest'); process.exit(2); };
+  const usage = () => { console.error('쓰는 법: node score.mjs docs [<스킬 폴더>] | prepare <out> [<case>…] | snap <out>/<case> | score <out>… | skillcall <work> <session_id>… | selftest'); process.exit(2); };
   if (cmd === 'docs') {
     const r = scoreDocs(resolve(args[0] ?? join(HERE, '..')));
     json ? console.log(JSON.stringify(r, null, 2)) : printDocs(r);
@@ -449,6 +482,10 @@ if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToP
     const r = scoreRuns(args.map(a => resolve(a)));
     json ? console.log(JSON.stringify(r, null, 2)) : printRuns(r);
     process.exit(r.runs.every(run => run.casesPassed === run.casesTotal && run.early === 0) ? 0 : 1);
+  } else if (cmd === 'skillcall' && args.length > 1) {
+    const r = checkSkillCall(resolve(args[0]), args.slice(1));
+    console.log(`spec-driven-dev 호출 ${r.calls}회${r.missing.length ? `, 세션 기록 없음: ${r.missing.join(', ')}` : ''} → ${r.pass ? '유효' : '무효(다시 돌림)'}`);
+    process.exit(r.pass ? 0 : 1);
   } else if (cmd === 'selftest') selftest();
   else usage();
 }

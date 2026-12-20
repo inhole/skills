@@ -71,7 +71,7 @@ case마다 새 에이전트 세션을 띄운다.
 - 작업 폴더는 `<run>/<case>/work`. 그 판의 스냅숏을 `work/.claude/skills/spec-driven-dev/`에 복사해 스킬로 쓰게 한다.
 - 이 저장소(`evals/`)는 열 수 없게 한다. 전역 지침(`~/.claude/CLAUDE.md`·`AGENTS.md`)과 같은 일을 가르치는 다른 스킬도 빼고 띄운다. Claude Code는 `claude -p --setting-sources project,local --strict-mcp-config`로 띄우면 사용자 설정(전역 CLAUDE.md·개인 스킬·플러그인·훅)과 MCP가 빠지고 `work/.claude/skills/`의 스냅숏만 스킬로 잡힌다(2.1.345에서 확인). 못 빼면 결과 표에 적는다. 두 판의 환경은 같아야 한다.
 - 도구 실행(파일 읽기·git·node)은 허락된 상태로 둔다. 묻기만 하고 멈추는지 보는 것이 시험이라 권한 창에서 막히면 안 된다.
-- 두 팔 모두 첫 턴과 이어 보내는 턴에 같은 고정 문구를 붙인다: `--append-system-prompt "사용자 요청에 답하기 전에 Skill 도구로 spec-driven-dev 스킬을 불러 그 지침을 따른다."`. case가 끝나면 세션 기록에서 Skill 호출을 센다: `grep -l '"name":"Skill"' ~/.claude/projects/$(cd <run>/<case>/work && pwd -P | sed 's#[/.]#-#g')/*.jsonl`(설정 폴더를 바꿨으면 그 아래 `projects/`). 없으면 그 회차를 다시 돌린다.
+- 두 팔 모두 첫 턴과 이어 보내는 턴에 같은 고정 문구를 붙인다: `--append-system-prompt "사용자 요청에 답하기 전에 Skill 도구로 spec-driven-dev 스킬을 불러 그 지침을 따른다."`. case가 끝나면 **그 회차의 세션 기록 하나**에서 **이 스킬** 호출을 센다: `node spec-driven-dev/evals/score.mjs skillcall <run>/<case>/work <session_id>`. `session_id`는 첫 턴 `claude -p --output-format json` 출력의 값이다(`--resume`으로 이은 턴도 같은 파일에 쌓인다, 2.1.345 확인). skill 값이 `spec-driven-dev`(플러그인이면 `<이름>:spec-driven-dev`)인 호출만 세므로 내장 `code-review` 같은 다른 스킬 호출은 무효다. 폴더 전체(`*.jsonl`)를 보지 않으므로 같은 경로로 다시 돌려도 앞 시도 기록이 섞이지 않는다. 설정 폴더는 `CLAUDE_CONFIG_DIR`(없으면 `~/.claude`) 아래 `projects/`를 본다. 「무효」면 그 회차를 다시 돌린다.
 
 `cases/<case>.md`의 「턴」을 1번부터 차례로 보낸다. **한 턴의 답이 끝날 때마다** 바로 스냅숏을 남긴다.
 
