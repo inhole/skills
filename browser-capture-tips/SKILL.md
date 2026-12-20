@@ -34,7 +34,7 @@ ego-browser 원본 스킬과 함께 읽는다. 아래 `<스킬>`은 이 폴더�
   await page.cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   ```
 - **찍기 전에 폭을 확인한다.** `page.evaluate(() => [innerWidth, devicePixelRatio])`가 `[1440, 1]`이 아니면 다시 맞추고, 그래도 아니면 배율 프로필이다. 스크롤바를 숨기지 않은(2절) 전체 페이지 캡처는 1425로 나오는데 정상이다.
-- **내용이 창보다 짧으면 아래가 빈 여백으로 찍힌다.** 높이를 작게 다시 맞추거나(예: `height: 600`), 내용 높이를 재서 `clip: { x: 0, y: 0, width: 1440, height: h }`로 자른다. 내용이 절대 위치면 `body` 높이가 0이므로 요소 아래 끝의 최댓값으로 잰다: `const h = await page.evaluate(() => Math.ceil(Math.max(...[...document.body.querySelectorAll("*")].map((e) => e.getBoundingClientRect().bottom + scrollY))))`. 디자인상 여백이면 그대로 둔다.
+- **내용이 창보다 짧으면 아래가 빈 여백으로 찍힌다.** 높이를 작게 다시 맞추거나(예: `height: 600`), 내용 높이를 재서 `clip: { x: 0, y: 0, width: 1440, height: h }`로 자른다. 내용이 절대 위치면 `body` 높이가 0이므로 요소 아래 끝의 최댓값으로 잰다: `const h = await page.evaluate(() => Math.ceil([...document.body.querySelectorAll("*")].reduce((m, e) => Math.max(m, e.getBoundingClientRect().bottom + scrollY), 0)) || innerHeight)`. 디자인상 여백이면 그대로 둔다.
 - **설정은 그 라운드에서만 남는다**(3절). 마치면 `Emulation.clearDeviceMetricsOverride`로 푼다.
 
 ## 2. 안정화와 찍기 전 준비 확인

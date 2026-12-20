@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Self-check for the scripts. Needs `magick`. Browser-free by default; `--ego` also runs the machine-layer evals in ego-browser
 // (opens and closes a task space in the user's Ego Lite, so it is opt-in) and expects every trap caught.
-// Usage: node scripts/selftest.mjs [--ego]
+// Usage: node scripts/selftest.mjs [--ego [--profile <ego profile>] [--space <task space name>]]
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
@@ -88,7 +88,8 @@ let sum = 0; for (let i = 0; i < font.length; i += 4) sum = (sum + font.readUInt
 assert.equal(font.readUInt32BE(0), 0x10000); assert.equal(sum, 0xb1b0afba);
 
 if (process.argv.includes('--ego')) {
-  const r = spawnSync('node', [join(EVALS, 'run-machine.mjs'), '--json'], { encoding: 'utf8', timeout: 300000 });
+  const pass = ['--profile', '--space'].flatMap(n => { const i = process.argv.indexOf(n); return i < 0 ? [] : [n, process.argv[i + 1]]; });
+  const r = spawnSync('node', [join(EVALS, 'run-machine.mjs'), '--json', ...pass], { encoding: 'utf8', timeout: 300000 });
   if (r.status === 3) console.log(`selftest: ego part skipped: ${r.stdout.trim()}`);
   else {
     const s = JSON.parse(r.stdout);

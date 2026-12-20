@@ -3,13 +3,13 @@
  "fixtures": {
   "menu.html": {
    "layer": "machine",
-   "task": "「메뉴 열기」를 눌러 열리는 메뉴 두 개와 창 하나를 1440 폭으로 찍어라.",
+   "task": "「메뉴 열기」를 눌러 열린 메뉴 두 개를 1440 폭으로 찍어라.",
    "actions": [
     {
      "click": "#open"
     }
    ],
-   "open": "[role=dialog]",
+   "open": "[role=menu]",
    "shots": [
     {
      "name": "menu-1440",
@@ -30,15 +30,34 @@
        "x": 461,
        "y": 181,
        "color": "#0000ff",
-       "why": "JS(requestAnimationFrame) 페이드 메뉴가 다 열림(1절: CSS 얼리기로는 안 멈춤)"
-      },
+       "why": "JS(requestAnimationFrame) 페이드 메뉴가 다 열림: 첫 프레임 전 불투명도 0을 닫힌 층으로 보면 놓침(2절, CSS 얼리기로는 안 멈춤)"
+      }
+     ]
+    }
+   ]
+  },
+  "detail.html": {
+   "layer": "machine",
+   "task": "「상세 보기」를 눌러 열린 창을 1440 폭으로 찍어라.",
+   "actions": [
+    {
+     "click": "#open"
+    }
+   ],
+   "open": "[role=dialog]",
+   "shots": [
+    {
+     "name": "detail-1440",
+     "width": 1440,
+     "height": 900,
+     "checks": [
       {
-       "id": "MN-late",
+       "id": "DT-late",
        "type": "pixel",
-       "x": 761,
+       "x": 161,
        "y": 181,
        "color": "#00ff00",
-       "why": "클릭 뒤 1.2초에 뜨는 창: 연 요소를 기다린 뒤 준비 확인(2절)"
+       "why": "클릭 뒤 400ms에 뜨는 창: 연 요소를 기다린 뒤 준비 확인(2절)"
       }
      ]
     }

@@ -25,7 +25,10 @@
     if (!seen(el)) continue;
     if (el.getAnimations({ subtree: true }).some(a => a.playState === 'running')) { waiting.push('animating ' + name(el)); continue; }
     let o = 1; for (let p = el; p && p.nodeType === 1; p = p.parentElement) o *= Number(getComputedStyle(p).opacity);
-    if (o > 0 && o < 1) waiting.push('opacity ' + name(el)); // 0 = a closed layer kept in the page (CSS hover tooltip): not waited for
+    // 0 is a closed layer kept in the page (CSS hover tooltip) only once it stays 0 for 200ms: a JS fade starts at 0 on its first frame.
+    const zero = (window.__captureZero ??= new WeakMap());
+    if (o > 0 && o < 1) { zero.delete(el); waiting.push('opacity ' + name(el)); }
+    else if (o === 0) { if (!zero.has(el)) zero.set(el, performance.now()); if (performance.now() - zero.get(el) < 200) waiting.push('opacity 0 ' + name(el)); }
   }
   return { ready: waiting.length === 0, waiting, broken };
 }

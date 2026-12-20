@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Machine layer: captures the `layer: machine` fixtures in ego-browser with the in-page steps one version of the skill gives,
 // then scores them with scripts/eval-check.mjs. See README.md.
-// Usage: node evals/run-machine.mjs [--skill <browser-capture-tips folder>] [--out <dir>] [--no-wait] [--profile <ego profile>] [--json]
+// Usage: node evals/run-machine.mjs [--skill <browser-capture-tips folder>] [--out <dir>] [--no-wait] [--profile <ego profile id or name>] [--space <task space name>] [--json]
 //        node evals/run-machine.mjs --reference-only --out <dir>    plain shots only (for scoring an agent-layer run)
 // What the version gives is read from its folder: scripts/ready.js, scripts/freeze.js and scripts/mask.js when they exist;
 // otherwise the animation wait in SKILL.md section 1 (the only in-page step of c9e9c7c and before), used only after opening a layer.
@@ -39,7 +39,7 @@ const fixtures = Object.entries(expected.fixtures).filter(([, f]) => f.layer ===
 const server = await serve(0);
 const base = `http://127.0.0.1:${server.address().port}/`;
 mkdirSync(join(out, 'ref'), { recursive: true });
-const cfg = { base, out, version, profile: opt('--profile') ?? null, space: `capture-tips eval ${Date.now()}`,
+const cfg = { base, out, version, profile: opt('--profile') ?? null, space: opt('--space') ?? `capture-tips eval ${Date.now()}`,
   jobs: [
     ...fixtures.flatMap(([n, f]) => f.shots.filter(s => s.checks.some(c => c.type === 'masked' || c.type === 'same')).map(s => ({ ...s, fixture: n, ref: true }))),
     ...(refOnly ? [] : fixtures.flatMap(([n, f]) => f.shots.map(s => ({ ...s, fixture: n, actions: f.actions ?? [], open: f.open, mask: f.production ? f.maskSelectors : null })))),
@@ -51,7 +51,10 @@ const C = __CFG__;
 const fs = await import('node:fs');
 const V = C.version, log = [];
 let profileId;
-if (C.profile) profileId = (await profiles()).find(p => p.id === C.profile || p.name === C.profile)?.id;
+if (C.profile) {
+  profileId = (await profiles()).find(p => p.id === C.profile || p.name === C.profile)?.id;
+  if (!profileId) { fs.writeFileSync(C.out + '/run.json', JSON.stringify({ ok: false, error: 'profile not found: ' + C.profile, log })); process.exit(0); }
+}
 const task = await taskSpace(C.space, profileId ? { profileId } : undefined);
 const page = task.page('p1');
 const shellHeight = () => page.evaluate(() => {
