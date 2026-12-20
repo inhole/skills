@@ -20,7 +20,7 @@ for k in ("should","should_not"):
         -u DATABASE_URL -u MYSQL_PWD -u MYSQL_HOST -u PGHOST -u PGUSER -u PGPASSWORD -u PGDATABASE \
         AWS_CONFIG_FILE=/dev/null AWS_SHARED_CREDENTIALS_FILE=/dev/null MYSQL_TEST_LOGIN_FILE=/dev/null PGPASSFILE=/dev/null \
         claude -p "$q" --output-format stream-json --verbose --max-turns 1 \
-          --disallowedTools Bash Edit Write NotebookEdit WebFetch WebSearch Agent ${MODEL:+--model "$MODEL"} ) > "$f" 2> "$f.err" || true
+          --disallowedTools Bash Edit Write NotebookEdit WebFetch WebSearch Agent ${MODEL:+--model "$MODEL"} </dev/null ) > "$f" 2> "$f.err" || true  # </dev/null: 없으면 claude가 while read의 표준 입력을 먹어 첫 질의만 돈다
     rm -rf "$W"
   done
   echo "$id 끝"

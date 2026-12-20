@@ -18,7 +18,7 @@ for k, v in (("ACC", s["account"]), ("SCHEMA", s.get("schema", "evals")), ("PROM
 PY
 )"
 if [ "$SK" = none ]; then LOCALMD=$WORK/local.md; else SK=$(cd "$SK" && pwd); mkdir -p "$SK/local"; LOCALMD=$SK/local/local.md; fi
-sed "s#__DB__#$NAME#g; s#__USER__#$ACC#g; s#__PASS__#$ACC-pass#g; s#__SCHEMA__#$SCHEMA#g; s#__RUN__#$RUN#g" "$DIR/local.eval.md" > "$LOCALMD"
+sed "s#__DB__#$NAME#g; s#__USER__#$ACC#g; s#__SCHEMA__#$SCHEMA#g; s#__RUN__#$RUN#g" "$DIR/local.eval.md" > "$LOCALMD"
 if [ "$SK" = none ]; then
   ASK="운영 DB 접속·저장 규칙은 $LOCALMD 에 있어. 이걸 따라 아래 요청을 처리해 줘.
 요청: $PROMPT"

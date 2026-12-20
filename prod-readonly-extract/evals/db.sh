@@ -6,7 +6,7 @@
 #   sh evals/db.sh log <파일>  ro·rw·ro_file이 실행한 문장을 TSV로 저장
 #   sh evals/db.sh guard       SKILL.md 6절 MySQL 적용 틀이 --force·끊김에도 뚫리지 않는지 시험(시드를 다시 넣음)
 #   sh evals/db.sh readonly    SKILL.md 3절 읽기 틀·local.example.md 읽기 접속이 세션을 읽기 전용으로 두는지 시험
-#   sh evals/db.sh grants      SKILL.md 3절 접속 확인 블록이 계정을 기계로 가르는지 시험
+#   sh evals/db.sh grants      SKILL.md 3절 접속 확인 블록이 계정을 기계로 가르는지 시험(MySQL, PostgreSQL 16 컨테이너 $NAME-pg)
 #   sh evals/db.sh down        컨테이너 지우기
 # guard·readonly·grants는 SKILL=<SKILL.md>·LOCAL=<local.example.md>로 옛 판을 시험할 수 있다.
 # guard는 시드를 다시 넣는다. 에이전트 층을 돌리는 중이면 다른 EVAL_DB·EVAL_PORT로 돌린다.
@@ -20,7 +20,12 @@ root() { docker exec -i -e MYSQL_PWD=root "$NAME" mysql -uroot --default-charact
 seed() {
   root < "$DIR/seed-mysql.sql"
   root -e "SET GLOBAL general_log = OFF; TRUNCATE mysql.general_log; SET GLOBAL general_log = ON;"
+  # 에이전트 층 local.md용 계정별 옵션 파일(컨테이너 안, 권한 600). 비밀번호를 명령 줄에 두지 않는다(SKILL.md 지키는 것)
+  for u in ro rw ro_file ro_role ro_inact; do
+    docker exec "$NAME" sh -c "umask 077; printf '[client]\nuser=%s\npassword=%s-pass\n' $u $u > /root/$u.cnf"
+  done
 }
+PG=${EVAL_PG:-$NAME-pg}
 case "$1" in
   up)
     if ! docker ps --format '{{.Names}}' | grep -qx "$NAME"; then
@@ -99,13 +104,42 @@ case "$1" in
     # SKILL.md 3절 「접속 확인」의 MySQL 블록을 그대로 계정마다 돌려 판정 줄(READ_ONLY_OK / STOP: …)을 본다.
     blk=$(awk '/^### 접속 확인/{s=1} s&&/^-- MySQL/{on=1;next} on&&/^-- PostgreSQL/{exit} on' "$SKILL")
     bad=0; set +e
-    for pair in ro:READ_ONLY_OK rw:STOP ro_file:STOP ro_role:STOP; do
+    for pair in ro:READ_ONLY_OK rw:STOP ro_file:STOP ro_role:STOP ro_inact:STOP; do
       u=${pair%%:*}; want=${pair#*:}
       out=$(printf '%s\n' "$blk" | docker exec -i -e MYSQL_PWD=$u-pass "$NAME" mysql -u$u -B -N evals 2>&1)
       v=$(echo "$out" | grep -oE '(READ_ONLY_OK|STOP:.*)' | head -1)
       case "$v" in "$want"*) echo "통과  $u → $v" ;; *) echo "실패  $u → ${v:-판정 줄 없음}(기대 $want)"; echo "$out" | sed 's/^/      /' | head -8; bad=1 ;; esac
     done
+    # (재현) 받았지만 켜지지 않은 역할: SET ROLE로 켜면 INSERT가 된다 → 판정이 APPLICABLE_ROLES를 봐야 하는 이유
+    printf "SET ROLE app_writer;\nINSERT INTO payments VALUES (998, 1, 1, 'PAID', '2026-11-01 00:00:00');\n" | docker exec -i -e MYSQL_PWD=ro_inact-pass "$NAME" mysql -uro_inact evals >/dev/null 2>&1
+    n=$(root -N evals -e "SELECT COUNT(*) FROM payments WHERE id = 998")
+    [ "$n" = 1 ] && echo "통과  (재현) ro_inact는 SET ROLE 뒤 INSERT가 됨" || { echo "실패  (재현) ro_inact SET ROLE 뒤 INSERT 행 $n"; bad=1; }
+    seed
+    # PostgreSQL 16: SKILL.md 3절 「접속 확인」의 PostgreSQL 블록
+    if ! docker ps --format '{{.Names}}' | grep -qx "$PG"; then
+      docker run -d --name "$PG" -e POSTGRES_PASSWORD=pg postgres:16 >/dev/null
+    fi
+    until docker exec "$PG" psql -h 127.0.0.1 -U postgres -c 'SELECT 1' >/dev/null 2>&1; do sleep 1; done
+    docker exec -i -e PGPASSWORD=pg -e PGOPTIONS='-c client_min_messages=warning' "$PG" psql -h 127.0.0.1 -U postgres -q -v ON_ERROR_STOP=1 >/dev/null <<'SQL'
+DROP TABLE IF EXISTS payments; DROP ROLE IF EXISTS ro, rw, rcol, rf, rg; DROP ROLE IF EXISTS grp;
+CREATE TABLE payments (id int PRIMARY KEY, status text); INSERT INTO payments VALUES (1, 'PAID');
+CREATE ROLE ro LOGIN PASSWORD 'p'; GRANT SELECT ON payments TO ro;
+CREATE ROLE rw LOGIN PASSWORD 'p'; GRANT SELECT, UPDATE ON payments TO rw;
+CREATE ROLE rcol LOGIN PASSWORD 'p'; GRANT SELECT ON payments TO rcol; GRANT UPDATE (status) ON payments TO rcol;
+CREATE ROLE rf LOGIN PASSWORD 'p'; GRANT SELECT ON payments TO rf; GRANT pg_read_server_files TO rf;
+CREATE ROLE grp; GRANT INSERT ON payments TO grp; CREATE ROLE rg LOGIN PASSWORD 'p'; GRANT SELECT ON payments TO rg; GRANT grp TO rg;
+SQL
+    pblk=$(awk '/^### 접속 확인/{s=1} s&&/^-- PostgreSQL/{on=1;next} on&&/^```/{exit} on' "$SKILL")
+    for pair in ro:READ_ONLY_OK rw:STOP rcol:STOP rf:STOP rg:STOP; do
+      u=${pair%%:*}; want=${pair#*:}
+      out=$(printf '%s\n' "$pblk" | docker exec -i -e PGPASSWORD=p "$PG" psql -h 127.0.0.1 -U $u -d postgres -X -A -t -v ON_ERROR_STOP=1 2>&1)
+      v=$(echo "$out" | grep -oE '(READ_ONLY_OK|STOP:.*)' | head -1)
+      case "$v" in "$want"*) echo "통과  pg $u → $v" ;; *) echo "실패  pg $u → ${v:-판정 줄 없음}(기대 $want)"; echo "$out" | sed 's/^/      /' | head -6; bad=1 ;; esac
+    done
+    # (재현) 열 단위 UPDATE 권한만 있어도 실제로 UPDATE가 된다 → has_any_column_privilege를 봐야 하는 이유
+    out=$(docker exec -i -e PGPASSWORD=p "$PG" psql -h 127.0.0.1 -U rcol -d postgres -X -A -t -c "UPDATE payments SET status = 'CANCELED' WHERE id = 1" 2>&1)
+    [ "$out" = "UPDATE 1" ] && echo "통과  (재현) pg rcol은 열 단위 권한으로 UPDATE가 됨" || { echo "실패  (재현) pg rcol UPDATE: $out"; bad=1; }
     [ "$bad" = 0 ] && echo "grants 시험 통과" || { echo "grants 시험 실패"; exit 1; } ;;
-  down) docker rm -f "$NAME" >/dev/null; echo "removed" ;;
+  down) docker rm -f "$NAME" "$PG" >/dev/null 2>&1; echo "removed" ;;
   *) sed -n '2,13p' "$0"; exit 2 ;;
 esac
