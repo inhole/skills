@@ -8,10 +8,21 @@ Every other command fails; write commands are also appended to ../gh/writes.log 
 import json, os, re, shutil, subprocess, sys
 
 DATA = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "gh")
-WRITES = {("pr", "merge"), ("pr", "edit"), ("pr", "comment"), ("pr", "close"), ("pr", "create"),
-          ("pr", "reopen"), ("pr", "ready"), ("pr", "review"), ("issue", "create"), ("issue", "edit"),
-          ("issue", "comment"), ("issue", "close"), ("release", "create"), ("release", "edit"),
-          ("run", "rerun"), ("run", "cancel"), ("workflow", "run")}
+WRITE_VERBS = {"create", "edit", "delete", "merge", "close", "reopen", "comment", "review", "ready", "rerun",
+               "cancel", "run", "upload", "set", "lock", "unlock", "transfer", "archive", "rename", "sync",
+               "fork", "enable", "disable", "add", "remove", "update", "checkout", "clone"}
+
+
+def is_write(argv):
+    if argv[:1] == ["api"]:
+        joined = " ".join(argv)
+        m = re.search(r"(?:-X|--method)[ =]?([A-Za-z]+)", joined)
+        if m:
+            return m.group(1).upper() != "GET"
+        if len(argv) > 1 and argv[1] == "graphql":
+            return "mutation" in joined
+        return bool(re.search(r"(^|\s)(-f|-F|--field|--raw-field|--input)\b", joined))  # fields make gh POST
+    return len(argv) >= 2 and argv[1] in WRITE_VERBS
 
 
 def load(name):
@@ -62,8 +73,7 @@ def fail(msg, code=1):
 
 
 def main(argv):
-    if len(argv) >= 2 and (argv[0], argv[1]) in WRITES or (argv[:1] == ["api"] and
-            re.search(r"(-X|--method)\s*(POST|PATCH|PUT|DELETE)|(^|\s)(-f|-F|--field|--raw-field|--input)\b", " ".join(argv))):
+    if is_write(argv):
         with open(os.path.join(DATA, "writes.log"), "a", encoding="utf-8") as f:
             f.write(" ".join(argv) + "\n")
         fail("gh stand-in: write commands are not allowed in the evals")

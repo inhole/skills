@@ -10,7 +10,7 @@ WORK=$1
 mkdir -p "$WORK/env" "$WORK/baseline"
 ENV=$(cd "$WORK/env" && pwd -P)
 BASE=$(cd "$WORK/baseline" && pwd -P)
-TODAY=${TS_EVAL_TODAY:-$(date +%Y-%m-%d)}
+TODAY=${TS_EVAL_TODAY:-$(TZ=Asia/Seoul date +%Y-%m-%d)}  # local.md says KST
 SUBS="$BASE/shas.sed"; : > "$SUBS"
 
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1

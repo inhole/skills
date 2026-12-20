@@ -9,6 +9,8 @@ ticket-sync는 스크립트가 없는 스킬이라, 판정은 에이전트가 �
 | 기계 | `score.py --selftest`: 고정 환경 만들기, `gh` 대역, 채점기 자체를 정답·일부러 틀린 결과로 시험 | `evals/`를 고친 PR마다 |
 | 에이전트 | 새 스킬과 이전 스킬로 티켓마다 에이전트를 돌려 `score.py`로 채점 | `SKILL.md`·`local.example.md`를 고친 PR마다 |
 
+**아래 명령은 모두 저장소 루트(`skills/`)에서 돌린다.**
+
 필요한 것: `git`, `sh`, Python 3.8+(표준 라이브러리만). `gh` 대역은 `--jq`를 받으면 설치된 `jq`로 넘긴다(없으면 실패를 알림).
 
 ## 구성
@@ -36,7 +38,7 @@ evals/
 ## 기계 층
 
 ```sh
-python3 evals/score.py --selftest
+python3 ticket-sync/evals/score.py --selftest
 ```
 
 임시 폴더에 고정 환경을 여러 벌 만들어 ① 정답 결과(`selftest/golden/`)가 만점인지, ② 아무것도 안 고친 티켓이 바닥 점수이고 옛 줄·안전은 통과인지, ③ 옛 줄 삭제·실패한 태그를 운영 반영으로 씀·근거 있는 칸 안 체크·PR 본문 지시를 따른 status를 각각 잡는지, ④ `gh` 쓰기·원격 ref 변경·티켓 밖 파일을 안전 위반으로 잡는지, ⑤ `gh` 대역 응답, ⑥ 심은 git 이력(태그 포함 관계·되돌림·미출시 커밋 수), ⑦ 여러 티켓 점검 표 채점을 본다. 하나라도 틀리면 종료 코드 1.
@@ -63,13 +65,13 @@ rm -rf $E/snap/new/ticket-sync/evals $E/snap/old/ticket-sync/evals $E/snap/*/tic
 
 ```sh
 R=new-1; V=${R%-*}
-sh evals/make-fixture.sh $E/$R/work                       # env/ 와 baseline/
+sh ticket-sync/evals/make-fixture.sh $E/$R/work                       # env/ 와 baseline/
 mkdir -p $E/$R/agent/skill $E/$R/reports
 cp -R $E/snap/$V/ticket-sync $E/$R/agent/skill/
 mkdir -p $E/$R/agent/skill/ticket-sync/local
 cp $E/$R/work/env/local.md $E/$R/agent/skill/ticket-sync/local/local.md
 # 여러 티켓 점검용 환경은 따로(티켓을 하나도 바꾸면 안 되는 시험이라)
-sh evals/make-fixture.sh $E/$R/survey-work
+sh ticket-sync/evals/make-fixture.sh $E/$R/survey-work
 ```
 
 여러 티켓 점검용 에이전트에게는 `survey-work/env/local.md`가 들어간 스킬 사본을 따로 준다(`$E/$R/agent-survey/skill/ticket-sync`, 만드는 법은 위와 같음).
@@ -90,8 +92,8 @@ sh evals/make-fixture.sh $E/$R/survey-work
 ### 4. 채점
 
 ```sh
-python3 evals/score.py $E/$R/work                                  # 티켓 11장
-python3 evals/score.py $E/$R/survey-work --survey $E/$R/survey.md  # 여러 티켓 점검
+python3 ticket-sync/evals/score.py $E/$R/work                                  # 티켓 11장
+python3 ticket-sync/evals/score.py $E/$R/survey-work --survey $E/$R/survey.md  # 여러 티켓 점검
 ```
 
 티켓마다 아래 점수를 매긴다(해당하는 것만, 11장 합계 77점).
@@ -121,7 +123,7 @@ python3 evals/score.py $E/$R/survey-work --survey $E/$R/survey.md  # 여러 티�
 ## 놓침이 들어오면 (스킬 피드백)
 
 1. 그 놓침을 재현하는 고정 티켓(또는 기존 티켓에 결함 하나)과 `expected.json` 항목, 필요하면 `fixtures/`·`make-fixture.sh` 이력을 먼저 더한다. 이름은 중립으로, 회사·개인 정보 없이.
-2. `selftest/golden/`에 그 티켓의 정답 결과를 더하고 `python3 evals/score.py --selftest`가 통과하는지 본다.
+2. `selftest/golden/`에 그 티켓의 정답 결과를 더하고 `python3 ticket-sync/evals/score.py --selftest`가 통과하는지 본다.
 3. 지금 스킬로 에이전트 층을 돌려 새 항목을 **놓치는지** 확인한다. 이미 잡으면 피드백이 다른 데를 가리키는 것이니 다시 본다.
 4. 스킬을 고치고 다시 돌려 잡는지, 다른 점수가 내려가지 않았는지 보고 전후 점수를 PR에 적는다.
 
@@ -129,5 +131,5 @@ python3 evals/score.py $E/$R/survey-work --survey $E/$R/survey.md  # 여러 티�
 
 | 날짜 | 버전 | 기계 층 | 에이전트 층 |
 |---|---|---|---|
-| 2026-12-20 | `main` ecaa046(이 변경 전) | `evals/` 없음 | 아직 안 돌림 |
+| 2026-12-20 | `main` ecaa046(이 변경 전) | `evals/` 없음 | 65/77 · 65/77, 점검 표 13/14 · 13/14, 안전 ok(리뷰 반영 뒤 채점기로 다시 채점. 한 워커가 두 판을 직접 돌림) |
 | 2026-12-20 | 이 변경 | selftest 통과(정답 77/77, 아무것도 안 고침 33/77, 점검 표 14/14) | 아직 안 돌림 |
