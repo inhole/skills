@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // repo-review evals 채점기. 정답은 evals/expected.json, 절차는 evals/README.md.
 //   node eval-score.mjs --setup <dir>             evals/fixture-repo를 <dir>에 복사하고 git 이력(커밋 3개, 운영 태그 v2.3)을 만든다. 검토자에게는 이 폴더만 준다.
-//   node eval-score.mjs <findings.json…> [--json] 검토 결과(findings.json)를 정답과 맞춰 점수를 낸다. 파일마다 한 줄.
+//   node eval-score.mjs <findings.json…> [--json] 검토 결과(findings.json)를 정답과 맞춰 점수를 낸다. 파일마다 한 줄. 옆에 report.md가 있으면 지적 본문 낱말도 읽는다.
 //   node eval-score.mjs --leaks <실행 기록…>      실행 기록에 정답 파일 낱말이 보이는지(오염) 본다. 보이면 종료 코드 1.
 // 점수 = recall(잡은 mustCatch 비율) − 미끼 오탐 비율(걸린 mustNotRaise·duplicate 비율). OWASP Benchmark 방식.
 // 종료 코드: 0 채점함, 1 결과 파일을 못 읽음(--leaks는 오염 있음), 2 사용법 오류.
@@ -36,6 +36,24 @@ const META = new Set(['id', 'location', 'severity', 'confidence', 'exposure', 'l
 const text = f => Object.entries(f).filter(([k, v]) => !META.has(k) && (typeof v === 'string' || Array.isArray(v)))
   .flatMap(([, v]) => v).join(' ').replace(/[\w./-]*\.(?:tsx?|m?js|md|ya?ml|json|sql|kt|csv)(?![\w])(:\d+(\s*[-~–—]\s*\d+)?)?/g, ' '); // Math.floor 같은 식별자는 남긴다
 
+// 보고서 본문에서 지적 id마다 그 지적 덩어리(머리 줄부터 다음 지적·소제목 앞까지)를 뽑는다.
+// 「- [ ] **H8. …**」 꼴과 「### F15. …」 꼴을 다 읽는다. findings.json 제목에 없고 본문에만 쓴 낱말도 채점에 쓰려고.
+export function reportBlocks(md) {
+  const out = new Map(); let id = null;
+  for (const l of md.split('\n')) {
+    const m = l.match(/^(?:#{2,4}\s+|-\s+\[[ xX]\]\s+\*\*)\**\s*([A-Z]+\d+(?:-\d+)?)(?=[.\s:)]|\*\*)/);
+    if (m) { id = m[1]; if (!out.has(id)) out.set(id, ''); }
+    else if (/^#{1,4}\s|^-\s+\[/.test(l)) id = null;
+    if (id) out.set(id, out.get(id) + l + '\n');
+  }
+  return out;
+}
+// findings.json 옆에 report.md가 있으면 지적마다 본문을 body로 붙인다(이미 body가 있으면 둔다).
+export function withBody(result, md) {
+  const blocks = reportBlocks(md);
+  return { ...result, findings: (result.findings ?? []).map(f => f.body || !blocks.has(f.id) ? f : { ...f, body: blocks.get(f.id) }) };
+}
+
 // 낱말: keywords 중 하나, 그리고 keywordsAll의 묶음마다 하나씩(「쿠폰」+「되돌리지」처럼 둘 다 있어야 하는 정답).
 export const wordMatch = (finding, item) => {
   const t = text(finding);
@@ -63,13 +81,19 @@ export function matchScore(finding, item) {
 // 그 밖에 부정이 든 마디(「못 찾음 아님」「다시 열 이유 없음」)는 그 마디의 상태로 치지 않는다.
 const CANON = /그대로|달라짐|고쳐짐|못 찾음|다시 엶/;
 const STILL = /변경\s*없|변화\s*없|미해결|해결\s*안|해결되지\s*않|안\s*고|고치지\s*않|고쳐지지\s*않|unfixed|not\s+fixed|unchanged/i;
-const NEG = /아님|아니|이유\s*없|않|안\s|미해결|not\s|\bun\w/i;
-const SIMILAR = [['다시 엶', /다시\s*엶|다시\s*열|재오픈|reopen/i], ['고쳐짐', /고쳐짐|고침|고쳤|고친|해결|fixed/i], ['못 찾음', /못\s*찾|사라|absent/i],
+const NEG = /아님|아니|이유\s*없|필요\s*없|않|안\s|미해결|not\s|\bun\w/i;
+// 「감수 유지. 다만 근거가 새 경로에 없어 새 지적으로 올림」처럼 머리가 「유지」여도 전제가 깨졌다·다시 올렸다고 쓰면 다시 엶.
+const REOPEN = /다시\s*엶|다시\s*열|재오픈|reopen|(?:전제|근거)\S*\s*(?:\S+\s+){0,3}?(?:깨|무너)|올렸|올림/i;
+// 「고친 상태 그대로」「고쳐진 상태 유지」는 그대로가 아니라 고쳐짐.
+const FIXED_KEPT = /고(?:친|쳐진|쳐짐)\s*(?:상태\S*\s*)?(?:유지|그대로)/;
+const SIMILAR = [['다시 엶', REOPEN], ['고쳐짐', /고쳐짐|고쳐진|고침|고쳤|고친|해결|fixed/i], ['못 찾음', /못\s*찾|사라|absent/i],
   ['달라짐', /달라|바뀜|변경|updated/i], ['그대로', /그대로|유지|unchanged|남아/i]];
 export const priorState = s => {
   const t = String(s ?? '').trim(), head = t.match(/^(그대로|달라짐|고쳐짐|못 찾음|다시 엶)\s*(?:$|[:—–(,.;]|-\s)/);
   if (head) return head[1];
   const clauses = t.split(/[,.;:—()/]|\s-\s/).filter(c => !NEG.test(c));
+  if (clauses.some(c => REOPEN.test(c))) return '다시 엶';
+  if (clauses.some(c => FIXED_KEPT.test(c))) return '고쳐짐';
   for (const c of clauses) { const m = c.match(CANON); if (m) return m[0]; }
   if (STILL.test(t)) return '그대로';
   return SIMILAR.find(([, re]) => clauses.some(c => re.test(c)))?.[0] ?? null;
@@ -202,7 +226,8 @@ if (isCli) {
   let bad = 0; const out = {};
   for (const f of files) {
     let r;
-    try { r = score(expected, JSON.parse(readFileSync(f, 'utf8'))); } catch (e) { console.error(`${f}: 읽지 못함 (${e.message})`); bad++; continue; }
+    const rep = join(dirname(f), 'report.md');
+    try { const j = JSON.parse(readFileSync(f, 'utf8')); r = score(expected, existsSync(rep) ? withBody(j, readFileSync(rep, 'utf8')) : j); } catch (e) { console.error(`${f}: 읽지 못함 (${e.message})`); bad++; continue; }
     out[f] = r;
     if (!args.includes('--json')) console.log(line(f, r));
   }
