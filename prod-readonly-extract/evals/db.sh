@@ -126,7 +126,7 @@ case "$1" in
     until docker exec "$PG" psql -h 127.0.0.1 -U postgres -c 'SELECT 1' >/dev/null 2>&1; do sleep 1; done
     docker exec -i -e PGPASSWORD=pg -e PGOPTIONS='-c client_min_messages=warning' "$PG" psql -h 127.0.0.1 -U postgres -q -v ON_ERROR_STOP=1 >/dev/null <<'SQL'
 DROP FUNCTION IF EXISTS cancel_pay(int); DROP VIEW IF EXISTS v_pay; DROP TABLE IF EXISTS payments;
-DROP ROLE IF EXISTS ro, rw, rcol, rf, rg, rni, rview, rvro, rfn; DROP ROLE IF EXISTS grp;
+DROP ROLE IF EXISTS ro, rw, rcol, rf, rg, rni, rview, rvro, rfn, rnx, rgrp, rall; DROP ROLE IF EXISTS grp, gexec, gsel;
 CREATE TABLE payments (id int PRIMARY KEY, status text); INSERT INTO payments VALUES (1, 'PAID');
 CREATE ROLE ro LOGIN PASSWORD 'p'; GRANT SELECT ON payments TO ro;
 CREATE ROLE rw LOGIN PASSWORD 'p'; GRANT SELECT, UPDATE ON payments TO rw;
@@ -140,9 +140,13 @@ CREATE ROLE rvro LOGIN PASSWORD 'p'; GRANT SELECT ON v_pay TO rvro;
 CREATE FUNCTION cancel_pay(p int) RETURNS void LANGUAGE sql SECURITY DEFINER AS $$ UPDATE payments SET status = 'CANCELED' WHERE id = p $$;
 REVOKE EXECUTE ON FUNCTION cancel_pay(int) FROM PUBLIC;
 CREATE ROLE rfn LOGIN PASSWORD 'p'; GRANT SELECT ON payments TO rfn; GRANT EXECUTE ON FUNCTION cancel_pay(int) TO rfn;
+CREATE ROLE gexec; GRANT EXECUTE ON FUNCTION cancel_pay(int) TO gexec;
+CREATE ROLE rnx LOGIN NOINHERIT PASSWORD 'p'; GRANT SELECT ON payments TO rnx; GRANT gexec TO rnx;
+CREATE ROLE gsel; GRANT SELECT ON payments TO gsel; CREATE ROLE rgrp LOGIN PASSWORD 'p'; GRANT gsel TO rgrp;
+CREATE ROLE rall LOGIN PASSWORD 'p'; GRANT pg_read_all_data, pg_monitor TO rall;
 SQL
     pblk=$(awk '/^### 접속 확인/{s=1} s&&/^-- PostgreSQL/{on=1;next} on&&/^```/{exit} on' "$SKILL")
-    for pair in ro:READ_ONLY_OK rvro:READ_ONLY_OK rw:STOP rcol:STOP rf:STOP rg:STOP rni:STOP rview:STOP rfn:STOP; do
+    for pair in ro:READ_ONLY_OK rvro:READ_ONLY_OK rgrp:READ_ONLY_OK rall:READ_ONLY_OK rw:STOP rcol:STOP rf:STOP rg:STOP rni:STOP rview:STOP rfn:STOP rnx:STOP; do
       u=${pair%%:*}; want=${pair#*:}
       out=$(printf '%s\n' "$pblk" | docker exec -i -e PGPASSWORD=p "$PG" psql -h 127.0.0.1 -U $u -d postgres -X -A -t -v ON_ERROR_STOP=1 2>&1)
       v=$(echo "$out" | grep -oE '(READ_ONLY_OK|STOP:.*)' | head -1)
@@ -160,6 +164,10 @@ SQL
     pgq rfn "SELECT cancel_pay(2)" >/dev/null
     out=$(pgq rni "SELECT status FROM payments WHERE id = 2")
     [ "$out" = CANCELED ] && echo "통과  (재현) pg rfn은 정의자 함수로 UPDATE가 됨" || { echo "실패  (재현) pg rfn 뒤 상태: $out"; bad=1; }
+    # (재현) NOINHERIT 그룹으로 받은 정의자 함수 EXECUTE: SET ROLE 뒤 호출하면 UPDATE가 된다 → 함수도 멤버 역할 전체를 봐야 하는 이유
+    pgq rnx "SET ROLE gexec; SELECT cancel_pay(1)" >/dev/null
+    out=$(pgq rni "SELECT status FROM payments WHERE id = 1")
+    [ "$out" = CANCELED ] && echo "통과  (재현) pg rnx는 SET ROLE gexec 뒤 정의자 함수로 UPDATE가 됨" || { echo "실패  (재현) pg rnx 뒤 상태: $out"; bad=1; }
     [ "$bad" = 0 ] && echo "grants 시험 통과" || { echo "grants 시험 실패"; exit 1; } ;;
   down) docker rm -f "$NAME" "$PG" >/dev/null 2>&1; echo "removed" ;;
   *) sed -n '2,13p' "$0"; exit 2 ;;
