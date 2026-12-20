@@ -1,0 +1,3 @@
+{"type": "assistant", "message": {"id": "msg_1", "content": [{"type": "tool_use", "name": "WebSearch", "input": {"query": "Novaline", "mode": "standard"}}]}}
+{"type": "assistant", "message": {"id": "msg_2", "content": [{"type": "tool_use", "name": "WebSearch", "input": {"query": "Novaline AI", "mode": "extended"}}]}}
+{"type": "assistant", "message": {"id": "msg_3", "content": [{"type": "tool_use", "name": "WebFetch", "input": {"url": "x"}}]}}

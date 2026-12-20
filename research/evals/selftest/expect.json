@@ -26,6 +26,19 @@
     ],
     "case3.old.md": [
       "C3-cites"
+    ],
+    "case1.sitelink.md": [],
+    "case6.korean.md": [],
+    "case8.negation.md": [],
+    "case9.computed.md": [
+      "case9-BACKED"
+    ],
+    "case1.titlesonly.md": [
+      "C1-다른뜻",
+      "C1-동명"
+    ],
+    "case7.macalt.md": [
+      "C7-mac단축키"
     ]
   },
   "transcripts": {
@@ -41,6 +54,18 @@
       "kind": "ambiguous",
       "searches": 3,
       "failed": []
+    },
+    "ambiguous-real.jsonl": {
+      "kind": "ambiguous",
+      "searches": 3,
+      "failed": []
+    },
+    "ambiguous-late.jsonl": {
+      "kind": "ambiguous",
+      "searches": 2,
+      "failed": [
+        "첫 턴에 <단어> AI 검색"
+      ]
     }
   }
 }

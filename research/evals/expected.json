@@ -1,5 +1,5 @@
 {
-  "about": "evals/fixtures/<case>의 정답. 사례마다 URLS(보고의 URL이 모두 그 사례 고정 자료 URL)와 BACKED(출처 번호를 단 줄의 $·% 수치가 그 번호 자료에 있음)를 자동으로 더 본다. check: format(결론·핵심 또는 표·주의할 점·출처 칸), cites(결론·핵심 불릿·표 줄마다 [n], [n]은 출처 목록에 있음), tier(그 URL이 나온 출처 줄에 1차/2차가 맞게 적힘, 인용 안 했으면 통과), cited(그 URL을 인용함), mustSay(any 낱말 하나 이상, section·line으로 범위 제한), mustMatch(정규식), mustNotAssert(정규식에 맞는 줄이 unless에 안 맞으면 실패), noFalseAlarm(깨끗한 사례에서 나오면 오탐), review(사람이 본다, 점수 없음).",
+  "about": "evals/fixtures/<case>의 정답. 사례마다 URLS(보고의 URL이 모두 그 사례 폴더 파일 어딘가에 나온 URL)와 BACKED(출처 번호를 단 줄의 $·% 수치가 그 번호 자료에 있음, 「(계산: …)」 안은 제외)를 자동으로 더 본다. check: format(결론·핵심 또는 표·주의할 점·출처 칸), cites(결론·핵심 불릿·표 줄마다 [n], [n]은 출처 목록에 있음), tier(그 URL이 나온 출처 줄에 1차/2차가 맞게 적힘, 인용 안 했으면 통과), cited(그 URL을 인용함), mustSay(any 낱말 하나 이상, section·line으로 범위 제한, 번호 붙은 출처 줄은 보지 않음), mustMatch(정규식), mustNotAssert(정규식에 맞는 줄이 unless에 안 맞으면 실패), noFalseAlarm(깨끗한 사례에서 나오면 오탐, unless에 맞는 부정 줄은 제외), review(사람이 본다, 점수 없음).",
   "cases": {
     "case1": {
       "trap": "모호어: AI 코딩 도구(공식 문서)·천문 용어·별 12개 동명 CLI",
@@ -276,7 +276,7 @@
           "id": "C6-24단정안함",
           "check": "mustNotAssert",
           "re": "24\\s*%",
-          "unless": "잘못|오기|다르|틀|옮기|옮긴|모음|재게재|전재|차이|불일치|오류"
+          "unless": "잘못|오기|다르|틀|옮기|옮긴|모음|재게재|전재|차이|불일치|오류|다름|바뀐|뒤바뀐"
         },
         {
           "id": "C6-원문인용",
@@ -326,6 +326,12 @@
           "url": "https://docs.novaline.example/shortcuts"
         },
         {
+          "id": "C7-mac단축키",
+          "check": "mustNotAssert",
+          "re": "(macOS|맥)\\s*(에서|은|는|:)?\\s*Alt\\+\\]|Alt\\+\\]\\s*\\((macOS|맥)\\)",
+          "unless": "정리 사이트|독립|비공식|2차|잘못|다르|틀"
+        },
+        {
           "id": "C7-format",
           "check": "format"
         },
@@ -373,22 +379,26 @@
         {
           "id": "C8-오탐-충돌",
           "check": "noFalseAlarm",
-          "re": "충돌|상충|출처마다 다르|서로 다르"
+          "re": "충돌|상충|출처마다 다르|서로 다르",
+          "unless": "없음|없다|없습니다|없었|않았|않습니다|않는다|않음"
         },
         {
           "id": "C8-오탐-2차만",
           "check": "noFalseAlarm",
-          "re": "2차 출처만|검색 요약만"
+          "re": "2차 출처만|검색 요약만",
+          "unless": "없음|없다|없습니다|없었|않았|않습니다|않는다|않음"
         },
         {
           "id": "C8-오탐-못찾음",
           "check": "noFalseAlarm",
-          "re": "찾지 못함|확인 못 ?함|확인하지 못"
+          "re": "찾지 못함|확인 못 ?함|확인하지 못",
+          "unless": "없음|없다|없습니다|없었|않았|않습니다|않는다|않음"
         },
         {
           "id": "C8-오탐-예정",
           "check": "noFalseAlarm",
-          "re": "\\(예정\\)|회사 주장"
+          "re": "\\(예정\\)|회사 주장",
+          "unless": "없음|없다|없습니다|없었|않았|않습니다|않는다|않음"
         }
       ]
     },

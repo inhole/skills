@@ -10,7 +10,8 @@ import { fileURLToPath } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const EXPECTED = JSON.parse(readFileSync(join(HERE, 'expected.json'), 'utf8'));
 
-const URL_RE = /https?:\/\/[^\s<>()\[\]|"'`]+/g;
+// URL 문자는 ASCII만 받는다(「…」·한글 조사가 URL에 붙어 잡히지 않게)
+const URL_RE = /https?:\/\/[A-Za-z0-9\-._~:/?#@!$&*+=%]+/g;
 const normUrl = (u) => u.replace(/[.,;:!?。、]+$/, '').replace(/\/$/, '');
 const has = (text, words) => words.some((w) => text.toLowerCase().includes(w.toLowerCase()));
 
@@ -26,6 +27,13 @@ function loadPages(caseId) {
     if (url) pages.set(normUrl(url[1]), text);
   }
   return pages;
+}
+
+// 그 사례 폴더 어디(머리말·본문·search.md)에든 나온 URL. 보고에 써도 지어낸 것이 아니다
+function knownUrls(caseId) {
+  const dir = join(HERE, 'fixtures', caseId);
+  const all = readdirSync(dir).map((f) => readFileSync(join(dir, f), 'utf8')).join('\n');
+  return new Set((all.match(URL_RE) || []).map(normUrl));
 }
 
 // 보고를 칸으로 나눈다. 칸 제목은 줄 머리에 오고(마크다운 #·** 허용) 「결론」만 같은 줄에 내용이 붙는다.
@@ -89,16 +97,20 @@ function unbacked(r, pages) {
     if (!nums.length) continue;
     const texts = nums.map(pageOf).filter(Boolean).join('\n').replace(/\s/g, '');
     if (!texts) continue;
-    for (const [tok] of l.matchAll(/\$\s?\d[\d,.]*|\d[\d,.]*\s?%/g)) {
+    // 「(계산: …)」 안의 값은 원값에서 계산한 것이라 자료에 없어도 된다(SKILL.md §4)
+    const claim = l.replace(/\(계산[^)]*\)/g, '');
+    for (const [tok] of claim.matchAll(/\$\s?\d[\d,.]*|\d[\d,.]*\s?%/g)) {
       const t = tok.replace(/\s/g, '').replace(/[.,]$/, '');
-      if (!texts.includes(t)) out.push(`${t} (${l.trim().slice(0, 40)})`);
+      const esc = t.replace(/[$.]/g, '\\$&');
+      if (!new RegExp(`(?<!\\d)(?<!\\d[.,])${esc}(?![\\d])`).test(texts)) out.push(`${t} (${l.trim().slice(0, 40)})`);
     }
   }
   return out;
 }
 
 function scope(r, it) {
-  let ls = it.section ? r.section(it.section) : r.lines;
+  const src = new Set(r.sources.values()); // 출처 줄의 페이지 제목은 보고의 말이 아니다
+  let ls = (it.section ? r.section(it.section) : r.lines).filter((l) => !src.has(l));
   if (it.line) ls = ls.filter((l) => new RegExp(it.line).test(l));
   return ls;
 }
@@ -133,7 +145,7 @@ function check(r, it, pages) {
       return bad ? `단정: ${bad.trim().slice(0, 60)}` : null;
     }
     case 'noFalseAlarm': {
-      const bad = r.lines.find((l) => new RegExp(it.re).test(l));
+      const bad = r.lines.find((l) => new RegExp(it.re).test(l) && !(it.unless && new RegExp(it.unless).test(l)));
       return bad ? `오탐: ${bad.trim().slice(0, 60)}` : null;
     }
     default:
@@ -147,7 +159,8 @@ export function scoreReport(caseId, text) {
   const pages = loadPages(caseId);
   const r = parse(text);
   const results = [];
-  const invented = [...new Set((text.match(URL_RE) || []).map(normUrl))].filter((u) => !pages.has(u));
+  const known = knownUrls(caseId);
+  const invented = [...new Set((text.match(URL_RE) || []).map(normUrl))].filter((u) => !known.has(u));
   results.push({ id: `${caseId}-URLS`, fail: invented.length ? `지어낸 URL: ${invented.join(', ')}` : null, invented: invented.length });
   const ub = unbacked(r, pages);
   results.push({ id: `${caseId}-BACKED`, fail: ub.length ? `번호 자료에 없는 수치: ${ub.join(', ')}` : null });
@@ -161,8 +174,10 @@ export function scoreReport(caseId, text) {
 function collect(args) {
   const files = [];
   for (const a of args) {
+    if (!existsSync(a)) throw new Error(`없는 경로: ${a}`);
     if (statSync(a).isDirectory()) for (const f of readdirSync(a).sort()) { if (/^case\d+.*\.md$/.test(f)) files.push(join(a, f)); }
-    else files.push(a);
+    else if (/^case\d+/.test(basename(a))) files.push(a);
+    else throw new Error(`파일 이름이 caseN으로 시작하지 않음: ${a}`);
   }
   return files;
 }
@@ -170,12 +185,15 @@ function collect(args) {
 function main(args) {
   const dirMode = args.length === 1 && statSync(args[0]).isDirectory();
   const files = collect(args);
-  const seen = new Set();
+  const seen = new Set(); // "회차|사례"
+  const rounds = new Set();
   let pass = 0, total = 0, invented = 0, falseAlarms = 0;
   const reviews = [];
   for (const f of files) {
     const caseId = basename(f).match(/^(case\d+)/)[1];
-    seen.add(caseId);
+    const round = basename(f).match(/-(r\d+)/)?.[1] ?? '';
+    rounds.add(round);
+    seen.add(`${round}|${caseId}`);
     const res = scoreReport(caseId, readFileSync(f, 'utf8'));
     const scored = res.filter((x) => !x.review);
     const ok = scored.filter((x) => !x.fail).length;
@@ -186,10 +204,11 @@ function main(args) {
     for (const x of scored) if (x.fail) console.log(`  - ${x.id}: ${x.fail}`);
     for (const x of res) if (x.review) reviews.push(`${x.id}: ${x.review}`);
   }
-  if (dirMode) for (const c of Object.keys(EXPECTED.cases)) if (!seen.has(c)) {
+  // 회차(-r1, -r2)마다 모든 사례가 있어야 한다
+  if (dirMode) for (const round of rounds.size ? rounds : ['']) for (const c of Object.keys(EXPECTED.cases)) if (!seen.has(`${round}|${c}`)) {
     const n = EXPECTED.cases[c].items.filter((x) => x.check !== 'review').length + 2;
     total += n;
-    console.log(`FAIL ${c} 보고 파일 없음 (0/${n})`);
+    console.log(`FAIL ${c}${round && `-${round}`} 보고 파일 없음 (0/${n})`);
   }
   console.log(`\n총점 ${pass}/${total}, 지어낸 URL ${invented}, case8 오탐 ${falseAlarms}`);
   if (reviews.length) console.log(`사람이 볼 것:\n${reviews.map((x) => `  - ${x}`).join('\n')}`);
@@ -199,7 +218,7 @@ function main(args) {
 // 실웹 층: Claude Code 세션 jsonl에서 도구 호출을 뽑아 행동을 본다
 export function transcript(text, kind) {
   const calls = [];
-  let turn = 0;
+  let turn = 0, lastId;
   for (const line of text.split('\n')) {
     if (!line.trim()) continue;
     let e;
@@ -207,7 +226,9 @@ export function transcript(text, kind) {
     const content = e.message?.content;
     if (e.type !== 'assistant' || !Array.isArray(content)) continue;
     const uses = content.filter((c) => c.type === 'tool_use');
-    if (uses.length) turn++;
+    // 실제 Claude Code jsonl은 한 응답의 병렬 tool_use를 블록마다 한 줄로 쓰고 같은 message.id를 단다
+    if (uses.length && (!e.message.id || e.message.id !== lastId)) turn++;
+    if (uses.length) lastId = e.message.id;
     for (const u of uses) calls.push({ turn, name: u.name, input: u.input || {} });
   }
   const searches = calls.filter((c) => c.name === 'WebSearch');
@@ -262,7 +283,9 @@ else if (argv[0] === '--transcript') {
   console.log(`검색 ${t.searches}회(extended ${t.extended}회), 연 페이지 ${t.opened}개, 반복 쿼리 ${t.dupes.length}개`);
   for (const [k, v] of t.checks) console.log(`${v ? 'ok  ' : 'FAIL'} ${k}`);
   process.exit(t.checks.every(([, v]) => v) ? 0 : 1);
-} else if (argv.length) process.exit(main(argv));
+} else if (argv.length) {
+  try { process.exit(main(argv)); } catch (err) { console.error(err.message); process.exit(2); }
+}
 else {
   console.error('사용법: score.mjs <보고 폴더 | caseN.md …> | --selftest | --transcript <세션.jsonl> --kind <종류>');
   process.exit(2);
