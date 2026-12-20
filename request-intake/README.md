@@ -20,7 +20,7 @@ request-intake/
 
 ## evals
 
-스킬을 고치면 `python3 scripts/eval-score.py --selftest`와 `--rules .`를 돌리고, SKILL.md·references를 고쳤으면 에이전트 층으로 옛 판과 비교한다. 절차는 [evals/README.md](evals/README.md).
+스킬을 고치면 저장소 루트에서 `python3 request-intake/scripts/eval-score.py --selftest`와 `--rules request-intake`를 돌리고, SKILL.md·references를 고쳤으면 에이전트 층으로 옛 판과 비교한다. 절차는 [evals/README.md](evals/README.md).
 
 ## 스킬 피드백
 

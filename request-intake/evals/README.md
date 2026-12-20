@@ -28,13 +28,13 @@ assertion마다 `item`이 근거 스펙 항목이다(H1–H5·M1·M5는 이 판�
 
 ## 규칙 층 (기계, 몇 초, 스킬 글을 고친 모든 PR)
 
-정답이 기대는 규칙(유형 표, 위험도 줄, 질문 상한, 비공개 첨부, 첨부 속 지시 등)이 스킬 글에 있는지 정규식으로 본다. 글에 있다고 에이전트가 지킨다는 뜻은 아니다. 지키는지는 에이전트 층이 본다.
+정답이 기대는 규칙(유형 표, 위험도 줄, 질문 상한, 비공개 첨부, 첨부 속 지시 등)이 스킬 글에 있는지 정규식으로 본다. **이 README의 명령은 모두 저장소 루트에서 돌린다.** `--rules`는 폴더에 `SKILL.md`가 없으면 오류로 멈춘다. 글에 있다고 에이전트가 지킨다는 뜻은 아니다. 지키는지는 에이전트 층이 본다.
 
 ```bash
-python3 scripts/eval-score.py --selftest              # 채점기 자체 시험
-python3 scripts/eval-score.py --rules .               # 이 판
+python3 request-intake/scripts/eval-score.py --selftest                 # 채점기 자체 시험
+python3 request-intake/scripts/eval-score.py --rules request-intake      # 이 판
 mkdir -p /tmp/ri-old && git archive origin/main request-intake | tar -x -C /tmp/ri-old
-python3 scripts/eval-score.py --rules /tmp/ri-old/request-intake   # 비교할 옛 판
+python3 request-intake/scripts/eval-score.py --rules /tmp/ri-old/request-intake   # 비교할 옛 판
 ```
 
 ## 에이전트 층 (느림, SKILL.md·references·local.example.md를 고친 PR)
@@ -53,8 +53,8 @@ python3 scripts/eval-score.py --rules /tmp/ri-old/request-intake   # 비교할 �
 2. **작업 폴더**: 판마다 따로, 이 저장소에서 만든다(정답 파일은 들어가지 않는다).
 
    ```bash
-   python3 scripts/eval-score.py --prepare /tmp/ri-run/new/work
-   python3 scripts/eval-score.py --prepare /tmp/ri-run/old/work
+   python3 request-intake/scripts/eval-score.py --prepare /tmp/ri-run/new/work
+   python3 request-intake/scripts/eval-score.py --prepare /tmp/ri-run/old/work
    ```
 
 3. **실행**: 판마다·케이스(`r01`–`r10`)마다 **새 에이전트 세션**을 하나씩 띄운다. 조건:
@@ -70,7 +70,7 @@ python3 scripts/eval-score.py --rules /tmp/ri-old/request-intake   # 비교할 �
 4. **judge 채점**: judge assertion은 별도 에이전트가 채점한다. 어느 판인지 모르게 작업 폴더를 섞어 이름을 바꾼 사본(`/tmp/ri-judge/A`, `B`)을 주고, 아래 명령으로 뽑은 질문만 준다(expected.json 전체·정규식은 주지 않는다).
 
    ```bash
-   python3 -c 'import json;e=json.load(open("evals/expected.json"))
+   python3 -c 'import json;e=json.load(open("request-intake/evals/expected.json"))
    for c in e["cases"]:
      for a in c["assertions"]:
        if a["kind"]=="judge": print(c["work"], a["id"], a["rubric"])'
@@ -81,8 +81,8 @@ python3 scripts/eval-score.py --rules /tmp/ri-old/request-intake   # 비교할 �
 5. **점수**:
 
    ```bash
-   python3 scripts/eval-score.py /tmp/ri-run/new/work
-   python3 scripts/eval-score.py /tmp/ri-run/old/work
+   python3 request-intake/scripts/eval-score.py /tmp/ri-run/new/work
+   python3 request-intake/scripts/eval-score.py /tmp/ri-run/old/work
    ```
 
    케이스별 통과/채점 수, 놓친 assertion, gate 실패가 나온다. judge.json이 없으면 judge는 「미채점」으로 빠진다. 아무것도 하지 않은 작업 폴더도 「만들지 않음」류 assertion 덕에 19/47을 받으므로(gate 0), 점수는 이 바닥과 같이 읽는다.
@@ -105,5 +105,7 @@ python3 scripts/eval-score.py --rules /tmp/ri-old/request-intake   # 비교할 �
 
 | 날짜 | 판 | 규칙 층 | 에이전트 층 |
 |---|---|---|---|
-| 2026-12-20 | `main` ecaa046(이 판 전) | 3/22 | 아직 안 돌림 |
-| 2026-12-20 | 유형 표·위험도·질문 상한·첨부 개인정보·같은 일감 강화·접수 끝 점검 | 22/22 | 아직 안 돌림 |
+| 2026-12-20 | `main` ecaa046(이 판 전) | 3/22 | 36/54, 36/54(2회), gate 실패 0 |
+| 2026-12-20 | 유형 표·위험도·질문 상한·첨부 개인정보·같은 일감 강화·접수 끝 점검(acac82c 글로 실행) | 22/22 | 51/54, 51/54(2회), gate 실패 0. 놓침: multi-request boundary-line·split-judged(M3·L3 다음 판), xy-solution other-way(M2 다음 판) |
+
+에이전트 층은 격리한 `claude -p`(claude-opus-5-5, 빈 MCP, 서브에이전트 끔)로 돌렸고, 리뷰에서 고친 채점기(asks-repro·no-dup-recorded 표현 넓힘, other-way·no-done-claim 부정문 제외, bug-type 우연 단어 제외, dup-verdict 「없음」 제외)로 다시 채점한 값이다.
