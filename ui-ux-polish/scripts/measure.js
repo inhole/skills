@@ -2,9 +2,10 @@
 // form fields, mouse-only controls, layout shift, marks.
 // Pure DOM, no imports. The file is one function declaration with no trailing semicolon, so any browser tool can run it:
 //   evaluate(`(${source})()`)  or with marks  evaluate(`(${source})(${JSON.stringify([{ id: 'F1', selector: '#x' }])})`)
-// It returns the per-viewport fields described in references/screen-step.md (everything except console, network, axe, focus and textSpacing).
+// It returns the per-viewport fields described in references/screen-step.md (everything except console, network, axe, focus, textSpacing, names, chromeIssues, failure and unchecked).
 // Keyboard walk (capture.mjs): `(${source})([], 'focus-base')` once before pressing Tab, then `(${source})([], 'focus')` after each Tab.
-function measure(markList = [], mode) {
+// capture.mjs also uses `([], 'ax', info)` (elements it marked from the accessibility tree) and `([], 'failure', 'error' | 'empty')` (--fail).
+function measure(markList = [], mode, extra) {
   const LIMIT = 40;
   const cx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
   cx.canvas.width = cx.canvas.height = 1;
@@ -58,14 +59,14 @@ function measure(markList = [], mode) {
   const FOCUS_LOOK = ['outlineStyle', 'outlineWidth', 'outlineColor', 'boxShadow', 'borderTopColor', 'borderBottomColor', 'borderBottomWidth', 'backgroundColor', 'color', 'textDecorationLine'];
   const look = e => (e ? FOCUS_LOOK.map(p => getComputedStyle(e)[p]).join('|') : '');
   if (mode === 'focus-base') {
-    const focused = document.activeElement && document.activeElement !== document.body;
     document.activeElement?.blur?.();
     const base = new WeakMap();
     for (const e of document.querySelectorAll('a[href],button,input,select,textarea,summary,iframe,[tabindex],[contenteditable]')) base.set(e, [look(e), look(e.parentElement)]);
     window.__uiuxFocus = { base, seen: [], bars: [...document.querySelectorAll('body *')].filter(e => /fixed|sticky/.test(getComputedStyle(e).position) && visible(e)) };
-    // Nothing focused yet (fresh load): the first Tab starts at the document start, positive tabindex first. Something focused (autofocus,
-    // a --setup step): move the starting point to the top with a temporary tabindex=-1 element (positive tabindex is then visited last).
-    if (focused) { const start = Object.assign(document.createElement('span'), { tabIndex: -1, id: '__uiux-focus-start' }); document.body.prepend(start); start.focus({ preventScroll: true }); }
+    // Always move the starting point to the top: a --setup click on plain text, or autofocus, leaves it mid-page even with nothing focused.
+    // The temporary element has tabindex=1 so the next Tab follows the page's own order from the start: positive tabindex first (in
+    // document order, as the browser does), then tabindex 0. A tabindex=-1 start would skip the positive ones.
+    const start = Object.assign(document.createElement('span'), { tabIndex: 1, id: '__uiux-focus-start' }); document.body.prepend(start); start.focus({ preventScroll: true });
     scrollTo(0, 0);
     return { focusable: document.querySelectorAll('a[href],button:not(:disabled),input:not(:disabled):not([type=hidden]),select:not(:disabled),textarea:not(:disabled),[tabindex]:not([tabindex="-1"])').length };
   }
@@ -76,16 +77,67 @@ function measure(markList = [], mode) {
     const b = st.base.get(el), r = el.getBoundingClientRect();
     // The previous element measured again now: an inner scroller (app shell) may have scrolled since, so its stored box is stale.
     const prev = st.last && st.last !== el && st.last.isConnected ? box(st.last) : null; st.last = el;
-    let covered = 0;
-    for (const bar of st.bars) {
-      if (bar.contains(el) || el.contains(bar) || !visible(bar)) continue;
-      const q = bar.getBoundingClientRect(), w = Math.min(r.right, q.right) - Math.max(r.left, q.left), h = Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top);
-      if (w > 0 && h > 0 && r.width * r.height > 0) covered = Math.max(covered, (w * h) / (r.width * r.height));
+    // Share of 9 points inside the element (in the window) where a fixed or sticky bar is what is drawn on top. elementFromPoint skips
+    // pointer-events:none layers (a full-screen toast container) and anything painted below the element (a z-index:-1 background).
+    const bars = st.bars.filter(bar => !bar.contains(el) && !el.contains(bar) && visible(bar));
+    let points = 0, hidden = 0;
+    if (bars.length) for (const fx of [0.1, 0.5, 0.9]) for (const fy of [0.1, 0.5, 0.9]) {
+      const x = r.left + r.width * fx, y = r.top + r.height * fy;
+      if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
+      points++;
+      const top = document.elementFromPoint(x, y);
+      if (top && !el.contains(top) && bars.some(bar => bar.contains(top))) hidden++;
     }
+    const covered = points ? hidden / points : 0;
     return { index, again, selector: sel(el), text: name(el), box: box(el), prev, tabIndex: el.tabIndex, frame: el.localName === 'iframe',
       indicator: !b || b[0] !== look(el) || b[1] !== look(el.parentElement), covered: Math.round(covered * 100) / 100 };
   }
   if (mode === 'focus-end') { document.activeElement?.blur?.(); document.getElementById('__uiux-focus-start')?.remove(); scrollTo(0, 0); delete window.__uiuxFocus; return null; }
+
+  // Names from the accessibility tree: capture.mjs marks elements with data-uiux-ax="<n>" and passes info[n] = { role, name }.
+  // unnamed: a button, link, image or check control with an empty accessible name (WebAIM Million: empty links and buttons).
+  // same-name: two or more buttons with the same name, or links with the same name going to different places (WCAG 2.4.4, 2.4.6).
+  if (mode === 'ax') {
+    const info = extra ?? [], unnamed = [], groups = new Map();
+    for (const e of document.querySelectorAll('[data-uiux-ax]')) {
+      const n = info[e.getAttribute('data-uiux-ax')]; e.removeAttribute('data-uiux-ax');
+      if (!n || !visible(e)) continue;
+      if (!n.name) { if (unnamed.length < LIMIT) unnamed.push({ kind: 'unnamed', role: n.role, selector: sel(e), html: e.outerHTML.slice(0, 120), box: box(e) }); continue; }
+      const k = n.role + ' ' + n.name; (groups.get(k) ?? groups.set(k, []).get(k)).push(e);
+    }
+    const same = [];
+    for (const [k, els] of groups) {
+      const role = k.split(' ')[0], targets = new Set(els.map(e => (role === 'link' && e.href) || e)); // a link's target is its href; each button is its own
+      if (els.length >= 2 && targets.size >= 2 && same.length < 20) same.push({ kind: 'same-name', role, name: k.slice(role.length + 1), count: els.length, selector: sel(els[0]), selectors: els.slice(0, 5).map(sel), box: box(els[0]) });
+    }
+    return [...unnamed, ...same];
+  }
+
+  // A data request made to fail (--fail): what the screen shows. 'error' = a 4xx/5xx answer, 'empty' = an empty list, 'data' = other JSON (no judgement).
+  // generic-error: the error text is only "an error occurred" (no what, why or next step, usability.md L4/H9); internal-error: a stack,
+  // SQL state or exception name on screen; silent-failure: nothing tells the user it failed; empty-silent: an empty list with no line
+  // saying it is empty or what fills it (L3). The retry button, if any, gets data-uiux-retry so capture.mjs can press it.
+  if (mode === 'failure') {
+    const own = e => (e.innerText ?? '').trim().replace(/\s+/g, ' ');
+    const shown = [...document.body.querySelectorAll('*')].filter(e => visible(e) && own(e));
+    const leaf = re => shown.find(e => re.test(own(e)) && ![...e.children].some(c => visible(c) && re.test(own(c))));
+    const ERR = /오류|에러|실패|문제가 발생|불러오지 못|error|failed|went wrong|unavailable/i;
+    const GENERIC = /^(?:(?:일시적인\s*)?(?:오류|에러|문제)가\s*발생했습니다|알 수 없는 오류(?:가 발생했습니다)?|요청(?:에|이)\s*실패했습니다|실패했습니다|(?:an?\s+)?(?:unexpected\s+|unknown\s+)?error(?:\s+occurred|\s+has occurred)?|something went wrong)[.!。]?$/i;
+    const INTERNAL = /SQLSTATE|\bException\b|Traceback|\bat [\w.$<>]+ \(|ECONNREFUSED|ORA-\d{5}|TypeError|ReferenceError|NullPointer|stack trace|Internal Server Error/i;
+    const EMPTY = /없습니다|없어요|비어 ?있|0건|no (?:\w+ )?(?:yet|found|results|items|data)|nothing (?:here|yet|found)|empty/i;
+    const issues = [];
+    if (extra === 'error') {
+      const err = shown.find(e => e.matches('[role=alert],[aria-live]') && ERR.test(own(e))) ?? leaf(ERR);
+      const inside = leaf(INTERNAL);
+      if (inside) issues.push({ kind: 'internal-error', selector: sel(inside), text: own(inside).slice(0, 80), box: box(inside) });
+      if (!err && !inside) issues.push({ kind: 'silent-failure', selector: 'body', text: '' });
+      else if (err && GENERIC.test(own(err))) issues.push({ kind: 'generic-error', selector: sel(err), text: own(err).slice(0, 80), box: box(err) });
+    } else if (extra === 'empty' && !EMPTY.test(document.body.innerText)) issues.push({ kind: 'empty-silent', selector: 'body', text: '' });
+    const RETRY = /다시\s*시도|재시도|다시\s*불러|새로\s*고침|retry|try again|reload|refresh/i;
+    const retry = extra !== 'error' ? null : [...document.querySelectorAll('button,a[href],[role=button],input[type=button]')].find(e => visible(e) && RETRY.test(name(e)));
+    if (retry) retry.setAttribute('data-uiux-retry', '');
+    return { issues, retry: retry ? { selector: sel(retry), text: name(retry) } : null };
+  }
 
   // 1. Text contrast (WCAG 1.4.3). Disabled controls are exempt and skipped.
   const groups = new Map(), unknown = [];
@@ -289,7 +341,9 @@ function measure(markList = [], mode) {
     if (el.type === 'password' && el.getAttribute('autocomplete') === 'off') item('auth-autocomplete-off');
     if (/password|one-time-code/.test(el.type + ' ' + (el.getAttribute('autocomplete') || '')) && /preventDefault|return\s+false/.test(el.getAttribute('onpaste') || '')) item('paste-blocked');
     if (el.required || el.getAttribute('aria-required') === 'true') {
-      const key = el.form ?? document, label = linked || nearby || '';
+      // A mark added in CSS (label::after { content: '*' }) is not in innerText.
+      const pseudo = [...(el.labels || [])].flatMap(l => ['::before', '::after'].map(p => getComputedStyle(l, p).content)).filter(c => c && c !== 'none' && c !== 'normal').join(' ');
+      const key = el.form ?? document, label = (linked || nearby || '') + ' ' + pseudo;
       (requiredByForm.get(key) ?? requiredByForm.set(key, []).get(key)).push({ el, marked: /[*＊]|필수|required/i.test(label) });
     }
   }
