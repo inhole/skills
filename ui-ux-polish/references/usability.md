@@ -98,7 +98,7 @@ The data on screen during a review is usually short and tidy; production data is
 - every status value in one list (so each badge and label is seen), an unknown status
 - empty select boxes, the same name twice (two people called 김민수)
 
-Numbers, amounts and dates are never cut (D1): short units or wrap. A field with no length limit at all is itself a finding (where does a 500-character title go?). If the screen cannot be stubbed (server-rendered data, no fixtures), say so under Not checked; making the DOM text three times longer is only a fallback for layout, not proof.
+Numbers, amounts and dates are never cut (D1): short units or wrap. A field with no length limit is a finding only when a long value actually breaks or cuts the screen (type a 500-character title and look where it goes); no limit alone is not a defect. If the screen cannot be stubbed (server-rendered data, no fixtures), say so under Not checked; making the DOM text three times longer is only a fallback for layout, not proof.
 
 ## 5. Nielsen's ten heuristics
 

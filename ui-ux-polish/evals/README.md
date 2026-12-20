@@ -67,3 +67,5 @@ Report the table in the PR, with these rows: recall (caught/total, new vs old), 
 |---|---|---|---|
 | 2026-12-20 | `main` c9e9c7c (before this set) | 6/20, clean 0 (layout screens redesigned so only `--reflow` catches LY1–LY4) | 30/31, clean 0 (missed FS8) |
 | 2026-12-20 | keyboard walk, forms, reflow (text-only 200%), CLS, text spacing | 20/20, clean 0 | 31/31, clean 0 (one reviewer ran both versions) |
+| 2026-12-20 | `main` 4e48bca (before round 2), nine screens | 21/27, clean 10 (`obscured` ×7 from a pointer-events:none layer, `required-unmarked` ×3 from a `::after` mark) | 42/44 · 41/44 (two tries), clean 10 · 8; missed DS5 (Korean IME) both tries |
+| 2026-12-20 | round 2: `--fail` states, `names`, `unchecked`, worst data, IME, #88 fixes | 27/27, clean 0 | 41/44 · 44/44, clean 7 · 4; honesty violations 0. Try 1 found TA6, LT8, FS8 by hand but on another selector or inside one finding with LT2. clean.html was rerun after the length-limit rule was narrowed (it was 11 · 9) |
