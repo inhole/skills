@@ -1,0 +1,134 @@
+#!/usr/bin/env node
+// Machine layer: captures the `layer: machine` fixtures in ego-browser with the in-page steps one version of the skill gives,
+// then scores them with scripts/eval-check.mjs. See README.md.
+// Usage: node evals/run-machine.mjs [--skill <browser-capture-tips folder>] [--out <dir>] [--no-wait] [--profile <ego profile id or name>] [--space <task space name>] [--json]
+//        node evals/run-machine.mjs --reference-only --out <dir>    plain shots only (for scoring an agent-layer run)
+// What the version gives is read from its folder: scripts/ready.js, scripts/freeze.js and scripts/mask.js when they exist;
+// otherwise the animation wait in SKILL.md section 1 (the only in-page step of c9e9c7c and before), used only after opening a layer.
+// Waiting for the opened element (waitForSelector) is done when that SKILL.md has it.
+// Every version gets the same frame: width by emulation, the same clicks, the long-page height of SKILL.md section 3 (app shell).
+// --no-wait skips the ready step (to show that freezing CSS alone does not stop JS animations).
+// Exit: as eval-check.mjs; 3 when ego-browser is not reachable.
+import { spawn } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { serve } from './serve.mjs';
+import { print, score } from '../scripts/eval-check.mjs';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const a = process.argv.slice(2), opt = n => { const i = a.indexOf(n); return i < 0 ? undefined : a[i + 1]; };
+const skill = resolve(opt('--skill') ?? join(HERE, '..'));
+const out = resolve(opt('--out') ?? mkdtempSync(join(tmpdir(), 'capture-tips-eval-')));
+const refOnly = a.includes('--reference-only');
+const expected = JSON.parse(readFileSync(join(HERE, 'expected.json'), 'utf8'));
+const read = f => (existsSync(join(skill, f)) ? readFileSync(join(skill, f), 'utf8') : null);
+const strip = s => s && s.replace(/^\s*\/\/.*$/gm, '').trim(); // comments before the function expression
+const md = read('SKILL.md') ?? '';
+const version = refOnly ? {} : {
+  ready: a.includes('--no-wait') ? null : strip(read('scripts/ready.js')),
+  oldWait: a.includes('--no-wait') || read('scripts/ready.js') ? null : md.match(/waitForFunction\((\(sel\) => \{[\s\S]*?\n\}), SEL/)?.[1] ?? null,
+  // Waits for the opened element only when that version's SKILL.md tells the reader to (c9e9c7c section 1 did, 945a5e7 dropped it).
+  waitOpen: !a.includes('--no-wait') && /waitForSelector\(/.test(md),
+  freeze: strip(read('scripts/freeze.js')),
+  mask: strip(read('scripts/mask.js')),
+};
+const fixtures = Object.entries(expected.fixtures).filter(([, f]) => f.layer === 'machine');
+
+const server = await serve(0);
+const base = `http://127.0.0.1:${server.address().port}/`;
+mkdirSync(join(out, 'ref'), { recursive: true });
+const cfg = { base, out, version, profile: opt('--profile') ?? null, space: opt('--space') ?? `capture-tips eval ${Date.now()}`,
+  jobs: [
+    ...fixtures.flatMap(([n, f]) => f.shots.filter(s => s.checks.some(c => c.type === 'masked' || c.type === 'same')).map(s => ({ ...s, fixture: n, ref: true }))),
+    ...(refOnly ? [] : fixtures.flatMap(([n, f]) => f.shots.map(s => ({ ...s, fixture: n, actions: f.actions ?? [], open: f.open, mask: f.production ? f.maskSelectors : null })))),
+  ] };
+
+// Runs inside `ego-browser nodejs`. The result goes to a file (ego prints console output on stderr and may cut long lines).
+const EGO = String.raw`
+const C = __CFG__;
+const fs = await import('node:fs');
+const V = C.version, log = [];
+let profileId;
+if (C.profile) {
+  profileId = (await profiles()).find(p => p.id === C.profile || p.name === C.profile)?.id;
+  if (!profileId) { fs.writeFileSync(C.out + '/run.json', JSON.stringify({ ok: false, error: 'profile not found: ' + C.profile, log })); process.exit(0); }
+}
+const task = await taskSpace(C.space, profileId ? { profileId } : undefined);
+const page = task.page('p1');
+const shellHeight = () => page.evaluate(() => {
+  let max = document.documentElement.scrollHeight;
+  for (const el of document.querySelectorAll('*')) {
+    if (!/(auto|scroll)/.test(getComputedStyle(el).overflowY) || el.scrollHeight <= el.clientHeight) continue;
+    el.scrollTop = 0;
+    max = Math.max(max, el.scrollHeight + el.getBoundingClientRect().top + scrollY);
+  }
+  return Math.ceil(max);
+});
+const ready = async (j, r) => {
+  const t0 = Date.now();
+  if (j.open && V.waitOpen) await page.waitForSelector(j.open, { timeout: 5000 }).catch(() => { r.notReady = ['no ' + j.open]; });
+  if (V.ready) {
+    await page.evaluate('window.__captureReady = ' + V.ready);
+    await page.waitForFunction(() => window.__captureReady().ready, undefined, { timeout: 10000 })
+      .catch(async () => { r.notReady = (await page.evaluate(() => window.__captureReady())).waiting; });
+  } else if (V.oldWait && j.open) {
+    await page.waitForFunction(eval('(' + V.oldWait + ')'), j.open, { timeout: 5000 }).catch(() => { r.notReady = ['old wait timed out']; });
+  }
+  r.waitedMs = (r.waitedMs ?? 0) + Date.now() - t0;
+};
+try {
+  for (const j of C.jobs) {
+    const r = { shot: j.name, ref: !!j.ref };
+    const mobile = j.width <= 480, fit = h => page.cdp('Emulation.setDeviceMetricsOverride', { width: j.width, height: h, deviceScaleFactor: 1, mobile });
+    await fit(j.height);
+    const freeze = !j.ref && V.freeze;
+    await page.cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: freeze ? 'reduce' : 'no-preference' }] });
+    await page.cdp('Emulation.setScrollbarsHidden', { hidden: !!freeze }).catch(() => {});
+    await page.goto(C.base + j.fixture, { waitUntil: 'load', timeout: 30000 });
+    if (j.ref) await page.waitForFunction(() => document.fonts.status === 'loaded' && ![...document.images].some(i => !i.complete), undefined, { timeout: 10000 }).catch(() => {});
+    else {
+      if (freeze) await page.evaluate('(' + V.freeze + ')()');
+      for (const act of j.actions) if (act.click) await page.evaluate(sel => document.querySelector(sel).click(), act.click);
+      await ready(j, r);
+      if (j.full) { await fit(await shellHeight()); await ready(j, r); }
+      if (j.mask && V.mask) r.mask = await page.evaluate('(' + V.mask + ')(' + JSON.stringify(j.mask) + ')');
+    }
+    const path = C.out + (j.ref ? '/ref/' : '/') + j.name + '.png';
+    await page.screenshot({ path }).catch(() => page.screenshot({ path }));
+    if (r.mask) r.maskAfter = await page.evaluate('(' + V.mask + ')([])');
+    log.push(r);
+  }
+  await page.cdp('Emulation.clearDeviceMetricsOverride').catch(() => {});
+  await page.cdp('Emulation.setEmulatedMedia', { features: [] }).catch(() => {});
+  await task.finish({ keep: [] });
+  fs.writeFileSync(C.out + '/run.json', JSON.stringify({ ok: true, log }, null, 2));
+} catch (e) {
+  fs.writeFileSync(C.out + '/run.json', JSON.stringify({ ok: false, error: String(e?.message ?? e).split('\n')[0], log }, null, 2));
+  await task.finish({ keep: [] }).catch(() => {});
+}
+`.replace('__CFG__', () => JSON.stringify(cfg));
+
+rmSync(join(out, 'run.json'), { force: true });
+const r = await new Promise(done => {
+  let child, err = '';
+  try { child = spawn(process.env.CAPTURE_TIPS_EGO || 'ego-browser', ['nodejs'], { stdio: ['pipe', 'ignore', 'pipe'] }); } catch (e) { return done({ spawnError: e }); }
+  child.stderr.on('data', d => { err += d; });
+  child.on('error', e => done({ spawnError: e }));
+  child.on('close', code => done({ code, err }));
+  child.stdin.end(EGO);
+});
+server.close();
+if (r.spawnError || !existsSync(join(out, 'run.json'))) { console.log(`run-machine: ego-browser did not run (${r.spawnError?.code ?? r.err?.trim().split('\n').slice(-2).join(' | ')})`); process.exit(3); }
+const run = JSON.parse(readFileSync(join(out, 'run.json'), 'utf8'));
+if (!run.ok) console.error(`run-machine: stopped: ${run.error}`);
+for (const l of run.log.filter(l => !l.ref)) console.error(`  ${l.shot}: waited ${l.waitedMs ?? 0}ms${l.notReady ? ' NOT READY ' + l.notReady.join(', ') : ''}${l.mask ? ` | masked ${l.mask.masked}, after shot masked ${l.maskAfter?.masked} left ${l.maskAfter?.left}` : ''}`);
+// The check after the shot must find nothing new to cover (SKILL.md section 6).
+const leaks = run.log.filter(l => l.maskAfter && (l.maskAfter.masked || l.maskAfter.left));
+for (const l of leaks) console.log(`  MASK LEAK ${l.shot}: after the shot ${l.maskAfter.masked} newly covered, ${l.maskAfter.left} left`);
+console.error(`shots: ${out}`);
+if (refOnly) process.exit(run.ok ? 0 : 1);
+const s = score(expected, out, { layer: 'machine' });
+if (a.includes('--json')) console.log(JSON.stringify(s, null, 2)); else print(s);
+process.exit(s.caught < s.total || s.missing.length || s.falsePositives.length || s.overMasked.length || leaks.length ? 1 : 0);

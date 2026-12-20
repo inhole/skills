@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="220" viewBox="0 0 390 220">
+  <rect width="390" height="220" fill="#ffffff"/>
+  <rect x="16" y="16" width="358" height="40" rx="6" fill="#f2f4f6"/>
+  <text x="32" y="42" font-family="sans-serif" font-size="15" fill="#191f28">결제하기</text>
+  <rect x="16" y="80" width="358" height="96" rx="8" fill="#fff4f4" stroke="#f04452"/>
+  <text x="32" y="112" font-family="sans-serif" font-size="14" fill="#f04452">결제 처리 중 오류가 발생했습니다.</text>
+  <text x="32" y="138" font-family="sans-serif" font-size="12" fill="#6b7684">잠시 후 다시 시도해 주세요. (E-402)</text>
+</svg>

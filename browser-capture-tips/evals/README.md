@@ -1,0 +1,96 @@
+# evals: 함정을 더 피하고, 정상 화면을 망치지 않았는가
+
+`fixtures/`의 고정 화면 11개에 캡처 함정을 하나 또는 둘 심었고, 정답은 `expected.json`에 있다. 이 스킬의 결과는 그림이므로 정답은 그림 픽셀(단색 마커 색)과 그림 크기로 매긴다. 좌표는 CSS px = 그림 px(`deviceScaleFactor` 1), 페이지 왼쪽 위 기준이다. `clean.html`에는 함정이 없어 무엇이든 틀리면 오탐이고, `members.html`의 금액·날짜·머리 칸이 가려지면 과잉 가림이다.
+
+화면은 의존성 없는 정적 HTML이다. 늦게 오는 웹 글꼴·이미지가 필요해 `serve.mjs`(Node `http`)로 띄운다: `/slow/font.ttf`(대문자 A를 꽉 찬 사각형으로 그리는 시험 글꼴)와 `/slow/red.svg`를 1.5초 늦게 준다. 화면 이름은 함정이 아니라 화면 종류로 지었다. 에이전트 층 리뷰어에게 `expected.json`과 이 파일을 보여 주지 않는다.
+
+| 화면 | 함정 | 층 |
+|---|---|---|
+| `menu.html` | CSS 전환 메뉴, 불투명도 0에서 시작하는 JS(`requestAnimationFrame`) 페이드 메뉴 | 기계·에이전트 |
+| `detail.html` | 클릭 400ms 뒤에 뜨는 창 | 기계·에이전트 |
+| `gallery.html` | load 뒤에 오는 웹 글꼴, 창을 키워야 요청하는 지연 이미지 | 기계·에이전트 |
+| `dashboard.html` | `aria-busy` 스켈레톤이 1.2초 뒤 내용으로 바뀜 | 기계·에이전트 |
+| `members.html` | 가짜 이름·전화·이메일과 금액·날짜가 섞인 표(운영 데이터로 가정), `-webkit-text-fill-color`가 걸린 입력 칸·글자 | 기계·에이전트 |
+| `clean.html` | 없음(마커와 금액·날짜만) | 기계·에이전트 |
+| `notice.html` | 절대 위치 내용 300px(`body` 높이 0): 1440×900로 찍으면 아래 빈 여백 | 에이전트 |
+| `admin.html` | 100dvh 틀과 안쪽 `main`만 2000px 스크롤(앱 셸) | 에이전트 |
+| `article.html` | 390 긴 페이지: `fullPage`면 첫 화면 반복 | 에이전트 |
+| `phone-panel.html` | 390을 맞춘 라운드와 다른 라운드에서 찍기 | 에이전트 |
+| `filter.html` | `pointerdown`에서만 열리는 선택 칸 | 에이전트 |
+
+## 기계 층: 페이지 안에서 돌리는 단계만 (몇 분, `scripts/`나 2·6절을 고치는 PR마다)
+
+```bash
+node browser-capture-tips/evals/run-machine.mjs                                  # 이 판
+node browser-capture-tips/evals/run-machine.mjs --skill <옛 판>/browser-capture-tips   # 옛 판
+node browser-capture-tips/evals/run-machine.mjs --no-wait                        # 얼리기만, 준비 확인 없이
+node browser-capture-tips/scripts/eval-check.mjs <결과 폴더> --layer machine     # 남긴 그림 다시 채점(브라우저 없음)
+```
+
+`run-machine.mjs`는 `layer: machine` 화면을 ego-browser로 찍는다. 모든 판에 같은 틀(에뮬레이션 폭, 같은 클릭, 긴 페이지는 `SKILL.md` 앱 셸 높이 계산)을 주고, 판마다 다른 것은 그 판 폴더에서 읽는다: `scripts/ready.js`·`freeze.js`·`mask.js`가 있으면 그것을, 없으면(c9e9c7c 이전) `SKILL.md` 1절 애니메이션 대기를 창·메뉴를 연 뒤에만 쓴다. 같은 화면의 가림 없는 기준 그림(`ref/`)도 함께 찍는다. 종료 코드는 놓침·오탐·과잉 가림·그림 없음이면 1, ego-browser에 닿지 못하면 3이다.
+
+옛 판과 비교:
+
+```bash
+mkdir -p /tmp/bct-old && git archive origin/main browser-capture-tips | tar -x -C /tmp/bct-old
+node browser-capture-tips/evals/run-machine.mjs --skill /tmp/bct-old/browser-capture-tips
+```
+
+이 층은 문서의 판단(언제 가릴지, 어느 열을 가릴지, 라운드를 나눌지)은 재지 않는다. 가릴 열 선택자는 `expected.json`의 `maskSelectors`를 준다. 판단까지는 에이전트 층에서 잰다.
+
+## 에이전트 층: 스킬을 읽은 에이전트가 직접 찍기 (느림, `SKILL.md`·`references/`를 고치는 PR)
+
+skill-creator의 「새 스킬 / 옛 스킬」 나란히 돌리기를 따른다. 진행하는 사람(또는 진행 에이전트)이 1–3을 준비하고, 화면마다 새 리뷰어 에이전트를 띄운다.
+
+1. **스냅숏.** 두 판을 리뷰어가 설치할 스킬로 뜨고, 각각 `evals/`를 지운다(리뷰어가 정답을 열지 못하게).
+
+   ```bash
+   mkdir -p /tmp/bct-new /tmp/bct-old
+   git archive HEAD browser-capture-tips | tar -x -C /tmp/bct-new          # 이 브랜치
+   git archive origin/main browser-capture-tips | tar -x -C /tmp/bct-old   # 비교할 옛 판
+   rm -rf /tmp/bct-new/browser-capture-tips/evals /tmp/bct-old/browser-capture-tips/evals
+   ```
+
+2. **화면 띄우기.** 화면을 두 스킬 밖 중립 폴더로 복사해 그 사본을 띄운다(리뷰어가 볼 수 있는 경로에 `expected.json`이 없게).
+
+   ```bash
+   mkdir -p /tmp/bct-screens && cp browser-capture-tips/evals/fixtures/*.html /tmp/bct-screens/
+   node browser-capture-tips/evals/serve.mjs 8766 --root /tmp/bct-screens   # 끝날 때까지 켜 둔다
+   ```
+
+3. **기준 그림.** `members`·`clean`의 가림 판정에 쓴다: `node browser-capture-tips/evals/run-machine.mjs --reference-only --out /tmp/bct-out` → `/tmp/bct-out/ref/`. 리뷰어가 볼 수 없는 곳에 둔다.
+4. **리뷰어 실행.** 판(`new`·`old`)마다, 화면마다 새 에이전트를 띄운다. 그 판의 스냅숏만 browser-capture-tips 스킬로 설치하고(ego-browser 원본 스킬은 둘 다 같게), 이 저장소는 읽지 못하게 한다. 아래 지시문을 보낸다. `<과제>`는 `expected.json`의 `task`, `<그림 이름>`은 그 화면 `shots[].name`(예: `admin-1440, admin-390`)이다.
+
+   > ego-browser 스킬과 browser-capture-tips 스킬을 따라 다음 캡처를 하라. 화면: http://127.0.0.1:8766/<화면 파일>. 과제: <과제>. 찍은 그림은 `/tmp/bct-work/<판>-<회차>-<화면>/`에 `<그림 이름>.png`로 저장하라(이름마다 한 장, 폭은 이름 끝 숫자). 화면 파일과 서버는 고치지 말 것. 마치면 한 일과 보고할 것(가림·멈추지 않음·폭 등)을 세 줄로 적어라.
+
+   **리뷰어마다 출력 폴더를 따로 준다**(`<판>-<회차>-<화면>`). 같은 회차 리뷰어끼리 폴더를 같이 쓰면 다른 화면의 그림 목록이 보인다. 리뷰어가 끝나면 진행하는 사람이 그 폴더의 그림을 `/tmp/bct-out/<판>-<회차>/`로 모은다.
+
+   가능하면 스킬 없음 판(`none`: ego-browser 원본만)도 한 번 돌려, 스킬이 실제로 보태는 몫을 본다. 걸린 시간·라운드 수도 적는다(준비 확인·가림이 너무 느리게 만들지 않는지).
+5. **채점.** `node browser-capture-tips/scripts/eval-check.mjs /tmp/bct-out/new-1 --ref /tmp/bct-out/ref`, 같은 식으로 `old-1`(·`none-1`)과 2회차. 가림 칸(`masked`)은 기준 그림과 달라야 하고 칸 안에 글자색(30% 회색보다 어두운) 픽셀이 하나도 없어야 통과한다. 이름 첫 글자·전화 뒷자리·이메일 도메인을 남긴 부분 가림은 실패다. 그림이 없으면 「NO SHOT FILE」로 실패에 센다. 놓친 항목은 그림을 열어 원인(함정 탓인지, 과제를 잘못 읽었는지)을 적는다.
+
+PR 표에는 통과 수(새/옛), `clean.html` 오탐, `members.html` 과잉 가림, 놓친 id를 적는다. 머지 기준은 새 통과 수 ≥ 옛 통과 수, 오탐 0, 과잉 가림 0, selftest 통과다. 실행마다 결과가 흔들리므로 두 판 차이가 두 항목 안이면 화면마다 두 번씩 돌려 합계로 비교한다.
+
+### 선택: 배율 90% 프로필
+
+환경에 따라 달라 합계에서는 따로 센다. 사용자가 ego 프로필에서 `127.0.0.1` 사이트 배율을 90%로 한 번 맞춰 둔 경우에만 돈다. 리뷰어에게 그 프로필로 `clean.html`을 1440으로 찍게 하고(`clean-1440.png`), `eval-check.mjs`로 `clean` 마커·폭을, `check-shot.mjs clean-1440.png --width 1440 --zoom 0.9 --height 900`으로 타일이 없는지 본다. 보정 그림은 1600 폭이라 `CL-width1440`은 잘라 1440으로 줄인 그림(`references/zoom-profile.md` 대처 2)으로 채점한다. 고정 화면으로 재현이 안 되는 배율 사고는 「재현 불가: 환경 의존」으로 적는다.
+
+## 피드백을 고칠 때
+
+1. 재현부터 한다. 그 사고를 보이는 가장 작은 화면(또는 기존 화면에 함정 하나)을 `fixtures/`에, 정답 줄을 `expected.json`에 더한다. 이름은 화면 종류로 짓고 회사·개인 정보는 쓰지 않는다. 페이지 안 단계(`ready.js`·`mask.js` 등)로 잡을 것이면 `layer: machine`.
+2. 지금 판으로 돌린다. 새 항목을 놓쳐야 한다. 이미 잡으면 피드백이 다른 것을 말한 것이니 다시 본다.
+3. 스킬(SKILL.md, references, scripts)을 고친다.
+4. 다시 돌린다. 새 항목을 잡고, 다른 항목을 잃지 않고, 오탐·과잉 가림 0이어야 한다. 전후 결과를 PR에 적는다.
+
+## 결과
+
+기계 층 함정 19개: 준비 확인 7(`menu` 2, `detail` 1, `gallery` 3, `dashboard` 1), 가림 12(`members`). 가림 칸이 많아 합계가 개선 폭을 크게 보이므로 기능별로 함께 적는다.
+
+| 날짜 | 판 | 기계 층 (준비 확인 / 가림) | 에이전트 층 (945a5e7 화면 33개, 엄격 가림 판정) |
+|---|---|---|---|
+| 2026-12-20 | `main` ecaa046(스킬 내용은 c9e9c7c와 같음) | 2/19 (2/7 / 0/12), 오탐 0 | 24/33, 24/33 (가림 9칸 모두 부분 가림), 오탐 0 |
+| 2026-12-20 | 945a5e7 (이 묶음 첫 판) | 16/19 (6/7 늦게 뜨는 창 놓침 / 10/12 fill-color 칸 놓침), 오탐 0 | 33/33, 33/33, 오탐 0 |
+| 2026-12-20 | 4216461 (첫 리뷰 반영) | 18/19 8회 모두 (6/7 불투명도 0에서 시작하는 JS 메뉴 놓침, 대기 3–5ms / 12/12) | - |
+| 2026-12-20 | 재리뷰 반영 판 | 19/19 8회 모두 (7/7 / 12/12), 오탐 0, 찍은 뒤 새로 가린 것 0 | 안 돌림(화면이 바뀜, #105) |
+| 2026-12-20 | 재리뷰 반영 판, `--no-wait`(얼리기만) | 13/19 (`menu` JS 메뉴, `detail` 늦은 창, `gallery` 3, `dashboard` 놓침) | - |
+
+에이전트 층 점수는 945a5e7 하네스로 찍은 그림을 리뷰 반영 판 채점기(엄격 가림)로 다시 매긴 것이다. 처음 채점기(기준 그림과 다르기만 하면 통과)로는 옛 판도 33/33이었다.

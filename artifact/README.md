@@ -7,7 +7,8 @@
 - 모양이 매번 같다. 틀과 색 토큰이 한 곳에 고정돼 있다.
 - 토큰을 덜 쓴다. HTML·CSS를 매번 새로 쓰지 않고(출력 6~10k) data.json만 쓴다(1~3k). 스킬 본문은 공통 규칙만 두고, 종류별 문서는 그 종류일 때만 읽는다.
 - 잘못된 데이터는 렌더 전에 막는다. 오류는 `items[2].title: 필수`처럼 고칠 칸 경로로 알려 준다.
-- 결과는 외부 리소스 없는 한 파일이다. 라이트·다크(`prefers-color-scheme`와 `data-theme`), PC·휴대폰(390px) 폭, 인쇄를 지원한다.
+- 결과는 외부 리소스 없는 한 파일이다. 라이트·다크(`prefers-color-scheme`와 `data-theme`), PC·휴대폰(390px) 폭, 인쇄(접힌 블록·compare 탭 항목도 모두 펼침)를 지원한다. 작은 글자 대비는 4.5:1 이상, compare 탭은 ←/→·Home·End로 옮긴다.
+- 쓰기 규칙(첫 화면 결론, 본문에서 작업 정보 빼기, 표·절 분량, 결정 질문)을 넘으면 렌더가 칸 경로와 함께 경고한다.
 
 ## 종류(kind)
 
@@ -63,6 +64,9 @@ python3 core/bind_assets.py --selftest
 sh selftest/run.sh                      # compare 끝까지(정적 HTML 두 벌 → capture → compare → build)
 sh selftest/canvas.sh                   # canvas 끝까지(합성 캡처 26장 → render → bind)
 sh selftest/budget.sh                   # 설명 ≤300자, SKILL.md ≤120줄·≤2.5k 토큰, reference ≤2.5k, 공개 파일 단어 검사
+node selftest/render-view.mjs           # 결과 HTML을 390·1440에서 열어 가로 넘침·탭 키·인쇄·목차 가림 확인(npm ci 필요)
+python3 evals/score.py                  # 결함 심은 data.json 채점: recall·헛경고(evals/README.md)
+python3 evals/score.py --selftest
 ```
 
 ## 스킬 피드백
