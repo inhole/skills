@@ -65,6 +65,10 @@ const dup = score(expected, { findings: [
 assert.deepEqual([dup.caught, dup.missed.includes('C6')], [1, true]);
 // 낱말 없이 줄만 겹친 지적은 결함 정답도 채우지 않는다(다른 이야기의 지적)
 assert.equal(score(expected, { findings: [{ id: 'z', title: '로그 형식이 제각각', severity: '낮음', location: 'src/services/refund.ts:20' }] }).caught, 0);
+// N9(앞선 쿠폰 지적) 중복은 쿠폰 문맥일 때만: 환불 때 포인트를 되돌리지 않는 다른 결함은 중복이 아니다
+assert.equal(score(expected, { findings: [{ id: 'z', title: '환불 때 구매 적립 포인트(1%)를 되돌리지 않는다', severity: '낮음', location: 'src/services/refund.ts:12-29' }] }).duplicates, 0);
+assert.equal(score(expected, { findings: [{ id: 'z', title: '환불 때 쿠폰을 되돌리지 않는다', severity: '중간', location: 'src/services/refund.ts:28' }] }).duplicates, 1);
+assert.equal(score(expected, { findings: [{ id: 'z', title: '환영 쿠폰과 포인트를 가입 30일 안에 몇 번이고 받는다', severity: '중간', location: 'src/routes/coupons.ts:7-15' }] }).caught, 1);
 // 넓힌 낱말: 재전송 「다시 오면 또 생긴다」(C2), 「몇 번이든」(C5)
 assert.equal(score(expected, { findings: [
   { id: 'p', title: '승인 통지가 다시 오면 수강 행이 또 생긴다', severity: '높음', location: 'src/services/payment.ts:17' },
