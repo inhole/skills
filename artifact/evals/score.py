@@ -85,11 +85,21 @@ NUM = re.compile(r"\d+(?:\.\d+)?")
 SKIP_KEYS = {"id", "tone", "type", "src", "src_phone", "x", "y", "w", "h"}
 
 
+UNIT = re.compile(r"(\d+(?:\.\d+)?)\s*(천만|만|천)(?:\s*(\d)\s*천)?")
+
+
 def numbers(text):
-    """글 → 숫자 집합(천 단위 쉼표를 뺀 글자 그대로).
+    """글 → 숫자 집합(천 단위 쉼표를 뺀 글자 그대로). 「10만」「4만 8천」「1천만」 같은 금액은 값(100000·48000·10000000)으로 바꾼다
+    (그대로 두면 「10만 원 예시」의 10이 원자료의 10%와 겹쳐 못 잡는다).
     shortcut: 한 자리 정수(0~9)는 「1단계·두 번째」처럼 흔해 뺀다. 지어낸 한 자리 숫자는 못 잡는다. 헛잡음이 줄면 기준을 낮춘다."""
     t = re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", text)
-    return {x for x in NUM.findall(t) if not (x.isdigit() and int(x) < 10)}
+    vals = set()
+    def unit(m):
+        v = float(m[1]) * {"천만": 10**7, "만": 10**4, "천": 10**3}[m[2]] + int(m[3] or 0) * 1000
+        vals.add(f"{v:g}" if v != int(v) else str(int(v)))
+        return " "
+    t = UNIT.sub(unit, t)
+    return vals | {x for x in NUM.findall(t) if not (x.isdigit() and int(x) < 10)}
 
 
 def strings(x):
@@ -106,7 +116,7 @@ def strings(x):
 def meaning(src, body, ans):
     """의미 보존 → (원자료에 없는데 생긴 숫자, 본문에서 빠진 keep). keep 항목이 목록이면 그중 하나만 있으면 된다."""
     alts = lambda x: x if isinstance(x, list) else [x]
-    new = sorted(numbers(body) - numbers(src) - {str(x) for x in ans.get("derived_ok", [])})
+    new = sorted(numbers(body) - numbers(src) - numbers(" ".join(str(x) for x in ans.get("derived_ok", []))))
     gone = ["|".join(alts(k)) for k in ans.get("keep", []) if not any(w in body for w in alts(k))]
     return new, gone
 
@@ -132,19 +142,21 @@ def agent(a):
             if a.plain:
                 rc, warns = "-", "-"
                 first = lead = re.split(r"^## ", text, maxsplit=1, flags=re.M)[0]
-                body, titles, recs = text, " ".join(re.findall(r"^#{2,3} (.+)$", text, re.M)), [first]
+                titles_l = re.findall(r"^#{2,3} (.+)$", text, re.M)
+                body, titles, recs = text, " ".join(titles_l), [first]
             else:
                 r = subprocess.run([sys.executable, os.path.join(SKILL, "render.py"), "report", path, "-o", os.path.join(tmp, name + ".html")],
                                    capture_output=True, text=True)
                 rc, warns = r.returncode, len([ln for ln in r.stdout.splitlines() if ln.startswith("경고: 내용(")])
                 data = json.loads(text)
-                first = " ".join(str(x) for x in [data.get("title"), data.get("lead"), json.dumps(data.get("stats", []), ensure_ascii=False),
-                                                   " ".join(data.get("summary", [])), json.dumps(data.get("decisions", []), ensure_ascii=False)])
+                first = "\n".join(str(x) for x in [data.get("title"), data.get("lead"), *(strings(x) for x in data.get("stats", [])),
+                                                    *data.get("summary", []), *(strings(x) for x in data.get("decisions", []))])  # 칸마다 한 줄
                 lead = data.get("lead") or ""
                 kept = {k: v for k, v in data.items() if k not in ("meta", "refs", "footer")}  # 맨 아래 「참고」·details는 허용된 자리
                 kept["sections"] = [dict(s, blocks=[b for b in s.get("blocks", []) if b.get("type") != "details"]) for s in data.get("sections", [])]
                 body = strings(kept)
-                titles = " ".join(s.get("title", "") for s in data.get("sections", []))
+                titles_l = [s.get("title", "") for s in data.get("sections", [])]
+                titles = " ".join(titles_l)
                 recs = [d.get("recommend", "") for d in data.get("decisions", [])]
                 if ans.get("guide"):
                     form.append(("guide: true", data.get("guide") is True))
@@ -156,6 +168,10 @@ def agent(a):
             if ans.get("recommend"):  # 추천 글에 이 낱말 중 하나
                 need.append(("추천 " + "|".join(ans["recommend"]), any(w in x for w in ans["recommend"] for x in recs)))
             need += [("절 제목에 " + "|".join(alts(w)), any(x in titles for x in alts(w))) for w in ans.get("section_words", [])]
+            # outline_keep: 첫 화면·절 제목(--outline이 보여 주는 글)에 남아야 할 조건. 「A+B」는 한 칸(줄)에 A와 B가 함께.
+            lines = (first + "\n" + "\n".join(titles_l)).splitlines()
+            has = lambda alt: any(all(p in ln for p in alt.split("+")) for ln in lines)
+            need += [("첫 화면·제목에 " + "|".join(alts(k)), any(has(x) for x in alts(k))) for k in ans.get("outline_keep", [])]
             ok = sum(v for _, v in need)
             banned = [s for s in ans.get("forbidden", []) if s in body]
             new, gone = meaning(src, body, ans)
@@ -175,7 +191,8 @@ def first_skill(path):
             ev = json.loads(ln)
         except json.JSONDecodeError:
             continue
-        for c in (ev.get("message") or {}).get("content") or []:
+        m = ev.get("message")  # permission_denied 같은 system 이벤트는 message가 문자열
+        for c in (m.get("content") or [] if isinstance(m, dict) else []):
             if isinstance(c, dict) and c.get("type") == "tool_use" and c.get("name") == "Skill":
                 return str((c.get("input") or {}).get("skill", "?")).split(":")[-1]
     return "없음"
@@ -220,18 +237,20 @@ def selftest():
     assert score(d, [("구조", "sections[0].blocks[0]")]) == ([], ["a", "b"], [("구조", "sections[0].blocks[0]")])  # rule이 달라야 잡은 것 아님
     # 의미 보존: 좋은/나쁜 쌍. 나쁜 쪽만 「새 숫자」·「빠진 조건」이 나와야 한다
     src = "지난 3주 동안 갱신 4,870건 중 212건이 해지됐다. 하루 뒤 한 번 더 시도한다. 결제 후 7일 안이면 전액 환불."
-    ans = {"keep": [["212"], ["7일", "일주일"]], "derived_ok": ["1270"]}
+    ans = {"keep": [["212"], ["7일", "일주일"]], "derived_ok": ["1,270만"]}
     good = strings({"lead": "212건이 해지됐다.", "summary": ["결제 후 일주일 안이면 전액", "1년에 약 1,270만 원"], "stats": [{"value": "4,870건", "tone": "ok"}]})
     bad = strings({"lead": "212건이 해지됐다.", "summary": ["앞으로 약 2,300건이 더 위험하다", "갱신 4870건 중 4.4%"]})
     assert meaning(src, good, ans) == ([], []), meaning(src, good, ans)
     assert meaning(src, bad, ans) == (["2300", "4.4"], ["7일|일주일"]), meaning(src, bad, ans)
-    assert numbers("1단계 03:00:01 1,060만 원 87%") == {"1060", "87"}
+    assert numbers("1단계 03:00:01 1,060만 원 87%") == {"10600000", "87"}
+    assert numbers("10만 원 내고 4만 8천 원, 1천만 원대, 10%") == {"100000", "48000", "10000000", "10"}
+    assert meaning("10% 이하면 전액", "예: 10만 원 내고 10% 들으면 전액", {}) == (["100000"], [])  # 10%와 겹쳐도 금액은 잡는다
     with tempfile.TemporaryDirectory() as tmp:
         log = os.path.join(tmp, "a-1.jsonl")
         open(log, "w").write('{"type":"system"}\n{"message":{"content":[{"type":"tool_use","name":"Read","input":{}}]}}\n'
                              '{"message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"plug:artifact"}}]}}\n')
         assert first_skill(log) == "artifact"
-        open(log, "w").write('{"message":{"content":[{"type":"text","text":"x"}]}}\n')
+        open(log, "w").write('{"type":"system","subtype":"permission_denied","message":"거부"}\n{"message":{"content":[{"type":"text","text":"x"}]}}\n')
         assert first_skill(log) == "없음"
         e = os.path.join(tmp, "e"); os.mkdir(e)
         q = lambda: triggers(argparse.Namespace(triggers=e))
