@@ -1,2 +1,3 @@
 local/
 !evals/sandbox/local/
+!evals/cases/*/overlay/local/
