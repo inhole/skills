@@ -5,6 +5,7 @@
 //        node evals/run-machine.mjs --reference-only --out <dir>    plain shots only (for scoring an agent-layer run)
 // What the version gives is read from its folder: scripts/ready.js, scripts/freeze.js and scripts/mask.js when they exist;
 // otherwise the animation wait in SKILL.md section 1 (the only in-page step of c9e9c7c and before), used only after opening a layer.
+// Waiting for the opened element (waitForSelector) is done when that SKILL.md has it.
 // Every version gets the same frame: width by emulation, the same clicks, the long-page height of SKILL.md section 3 (app shell).
 // --no-wait skips the ready step (to show that freezing CSS alone does not stop JS animations).
 // Exit: as eval-check.mjs; 3 when ego-browser is not reachable.
@@ -28,6 +29,8 @@ const md = read('SKILL.md') ?? '';
 const version = refOnly ? {} : {
   ready: a.includes('--no-wait') ? null : strip(read('scripts/ready.js')),
   oldWait: a.includes('--no-wait') || read('scripts/ready.js') ? null : md.match(/waitForFunction\((\(sel\) => \{[\s\S]*?\n\}), SEL/)?.[1] ?? null,
+  // Waits for the opened element only when that version's SKILL.md tells the reader to (c9e9c7c section 1 did, 945a5e7 dropped it).
+  waitOpen: !a.includes('--no-wait') && /waitForSelector\(/.test(md),
   freeze: strip(read('scripts/freeze.js')),
   mask: strip(read('scripts/mask.js')),
 };
@@ -62,12 +65,12 @@ const shellHeight = () => page.evaluate(() => {
 });
 const ready = async (j, r) => {
   const t0 = Date.now();
+  if (j.open && V.waitOpen) await page.waitForSelector(j.open, { timeout: 5000 }).catch(() => { r.notReady = ['no ' + j.open]; });
   if (V.ready) {
     await page.evaluate('window.__captureReady = ' + V.ready);
     await page.waitForFunction(() => window.__captureReady().ready, undefined, { timeout: 10000 })
       .catch(async () => { r.notReady = (await page.evaluate(() => window.__captureReady())).waiting; });
   } else if (V.oldWait && j.open) {
-    await page.waitForSelector(j.open);
     await page.waitForFunction(eval('(' + V.oldWait + ')'), j.open, { timeout: 5000 }).catch(() => { r.notReady = ['old wait timed out']; });
   }
   r.waitedMs = (r.waitedMs ?? 0) + Date.now() - t0;
@@ -117,9 +120,12 @@ server.close();
 if (r.spawnError || !existsSync(join(out, 'run.json'))) { console.log(`run-machine: ego-browser did not run (${r.spawnError?.code ?? r.err?.trim().split('\n').slice(-2).join(' | ')})`); process.exit(3); }
 const run = JSON.parse(readFileSync(join(out, 'run.json'), 'utf8'));
 if (!run.ok) console.error(`run-machine: stopped: ${run.error}`);
-for (const l of run.log.filter(l => !l.ref)) console.error(`  ${l.shot}: waited ${l.waitedMs ?? 0}ms${l.notReady ? ' NOT READY ' + l.notReady.join(', ') : ''}${l.mask ? ` | masked ${l.mask.masked}, left after shot ${l.maskAfter?.left}` : ''}`);
+for (const l of run.log.filter(l => !l.ref)) console.error(`  ${l.shot}: waited ${l.waitedMs ?? 0}ms${l.notReady ? ' NOT READY ' + l.notReady.join(', ') : ''}${l.mask ? ` | masked ${l.mask.masked}, after shot masked ${l.maskAfter?.masked} left ${l.maskAfter?.left}` : ''}`);
+// The check after the shot must find nothing new to cover (SKILL.md section 6).
+const leaks = run.log.filter(l => l.maskAfter && (l.maskAfter.masked || l.maskAfter.left));
+for (const l of leaks) console.log(`  MASK LEAK ${l.shot}: after the shot ${l.maskAfter.masked} newly covered, ${l.maskAfter.left} left`);
 console.error(`shots: ${out}`);
 if (refOnly) process.exit(run.ok ? 0 : 1);
 const s = score(expected, out, { layer: 'machine' });
 if (a.includes('--json')) console.log(JSON.stringify(s, null, 2)); else print(s);
-process.exit(s.caught < s.total || s.missing.length || s.falsePositives.length || s.overMasked.length ? 1 : 0);
+process.exit(s.caught < s.total || s.missing.length || s.falsePositives.length || s.overMasked.length || leaks.length ? 1 : 0);

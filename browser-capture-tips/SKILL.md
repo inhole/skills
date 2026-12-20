@@ -23,6 +23,7 @@ ego-browser 원본 스킬과 함께 읽는다. 아래 `<스킬>`은 이 폴더�
 | 휴대폰 폭(390)이 다음 라운드에서 데스크톱 폭으로 찍힘 | 3절 |
 | 긴 페이지·fullPage 반복·시간 초과, 앱 셸, `PageUnresponsiveError` | `references/long-capture.md` |
 | 선택 칸이 안 열림, time 입력, 작업 공간 이름, DOM 고친 뒤 멈춤, 터치 탭 | 5절, `references/interaction-pitfalls.md` |
+| 빈 그림·흰 그림·위 일부만 그려짐 | 4절, `references/zoom-profile.md` 「raw CDP」 |
 | 운영 화면에 이름·전화·이메일이 보임 | 6절 |
 | 시계·캐러셀·쿠키 배너로 전후가 달라짐 | 7절 |
 
@@ -33,7 +34,7 @@ ego-browser 원본 스킬과 함께 읽는다. 아래 `<스킬>`은 이 폴더�
   await page.cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   ```
 - **찍기 전에 폭을 확인한다.** `page.evaluate(() => [innerWidth, devicePixelRatio])`가 `[1440, 1]`이 아니면 다시 맞추고, 그래도 아니면 배율 프로필이다. 스크롤바를 숨기지 않은(2절) 전체 페이지 캡처는 1425로 나오는데 정상이다.
-- **내용이 창보다 짧으면 아래가 빈 여백으로 찍힌다.** 높이를 작게 다시 맞추거나(예: `height: 600`), `document.body.getBoundingClientRect().height`를 재서 `clip: { x: 0, y: 0, width: 1440, height: Math.ceil(h) }`로 자른다. 디자인상 여백이면 그대로 둔다.
+- **내용이 창보다 짧으면 아래가 빈 여백으로 찍힌다.** 높이를 작게 다시 맞추거나(예: `height: 600`), 내용 높이를 재서 `clip: { x: 0, y: 0, width: 1440, height: h }`로 자른다. 내용이 절대 위치면 `body` 높이가 0이므로 요소 아래 끝의 최댓값으로 잰다: `const h = await page.evaluate(() => Math.ceil(Math.max(...[...document.body.querySelectorAll("*")].map((e) => e.getBoundingClientRect().bottom + scrollY))))`. 디자인상 여백이면 그대로 둔다.
 - **설정은 그 라운드에서만 남는다**(3절). 마치면 `Emulation.clearDeviceMetricsOverride`로 푼다.
 
 ## 2. 안정화와 찍기 전 준비 확인
@@ -49,17 +50,21 @@ await page.cdp("Emulation.setScrollbarsHidden", { hidden: true }).catch(() => {}
 await page.goto(URL);
 await page.evaluate(`(${FREEZE})()`);                     // 페이지를 옮길 때마다 다시
 await page.click("@12");                                  // 동작(창·드롭다운 열기 등)
+await page.waitForSelector("[role=dialog]");                // 연 요소가 나타날 때까지(늦게 뜨는 창, 역할 없는 메뉴면 그 선택자)
 const ready = async () => {
   await page.evaluate(`window.__captureReady = ${READY}`);
   await page.waitForFunction(() => window.__captureReady().ready, undefined, { timeout: 10000 })
-    .catch(async () => console.log("멈추지 않음:", (await page.evaluate(() => window.__captureReady())).waiting));
+    .catch(() => {});
+  const r = await page.evaluate(() => window.__captureReady());
+  if (!r.ready) console.log("멈추지 않음:", r.waiting);
+  if (r.broken.length) console.log("깨진 이미지:", r.broken);     // 보고에 적는다
 };
 await ready();
 await page.screenshot({ path: "/abs/shot.png" });
 ```
 
 - `freeze.js`는 CSS 애니메이션·전환·커서·스크롤바를 끈다. JS 애니메이션은 못 끄므로 준비 확인도 한다(얼리기만 하면 JS 페이드 메뉴가 반투명으로 찍힘, evals). 움직임 자체를 보이는 캡처(로딩 시안)는 얼리지 않는다.
-- `ready.js`는 창 안의 웹 글꼴, 이미지, `aria-busy`·스켈레톤·스피너, 열린 창·메뉴·툴팁의 애니메이션 끝과 불투명도 1을 본다. 깨진 이미지(`broken`)는 보고에 적는다.
+- `ready.js`는 창 안의 웹 글꼴, 이미지, `aria-busy`·값 없는 진도 막대·스켈레톤·스피너, 열린 창·메뉴·툴팁의 애니메이션 끝과 불투명도 1을 본다. 창이 나타나기를 기다리지는 않으므로 동작 뒤 `waitForSelector`를 먼저 한다.
 - **긴 캡처는 창 높이를 키운 뒤 `ready()`를 다시 부른다**(그때 지연 이미지를 요청한다).
 - 10초 안에 안 끝나면(회전 배너, 영상) 그대로 찍고 「멈추지 않음: <waiting>」을 보고한다. 의심되면 두 장 찍어 `check-shot.mjs a.png --same b.png`.
 - 툴팁은 `hover()` → 대기 → 캡처를 이어서 한다(다른 곳을 누르면 닫힘).
@@ -90,7 +95,7 @@ node <스킬>/scripts/check-shot.mjs shot.png --width 1440 --zoom 0.9 --height 9
 node <스킬>/scripts/check-shot.mjs phone.png --width 390 --bands 844     # 휴대폰 긴 캡처: 첫 화면 반복 조각
 ```
 
-NG면 원인을 고쳐 다시 찍는다(폭 → 1·3절, 빈 그림·위 일부만 → raw CDP, 아래 빈 배경 → 1절 여백, 타일·반복 → references). 눈으로는 대상이 잘리지 않고 다 들어왔는지, 누른 행의 내용인지(배율 프로필), 가릴 칸이 모두 회색 상자인지(6절) 본다.
+NG면 원인을 고쳐 다시 찍는다(폭 → 1·3절, 빈 그림 → 대상을 화면에 들여오거나 raw CDP, 타일·반복 → references). 「확인」은 직접 본다: 아래 빈 배경(1절 여백, 디자인 여백이면 그대로 두고 보고), 긴 변이 2576px 넘는 그림(모델은 줄여 보므로 잘라서 연다, 8000px 넘으면 통째로 열지 않는다). 눈으로는 대상이 잘리지 않고 다 들어왔는지, 누른 행의 내용인지(배율 프로필), 가릴 칸이 모두 회색 상자인지(6절) 본다.
 
 요소만 찍을 때는 찍는 라운드에서 화면에 들여온 뒤 그 자리에서 좌표를 재서 바로 자른다(다른 라운드 좌표나 화면 밖 `clip`은 흰 그림). 여러 요소 묶기·여백은 `references/element-capture.md`.
 
@@ -107,14 +112,15 @@ Radix 선택 칸·탭(`pointerdown` 뒤 `click`), 실패 뒤 같은 이름 `crea
 ```js
 const MASK = fs.readFileSync(`${SK}/mask.js`, "utf8");
 const SELECTORS = ["td:nth-child(2)", "td:nth-child(4)"];   // 이름·연락처 열: 화면을 보고 정한다
-console.log(await page.evaluate(`(${MASK})(${JSON.stringify(SELECTORS)})`));   // { masked, left }
+console.log(await page.evaluate(`(${MASK})(${JSON.stringify(SELECTORS)})`));   // { masked, left, frames }
 await page.screenshot({ path: "/abs/shot.png" });
 const after = await page.evaluate(`(${MASK})([])`);
-if (after.left) { fs.rmSync("/abs/shot.png"); throw new Error(`가림 뒤에도 ${after.left}건 보임`); }   // 지우고 다시 가려 찍기
+if (after.masked || after.left) { fs.rmSync("/abs/shot.png"); throw new Error(`찍을 때 가리지 않은 것 ${after.masked + after.left}건`); }   // 지우고 다시 찍기
 ```
 
 - 동작을 다 끝낸 뒤 찍기 직전에 가린다(5절). 다른 화면을 찍으려면 페이지를 다시 연다.
-- 이름·연락처·주소처럼 아는 열은 선택자로 준다. 이름은 모양으로 못 찾는다. 나머지는 전화·이메일·주민번호 모양을 훑어 가린다(안전망이라 놓침이 있다). 금액·날짜는 그대로 둔다.
+- 찍은 뒤 다시 부르면 그사이 나타난 것(늦게 온 행)을 가리며 센다. `masked`나 `left`가 0이 아니면 그림에 찍힌 것이니 지우고 다시 찍는다. `frames`(다른 출처 iframe)가 있으면 그 안은 못 가리니 그 영역을 잘라 내거나 찍지 않는다.
+- 이름·연락처·주소처럼 아는 열은 선택자로 준다. 이름은 모양으로 못 찾는다. 나머지는 전화(띄어쓰기·점·+82 포함)·이메일·주민번호(하이픈 있는 것) 모양을 훑어 가린다. 열린 그림자 DOM과 같은 출처 iframe도 훑는다. 안전망이라 유선 번호 등은 놓친다. 금액·날짜는 그대로 둔다.
 - 글자를 투명하게 하고 회색 상자로 덮어 배치를 지킨다(`display:none` 안 씀). 입력 칸 값도 덮는다. 가리지 않은 원본 그림은 남기지 않는다.
 
 ## 7. 동적 내용 고정

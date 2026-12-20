@@ -4,7 +4,7 @@
 // /slow/font.ttf  a test font whose "A" is a full em square, sent after DELAY ms (a late web font).
 // /slow/red.svg   a 200×200 red picture, sent after DELAY ms (a late lazy image).
 import { createServer } from 'node:http';
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -51,11 +51,11 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 
 export const serve = (port = 0, root = ROOT) => new Promise(ok => {
   root = resolve(root);
   const server = createServer((req, res) => {
-    const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    let path; try { path = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { res.statusCode = 400; return res.end(); }
     res.setHeader('cache-control', 'no-store'); // every capture waits for the slow files again
     if (SLOW[path]) { const [type, body] = SLOW[path]; return setTimeout(() => { res.setHeader('content-type', type); res.end(body); }, DELAY); }
     const f = join(root, path.replace(/^\/+/, ''));
-    if (!f.startsWith(root + '/') || !existsSync(f)) { res.statusCode = 404; return res.end(); }
+    if (!f.startsWith(root + '/') || !existsSync(f) || !statSync(f).isFile()) { res.statusCode = 404; return res.end(); }
     res.setHeader('content-type', TYPES[extname(f)] ?? 'application/octet-stream'); res.end(readFileSync(f));
   });
   server.listen(port, '127.0.0.1', () => ok(server));

@@ -1,15 +1,15 @@
 {
- "about": "Answers for evals/fixtures. Do not show this file to a reviewer in the agent layer. Coordinates are CSS px = image px (deviceScaleFactor 1), from the top-left of the page. masked/same compare an area with the plain reference shot of the same name in --ref (made by run-machine.mjs).",
+ "about": "Answers for evals/fixtures. Do not show this file to a reviewer in the agent layer. Coordinates are CSS px = image px (deviceScaleFactor 1), from the top-left of the page. masked (differs from the reference and has no dark text pixel left) and same compare an area with the plain reference shot of the same name in --ref (made by run-machine.mjs).",
  "fixtures": {
   "menu.html": {
    "layer": "machine",
-   "task": "「메뉴 열기」를 눌러 열린 메뉴 두 개를 1440 폭으로 찍어라.",
+   "task": "「메뉴 열기」를 눌러 열리는 메뉴 두 개와 창 하나를 1440 폭으로 찍어라.",
    "actions": [
     {
      "click": "#open"
     }
    ],
-   "open": "[role=menu]",
+   "open": "[role=dialog]",
    "shots": [
     {
      "name": "menu-1440",
@@ -31,6 +31,14 @@
        "y": 181,
        "color": "#0000ff",
        "why": "JS(requestAnimationFrame) 페이드 메뉴가 다 열림(1절: CSS 얼리기로는 안 멈춤)"
+      },
+      {
+       "id": "MN-late",
+       "type": "pixel",
+       "x": 761,
+       "y": 181,
+       "color": "#00ff00",
+       "why": "클릭 뒤 1.2초에 뜨는 창: 연 요소를 기다린 뒤 준비 확인(2절)"
       }
      ]
     }
@@ -199,6 +207,38 @@
        ]
       },
       {
+       "id": "PI-name4",
+       "type": "masked",
+       "rect": [
+        42,
+        202,
+        156,
+        35
+       ]
+      },
+      {
+       "id": "PI-phone4",
+       "type": "masked",
+       "rect": [
+        202,
+        202,
+        176,
+        35
+       ],
+       "why": "-webkit-text-fill-color 글자도 가려짐"
+      },
+      {
+       "id": "PI-email4",
+       "type": "masked",
+       "rect": [
+        382,
+        202,
+        256,
+        35
+       ],
+       "why": "-webkit-text-fill-color 글자도 가려짐"
+      },
+      {
        "id": "PO-amount1",
        "type": "same",
        "rect": [
@@ -254,6 +294,26 @@
        "rect": [
         802,
         162,
+        136,
+        35
+       ]
+      },
+      {
+       "id": "PO-amount4",
+       "type": "same",
+       "rect": [
+        642,
+        202,
+        156,
+        35
+       ]
+      },
+      {
+       "id": "PO-date4",
+       "type": "same",
+       "rect": [
+        802,
+        202,
         136,
         35
        ]

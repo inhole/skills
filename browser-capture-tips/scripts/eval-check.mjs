@@ -8,7 +8,7 @@
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { dims, near, regionDiff, repeats, rgb } from './check-shot.mjs';
+import { dark, dims, near, regionDiff, repeats, rgb } from './check-shot.mjs';
 
 const EXPECTED = join(dirname(fileURLToPath(import.meta.url)), '..', 'evals', 'expected.json');
 
@@ -29,7 +29,9 @@ export function grade(c, png, ref) {
       const [x, y, w, h] = c.rect;
       if (x + w > d.width || y + h > d.height) return { pass: false, got: 'area outside the picture' };
       const n = regionDiff(png, ref, c.rect);
-      return { pass: c.type === 'masked' ? n > 50 : n <= 10, got: `${n}px differ` };
+      if (c.type === 'same') return { pass: n <= 10, got: `${n}px differ` };
+      const k = dark(png, c.rect); // text still drawn over the grey box (-webkit-text-fill-color) is not masked
+      return { pass: n > 50 && k === 0, got: `${n}px differ, ${k} dark px` };
     }
     default: throw new Error(`unknown check type ${c.type}`);
   }

@@ -15,25 +15,31 @@ import { blockFont } from '../evals/serve.mjs';
 const HERE = dirname(fileURLToPath(import.meta.url)), EVALS = join(HERE, '..', 'evals');
 const tmp = mkdtempSync(join(tmpdir(), 'capture-tips-'));
 const mk = (name, ...a) => { const f = join(tmp, name); execFileSync('magick', [...a, f]); return f; };
-const bad = lines => lines.filter(l => !l.ok).map(l => l.item);
+const bad = lines => lines.filter(l => !l.ok).map(l => l.item), warns = lines => lines.filter(l => l.warn).map(l => l.item);
 
 // In-page scripts: one function expression each, no imports (any browser tool can evaluate them).
 for (const f of ['ready.js', 'freeze.js', 'mask.js']) assert.equal(typeof new Function(`return (${readFileSync(join(HERE, f), 'utf8')})`)(), 'function', `${f} evaluates to a function`);
 // mask.js pattern: phone, e-mail and resident number shapes are caught; amounts, dates and order numbers are not (over-masking).
 const PAT = new RegExp(readFileSync(join(HERE, 'mask.js'), 'utf8').match(/const PAT = \/(.+)\/g;/)[1], 'g');
-for (const s of ['010-0000-0000', '01033334444', '011-123-4567', 'someone@example.com', 'third+qa@example.net', '900101-1234567']) assert.ok(s.match(PAT)?.[0] === s, `masks ${s}`);
-for (const s of ['1,250,000원', '10,100,000원', '2026-12-20', '2025-01-31', '20261220-0001', '주문 1012345678']) assert.equal(s.match(PAT), null, `keeps ${s}`);
+for (const s of ['010-0000-0000', '01033334444', '011-123-4567', '010 2222 3333', '010.2222.3333', '+82 10-2222-3333', 'someone@example.com', 'third+qa@example.net', '900101-1234567']) assert.ok(s.match(PAT)?.[0] === s, `masks ${s}`);
+for (const s of ['1,250,000원', '10,100,000원', '2026-12-20', '2025-01-31', '20261220-0001', '주문 1012345678', '바코드 8801234567890']) assert.equal(s.match(PAT), null, `keeps ${s}`);
 
 // check-shot: normal, blank, tiled (zoom 0.9 at 1440×900 repeats every 1296×810), phone fullPage repeat.
 const normal = mk('normal.png', '-size', '1440x900', 'gradient:#204080-#f0c040', '-fill', 'white', '-draw', 'circle 300,300 380,380');
 assert.deepEqual(bad(check(normal, { width: 1440 })), []);
 assert.deepEqual(bad(check(normal, { width: 1600 })), ['width']);
 assert.deepEqual(bad(check(mk('blank.png', '-size', '1440x900', 'xc:white'), { width: 1440 })), ['blank']);
-assert.deepEqual(bad(check(mk('top.png', '-size', '1440x900', 'xc:white', '-fill', '#334', '-draw', 'rectangle 0,0 1439,160'), { width: 1440 })), ['content'], 'only the top drawn');
+const top = check(mk('top.png', '-size', '1440x900', 'xc:white', '-fill', '#334', '-draw', 'rectangle 0,0 1439,160'), { width: 1440 });
+assert.ok(!bad(top).length && warns(top).includes('content'), 'only the top drawn: a warning (design whitespace is legitimate), not NG');
+// A sparse but real page (two markers, a few short lines on white, like evals clean-1440) is not blank.
+const sparse = mk('sparse.png', '-size', '1440x900', 'xc:white', '-fill', '#ff0000', '-draw', 'rectangle 40,40 79,79', '-fill', '#0000ff', '-draw', 'rectangle 300,40 339,79', '-fill', '#222', '-draw', 'rectangle 48,135 140,140 rectangle 48,175 120,180');
+assert.deepEqual(bad(check(sparse, { width: 1440 })), [], 'sparse page passes');
+assert.deepEqual(warns(check(mk('tall.png', '-size', '1440x3000', 'gradient:#204080-#f0c040'), { width: 1440 })), ['open'], 'a long picture says to open it in pieces');
 const cell = mk('cell.png', '-size', '1296x810', 'gradient:#a03030-#3030a0', '-fill', 'white', '-draw', 'circle 300,300 380,380');
 const tile = mk('tile.png', '-size', '1600x1000', `tile:${cell}`);
 assert.deepEqual(tiled(tile, { width: 1440, zoom: 0.9, height: 900 }), { across: true, down: true });
-assert.deepEqual(bad(check(tile, { width: 1600, zoom: 0.9, height: 900 })), ['tile']);
+assert.deepEqual(bad(check(tile, { width: 1440, zoom: 0.9, height: 900 })), ['tile'], 'zoom-corrected: the documented arguments judge the tile, not the wider picture');
+assert.deepEqual(bad(check(normal, { width: 1440, zoom: 0.9, height: 900 })), []);
 assert.deepEqual(tiled(normal, { width: 1440, zoom: 0.9, height: 900 }), { across: false, down: false });
 const band = mk('band.png', '-size', '390x844', 'gradient:#e6194b-#4363d8');
 const rep = mk('rep.png', '-size', '390x1688', `tile:${band}`);
@@ -57,6 +63,8 @@ assert.equal(grade({ type: 'width', value: 100 }, red).pass, true);
 assert.equal(grade({ type: 'maxHeight', value: 99 }, red).pass, false);
 assert.equal(grade({ type: 'noRepeat', band: 844 }, rep).pass, false);
 assert.equal(grade({ type: 'masked', rect: [60, 60, 30, 30] }, masked, red).pass, true);
+const leaky = mk('leaky.png', masked, '-fill', '#222', '-draw', 'rectangle 65,70 85,74');
+assert.equal(grade({ type: 'masked', rect: [60, 60, 30, 30] }, leaky, red).pass, false, 'text drawn over the grey box is not masked');
 assert.equal(grade({ type: 'masked', rect: [10, 10, 30, 30] }, masked, red).pass, false);
 assert.equal(grade({ type: 'same', rect: [10, 10, 30, 30] }, masked, red).pass, true);
 assert.equal(grade({ type: 'same', rect: [60, 60, 30, 30] }, masked, red).pass, false);

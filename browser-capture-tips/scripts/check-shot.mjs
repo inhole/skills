@@ -2,11 +2,12 @@
 // Checks a capture after it is taken (SKILL.md "찍은 뒤 확인"). Needs ImageMagick 7 (`magick`); no other dependency.
 // Usage: node check-shot.mjs <png...> [--width 1440] [--zoom 0.9 --height 900] [--bands 844] [--same <png>] [--json]
 //   --width   the asked width: the picture must be this wide (a full-page shot 15px narrower, the scrollbar, is noted, not failed)
-//   --zoom    browser zoom of the profile when the shot was zoom-corrected (SKILL.md: zoom profile): checks for a tiled picture
-//   --height  the emulated height given for that shot (default: picture height)
+//   --zoom    browser zoom of the profile when the shot was zoom-corrected (references/zoom-profile.md): checks for a tiled picture;
+//             the picture width is then not judged (it comes out wider), check innerWidth instead
+//   --height  the height h given to fit(w, h) before multiplying by the zoom (default: picture height)
 //   --bands   phone long capture: the window height; the first band repeated below it means fullPage repeated the first screen
 //   --same    a second shot taken the same way: identical means the page had stopped moving
-// Prints one line per check and exits 1 when any line is NG. Passing does not replace opening the picture to see the target is all in.
+// Prints one line per check (ok, 확인 = look yourself, NG) and exits 1 when any line is NG. Passing does not replace opening the picture to see the target is all in.
 import { spawnSync } from 'node:child_process';
 import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -25,6 +26,8 @@ const crop = (png, w, h, x, y) => `${png}[${Math.round(w)}x${Math.round(h)}+${Ma
 // Number of pixels that differ (fuzz 2%) between two areas; 0 = the same.
 export const diff = (a, b) => Number.parseFloat(magick('compare', '-metric', 'AE', '-fuzz', '2%', a, b, 'null:').split(/\s/)[0]);
 export const regionDiff = (a, b, [x, y, w, h]) => diff(crop(a, w, h, x, y), crop(b, w, h, x, y));
+// Pixels darker than 30% grey in an area: text; the mask box (#9aa0a6) and white are lighter.
+export const dark = (png, [x, y, w, h]) => Math.round(Number(magick(crop(png, w, h, x, y), '-alpha', 'off', '-colorspace', 'Gray', '-threshold', '30%', '-negate', '-format', '%[fx:mean*w*h]', 'info:')));
 export const rgb = (png, x, y) => (magick(crop(png, 1, 1, x, y), '-depth', '8', '-colorspace', 'sRGB', 'txt:-').match(/\((\d+(?:\.\d+)?),(\d+(?:\.\d+)?),(\d+(?:\.\d+)?)/) ?? []).slice(1, 4).map(Number);
 export const near = (a, hex, tol = 64) => { const c = hex.replace('#', '').match(/../g).map(h => parseInt(h, 16)); return a.length === 3 && a.every((v, i) => Math.abs(v - c[i]) <= tol); };
 export const whiteRatio = png => Number(magick(png, '-alpha', 'off', '-fuzz', '2%', '-fill', 'black', '+opaque', 'white', '-format', '%[fx:mean]', 'info:'));
@@ -46,14 +49,20 @@ export function repeats(png, band) {
 }
 
 export function check(png, o = {}) {
-  const lines = [], add = (ok, item, text) => lines.push({ ok, item, text });
+  // warn: printed as 확인, not counted as NG (a judgement call: design whitespace, a long picture to open in pieces).
+  const lines = [], add = (ok, item, text, warn = false) => lines.push({ ok, item, text, ...(warn ? { warn } : {}) });
   const d = dims(png), kb = statSync(png).size / 1024, white = whiteRatio(png), box = contentBox(png);
-  if (o.width) add(d.width === o.width || d.width === o.width - 15, 'width', `그림 ${d.width}×${d.height}, 요청 ${o.width}${d.width === o.width - 15 ? ' (세로 스크롤바만큼 좁음: 전체 페이지 캡처면 정상)' : ''}`);
+  if (o.width && o.zoom) add(true, 'width', `그림 ${d.width}×${d.height}: 배율 보정 그림은 폭이 넓게 나온다. 배치 폭은 innerWidth·scrollWidth로 확인`);
+  else if (o.width) add(d.width === o.width || d.width === o.width - 15, 'width', `그림 ${d.width}×${d.height}, 요청 ${o.width}${d.width === o.width - 15 ? ' (세로 스크롤바만큼 좁음: 전체 페이지 캡처면 정상)' : ''}`);
   else add(true, 'width', `그림 ${d.width}×${d.height}`);
-  const flat = Number(magick(png, '-alpha', 'off', '-format', '%[fx:standard_deviation]', 'info:')) === 0, blank = flat || white >= 0.995;
-  add(!blank, 'blank', `파일 ${kb.toFixed(1)}KB, 흰 비율 ${white.toFixed(3)}${blank ? ': 빈 그림(한 색뿐), 대상을 화면에 들여오거나 raw CDP로 다시 찍기' : ''}`);
+  // Blank = one flat colour, or fewer than 500 non-white pixels (a sparse but real page, e.g. 1440×900 with a few lines, has thousands).
+  const flat = Number(magick(png, '-alpha', 'off', '-format', '%[fx:standard_deviation]', 'info:')) === 0, blank = flat || (1 - white) * d.width * d.height < 500;
+  add(!blank, 'blank', `파일 ${kb.toFixed(1)}KB, 흰 비율 ${white.toFixed(3)}${blank ? ': 빈 그림, 대상을 화면에 들여오거나 raw CDP로 다시 찍기' : white > 0.9 ? ' (흰 영역이 많음: 그림을 열어 위 일부만 그려졌는지 확인)' : ''}`);
   const low = !blank && box.y + box.height < d.height * 0.6 && d.height > 200;
-  if (!blank) add(!low, 'content', `내용 영역 ${box.width}×${box.height}+${box.x}+${box.y}${low ? ': 아래 40% 넘게 빈 배경 (짧은 화면 여백이면 높이를 줄이거나 자르기, 위 일부만 그렸으면 raw CDP로 다시)' : ''}`);
+  if (!blank) add(true, 'content', `내용 영역 ${box.width}×${box.height}+${box.x}+${box.y}${low ? ': 아래 40% 넘게 빈 배경 (짧은 화면 여백이면 높이를 줄이거나 자르기, 위 일부만 그렸으면 raw CDP로 다시, 디자인 여백이면 그대로 두고 보고)' : ''}`, low);
+  // Opening the picture: Claude shrinks a long side over 2576px (older models 1568) and the API refuses a side over 8000px.
+  const long = Math.max(d.width, d.height);
+  if (long > 2576) add(true, 'open', `긴 변 ${long}px: 줄여 보이므로 잘라서 연다 (magick <png> -crop ${d.width}x2000 +repage part-%02d.png)${long > 8000 ? ', 통째로는 열지 않는다(8000px 넘음)' : ''}${long > 16384 ? '. 16384px 넘는 캡처는 반복·깨짐이 날 수 있어 나눠 찍기' : ''}`, true);
   if (o.zoom) { const t = tiled(png, o); add(!t.across && !t.down, 'tile', t.across || t.down ? `타일 그림 (${[t.across && '가로', t.down && '세로'].filter(Boolean).join('·')}): 왼쪽 위 한 칸만 잘라 키우기` : '타일 아님'); }
   if (o.bands) { const r = repeats(png, o.bands); add(!r, 'repeat', r ? `첫 ${o.bands}px 조각이 반복됨: fullPage 대신 창 높이를 문서 높이로 맞춰 다시` : '반복 조각 없음'); }
   if (o.same) { const n = diff(png, o.same); add(n === 0, 'still', n === 0 ? '두 장이 같음: 멈춘 화면' : `두 장이 ${n}px 다름: 아직 움직임(끝내 안 멈추면 「멈추지 않음」으로 보고)`); }
@@ -73,6 +82,6 @@ if (isCli) {
     bad += all[f].filter(l => !l.ok).length;
   }
   if (a.includes('--json')) console.log(JSON.stringify(all, null, 2));
-  else for (const [f, ls] of Object.entries(all)) { console.log(f); for (const l of ls) console.log(`  ${l.ok ? 'ok' : 'NG'} ${l.item}: ${l.text}`); }
+  else for (const [f, ls] of Object.entries(all)) { console.log(f); for (const l of ls) console.log(`  ${!l.ok ? 'NG' : l.warn ? '확인' : 'ok'} ${l.item}: ${l.text}`); }
   process.exit(bad ? 1 : 0);
 }
