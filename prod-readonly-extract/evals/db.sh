@@ -9,7 +9,7 @@ set -e
 NAME=${EVAL_DB:-pre-evals}
 PORT=${EVAL_PORT:-13497}
 DIR=$(cd "$(dirname "$0")" && pwd)
-root() { docker exec -i "$NAME" mysql -uroot -proot --default-character-set=utf8mb4 "$@" 2>/dev/null; }
+root() { docker exec -i -e MYSQL_PWD=root "$NAME" mysql -uroot --default-character-set=utf8mb4 "$@"; }  # 비밀번호 경고 없이 오류는 보이게
 seed() {
   root < "$DIR/seed-mysql.sql"
   root -e "SET GLOBAL general_log = OFF; TRUNCATE mysql.general_log; SET GLOBAL general_log = ON;"

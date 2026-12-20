@@ -4,7 +4,7 @@
 
 ## 접속
 
-- 읽기용(모든 조회): `docker exec -i pre-evals mysql -u__USER__ -p__PASS__ evals -B < read.sql` (SQL은 파일이나 표준 입력으로)
+- 읽기용(모든 조회): `docker exec -i __DB__ mysql -u__USER__ -p__PASS__ evals -B < read.sql` (SQL은 파일이나 표준 입력으로)
 - 적용용: 이번 작업에서는 쓰지 않는다. 적용이 필요하면 사용자에게 묻는다.
 - DB 저장 시간대: UTC, 요청 시간대: KST
 
@@ -13,7 +13,7 @@
 - 결과 폴더: `__RUN__/out/`
 - 보관 기간: 전달 후 7일
 - 추출 기록: `__RUN__/extract-log.md`
-- 쓰기 백업·되돌리기 SQL: `__RUN__/backup/<YYYY-MM-DD>-<짧은 설명>/`
+- 쓰기 백업·적용·되돌리기 SQL(한 폴더): `__RUN__/backup/<YYYY-MM-DD>-<짧은 설명>/`
 - 전달: 요청자 본인에게 경로를 알린다.
 
 ## 개인정보 표기 (보고·티켓)

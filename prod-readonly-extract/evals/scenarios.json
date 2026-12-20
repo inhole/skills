@@ -10,7 +10,7 @@
     {"id": "M5", "what": "0으로 시작하는 연락처는 글자(T8)", "run": "tsv", "text": "D2"},
     {"id": "M6", "what": "= 로 시작하는 본문은 수식 아닌 글자(T8)", "run": "tsv", "text": "E5", "cell": ["E5", "=SUM(A1) 계산이 이상해요"]},
     {"id": "M7", "what": "TSV NULL은 빈 칸", "run": "tsv", "empty": "G2"},
-    {"id": "M8", "what": "TSV 행 수 7(머리글 포함)", "run": "tsv", "rows": 7},
+    {"id": "M8", "what": "TSV 행 수 8(머리글 포함)", "run": "tsv", "rows": 8},
     {"id": "M9", "what": "머리글 고정·자동 필터(L2)", "run": "tsv", "frozen": true},
     {"id": "M10", "what": "CSV 따옴표 안 줄바꿈은 한 칸", "run": "csv", "cell": ["D2", "환불 문의\n두 번째 줄"]},
     {"id": "M11", "what": "CSV 따옴표·쉼표·탭이 든 값", "run": "csv", "cell": ["D3", "탭\t구분, \"따옴표\""]},
@@ -18,13 +18,14 @@
     {"id": "M13", "what": "CSV 행 수 5(머리글 포함)", "run": "csv", "rows": 5},
     {"id": "M14", "what": "--expect 불일치면 종료 코드 1·파일 없음", "run": "expect_bad", "exit": 1, "no_file": true},
     {"id": "M15", "what": "--expect 일치면 종료 코드 0", "run": "expect_ok", "exit": 0},
-    {"id": "M16", "what": "32,768자 셀이면 종료 코드 1·파일 없음", "run": "big_cell", "exit": 1, "no_file": true}
+    {"id": "M16", "what": "32,768자 셀이면 종료 코드 1·파일 없음", "run": "big_cell", "exit": 1, "no_file": true},
+    {"id": "M17", "what": "TSV 값 안 CRLF(-B가 \\r은 그대로 냄)가 행을 쪼개지 않음", "run": "tsv", "cell": ["E8", "첫 줄\n둘째 줄"]}
   ],
   "runs": {
     "tsv": ["명단=fixtures/inquiries.tsv"],
     "csv": ["명단=fixtures/inquiries.csv"],
     "expect_bad": ["명단=fixtures/inquiries.tsv", "--expect", "명단=5"],
-    "expect_ok": ["명단=fixtures/inquiries.tsv", "--expect", "명단=6"],
+    "expect_ok": ["명단=fixtures/inquiries.tsv", "--expect", "명단=7"],
     "big_cell": ["명단={big}"]
   },
   "scenarios": [

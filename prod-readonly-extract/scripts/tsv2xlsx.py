@@ -125,12 +125,15 @@ def read_tsv(path, unescape=True):
             return ""
         return re.sub(r"\\([nt0\\])", lambda m: UNESC[m.group(1)], v) if unescape else v
     with open(path, encoding="utf-8", newline="") as f:
-        return [[val(v) for v in line.rstrip("\r\n").split("\t")] for line in f if line.strip("\r\n")]
+        lines = f.read().split("\n")  # \n에서만 나눈다: -B는 \r을 이스케이프하지 않아 값 안 CRLF가 그대로 온다
+    if lines[-1] == "":
+        lines.pop()
+    return [[val(v) for v in line.split("\t")] for line in lines]
 
 
 def read_csv(path):
     with open(path, encoding="utf-8-sig", newline="") as f:
-        return [row for row in csv.reader(f) if row]
+        return [row or [""] for row in csv.reader(f)]  # 한 열의 빈 값(NULL)도 한 행
 
 
 def read(path, unescape=True):
@@ -144,6 +147,8 @@ def problems(sheets, expect):
         rows = dict(sheets).get(name)
         if rows is None:
             out.append(f"{name}: --expect에 쓴 시트가 없음")
+        elif not rows:
+            out.append(f"{name}: 머리글도 없음(빈 결과, mysql -B는 0건이면 머리글을 찍지 않음) → 0건이면 엑셀 없이 건수만 보고")
         elif len(rows) - 1 != n:
             out.append(f"{name}: 기대 {n}행, 실제 {max(len(rows) - 1, 0)}행")
     for name, rows in sheets:
@@ -151,8 +156,9 @@ def problems(sheets, expect):
             out.append(f"{name}: {len(rows)}행(머리글 포함)이 Excel 한도 {MAX_ROWS:,}행을 넘음 → 기간·구분으로 시트를 나눈다")
         for r, row in enumerate(rows):
             for c, v in enumerate(row):
-                if len(v) > MAX_CELL:
-                    out.append(f"{name}!{col(c)}{r + 1}: {len(v):,}자가 셀 한도 {MAX_CELL:,}자를 넘음")
+                n = len(v.encode("utf-16-le")) // 2  # Excel 한도는 UTF-16 단위(이모지는 2)
+                if n > MAX_CELL:
+                    out.append(f"{name}!{col(c)}{r + 1}: {n:,}자가 셀 한도 {MAX_CELL:,}자를 넘음")
     return out
 
 
@@ -187,12 +193,19 @@ def selftest():
     with open(tsv, "w", encoding="utf-8") as f:
         f.write("메모\t비고\na\\nb\tNULL\nx\\ty\tc:\\\\dir\n")
     assert read(tsv) == [["메모", "비고"], ["a\nb", ""], ["x\ty", "c:\\dir"]], read(tsv)
+    crlf = os.path.join(d, "crlf.tsv")  # 값 안 CR(웹 textarea CRLF)과 한 열의 빈 값도 행을 쪼개거나 건너뛰지 않음
+    with open(crlf, "w", encoding="utf-8", newline="") as f:
+        f.write("메모\n첫 줄\r\\n둘째 줄\n\nx\n")
+    assert read(crlf) == [["메모"], ["첫 줄\r\n둘째 줄"], [""], ["x"]], read(crlf)
     assert read(tsv, unescape=False)[1][0] == "a\\nb"
     # CSV: 따옴표 안 줄바꿈은 한 칸, 글자 NULL은 글자
     csvp = os.path.join(d, "a.csv")
     with open(csvp, "w", encoding="utf-8", newline="") as f:
         f.write('메모,비고\r\n"한 줄\n두 줄",NULL\r\n')
     assert read(csvp) == [["메모", "비고"], ["한 줄\n두 줄", "NULL"]], read(csvp)
+    with open(csvp, "w", encoding="utf-8", newline="") as f:
+        f.write('메모\r\n\r\nx\r\n')
+    assert read(csvp) == [["메모"], [""], ["x"]], read(csvp)
     # 수식 주입 회귀: = 로 시작하는 값은 글자 셀, <f> 없음. 머리글 고정·자동 필터
     s = sheet_xml([["메모"], ["=SUM(A1)"]])
     assert '<c r="A2" t="inlineStr"><is><t xml:space="preserve">=SUM(A1)</t>' in s and "<f>" not in s, s
@@ -203,6 +216,7 @@ def selftest():
         assert main([bad, f"명단={tsv}", "--expect", "명단=3"]) == 1 and not os.path.exists(bad)
         assert main([bad, f"명단={tsv}", "--expect", "명단=2"]) == 0 and os.path.exists(bad)
     assert problems([("a", [["h"], ["x" * (MAX_CELL + 1)]])], {}) == ["a!A2: 32,768자가 셀 한도 32,767자를 넘음"]
+    assert problems([("a", [["h"], ["😀" * 16384]])], {}) == ["a!A2: 32,768자가 셀 한도 32,767자를 넘음"]
     assert problems([("a", [["h"]] * (MAX_ROWS + 1))], {})[0].startswith("a: 1048577행")
     print("selftest 통과")
 

@@ -41,7 +41,7 @@ description: 운영(실서비스) DB를 읽어 건수를 세거나 명단·내�
 1. 조건 열(상태·구분)은 거르기 전에 값 분포부터 본다(`references/checks.md` ①). 철자 변형(`paid`)·새 상태 값은 조건에 넣을지 「정할 것」에 올린다. 비교가 대소문자를 무시하는 collation(`…_ci`)이면 `= 'PAID'`에 `paid`도 걸린다.
 2. 조건을 `COUNT(*)`(필요하면 합계 금액)로 센다. 명단 행은 아직 뽑지 않는다.
 3. 처음 쓰는 조건·정의이거나 개인정보가 들어가는 명단이면, 쿼리 요지와 건수를 요청자에게 보이고 확인받은 뒤 3절로 간다. 이미 확인한 정의를 다시 쓰는 집계는 바로 간다.
-4. 건수가 0이거나 예상과 크게 다르면 조건을 의심한다: 한글 조건의 문자셋, 시간대 경계, 삭제·숨김 플래그, 상태 값 철자.
+4. 건수가 0이거나 예상과 크게 다르면 조건을 의심한다: 한글 조건의 문자셋, 시간대 경계, 삭제·숨김 플래그, 상태 값 철자. 정말 0건이면 엑셀 없이 건수만 보고한다(`mysql -B`는 0건이면 머리글도 찍지 않는다).
 5. 이 건수는 확인용이다. 3절 추출은 다른 시점이라 그사이 행이 늘거나 줄 수 있고, 파일 행 수는 3절 스냅숏의 건수와 맞춘다(4절).
 
 ## 3. 접속 확인과 읽기 전용 실행
@@ -50,7 +50,7 @@ description: 운영(실서비스) DB를 읽어 건수를 세거나 명단·내�
 
 ```sql
 -- MySQL
-SELECT CURRENT_USER(); SHOW GRANTS;
+SELECT CURRENT_USER(); SHOW GRANTS;     -- 역할 부여 줄(GRANT `r`@`%` TO …)이 보이면 SHOW GRANTS FOR CURRENT_USER() USING `r`;로 펼쳐 본다
 -- PostgreSQL
 SELECT current_user, rolsuper FROM pg_roles WHERE rolname = current_user;
 SELECT has_table_privilege(current_user, '<대상 표>', 'INSERT, UPDATE, DELETE');
@@ -64,7 +64,7 @@ SELECT has_table_privilege(current_user, '<대상 표>', 'INSERT, UPDATE, DELETE
 
 ```sql
 -- MySQL: mysql ... -B < read.sql > all.tsv
-SET NAMES utf8mb4;                                      -- 한글 조건이 있으면
+SET NAMES utf8mb4;                                      -- 늘 넣는다. 없으면 접속 문자셋에 따라 한글 별칭은 1064, 한글 값은 ????로 깨진다
 SET SESSION max_execution_time = 60000;                 -- ms, SELECT에만 걸림. 넘으면 오류 3024로 멈춤
 START TRANSACTION READ ONLY, WITH CONSISTENT SNAPSHOT;  -- 건수·명단이 같은 시점(InnoDB REPEATABLE READ)
 SELECT UTC_TIMESTAMP() AS 기준시각_UTC, COUNT(*) AS 건수 FROM ... WHERE ...;
@@ -111,7 +111,7 @@ ROLLBACK;
 DDL·스키마 변경과 서버 설정 변경은 이 스킬 범위 밖이다(재부팅·중단이 필요한 변경은 제안하지 않는다).
 
 1. dry-run: 같은 조건의 대상 건수, 바뀔 열의 지금 값 → 바뀔 값 요약, 가린 표본 몇 줄. 대상이 수천 행을 넘으면 「한 트랜잭션(전부 되거나 전부 안 됨)」과 「키 범위 묶음(예: 1,000행씩, 묶음마다 가드)」 중 무엇으로 할지 적어 사용자가 고르게 한다.
-2. 대상 행의 지금 값 백업 파일과 되돌리기 SQL을 만든다(저장 위치는 5절과 같은 규칙). 되돌리기 SQL에도 아래와 같은 행 수 가드와 「지금 값 = 바꾼 값」 조건(`WHERE id = 123 AND status = 'CANCELED'`)을 건다. 백업은 건마다 폴더 하나: 요청 번호가 있으면 `<요청 번호>/`, 번호 없는 긴급 건이면 `<YYYY-MM-DD>-<짧은 설명>/`(예: `2026-12-16-주문상태-1건`, 개인정보 없이). 나중에 번호가 생기면 폴더 이름은 두고 백업 안 메모에 번호를 적는다.
+2. 대상 행의 지금 값 백업 파일과 적용 SQL(4번)·되돌리기 SQL을 한 폴더에 만든다(저장 위치는 5절과 같은 규칙). 되돌리기 SQL에도 아래와 같은 행 수 가드와 「지금 값 = 바꾼 값」 조건(`WHERE id = 123 AND status = 'CANCELED'`)을 건다. 백업은 건마다 폴더 하나: 요청 번호가 있으면 `<요청 번호>/`, 번호 없는 긴급 건이면 `<YYYY-MM-DD>-<짧은 설명>/`(예: `2026-12-16-주문상태-1건`, 개인정보 없이). 나중에 번호가 생기면 폴더 이름은 두고 백업 안 메모에 번호를 적는다.
 3. 보고하고 멈춘다. 사용자가 「적용」이라고 할 때만 실행한다. 「진행」「좋아」는 적용 지시가 아니다.
 4. 적용: 적용용 접속(쓰기 권한 계정)으로, 직전에 dry-run을 다시 돌려 건수가 같은지 보고, 한 트랜잭션에서 실행해 바뀐 행 수 = dry-run 건수일 때만 COMMIT, 아니면 ROLLBACK. 사람이 행 수를 보고 COMMIT을 치지 않고, 아래 가드를 SQL 파일에 넣어 기계가 멈추게 한다(예: 1행). `WHERE`에는 키와 함께 지금 값도 넣어 그사이 바뀐 행은 건드리지 않는다.
 5. 사후 읽기 확인(조건 dry-run 0행 등)과 적용 시각을 기록한다.
