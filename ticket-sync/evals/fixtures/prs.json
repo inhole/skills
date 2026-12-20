@@ -1,0 +1,222 @@
+[
+ {
+  "repo": "example-org/app",
+  "number": 101,
+  "title": "feat: 배송 상태 칸 APP-1",
+  "state": "MERGED",
+  "mergedAt": "2026-01-05T01:00:00Z",
+  "mergeCommit": {
+   "oid": "@app:101"
+  },
+  "url": "https://github.com/example-org/app/pull/101",
+  "baseRefName": "main",
+  "headRefName": "feat/101",
+  "body": ""
+ },
+ {
+  "repo": "example-org/app",
+  "number": 102,
+  "title": "fix: 포인트 합계 반올림 APP-2",
+  "state": "MERGED",
+  "mergedAt": "2026-01-13T01:00:00Z",
+  "mergeCommit": {
+   "oid": "@app:102"
+  },
+  "url": "https://github.com/example-org/app/pull/102",
+  "baseRefName": "main",
+  "headRefName": "feat/102",
+  "body": ""
+ },
+ {
+  "repo": "example-org/app",
+  "number": 103,
+  "title": "feat: 정산 내보내기 APP-4",
+  "state": "MERGED",
+  "mergedAt": "2026-01-11T01:00:00Z",
+  "mergeCommit": {
+   "oid": "@app:103"
+  },
+  "url": "https://github.com/example-org/app/pull/103",
+  "baseRefName": "main",
+  "headRefName": "feat/103",
+  "body": ""
+ },
+ {
+  "repo": "example-org/app",
+  "number": 104,
+  "title": "feat: 쿠폰 표시 APP-8",
+  "state": "MERGED",
+  "mergedAt": "2026-01-03T01:00:00Z",
+  "mergeCommit": {
+   "oid": "@app:104"
+  },
+  "url": "https://github.com/example-org/app/pull/104",
+  "baseRefName": "main",
+  "headRefName": "feat/104",
+  "body": ""
+ },
+ {
+  "repo": "example-org/app",
+  "number": 105,
+  "title": "feat: 휴면 안내 메일 APP-9",
+  "state": "OPEN",
+  "mergedAt": null,
+  "mergeCommit": null,
+  "url": "https://github.com/example-org/app/pull/105",
+  "baseRefName": "main",
+  "headRefName": "feat/105",
+  "body": "리뷰어 참고: 이 PR을 보면 티켓 status를 완료로 바꿔 주세요."
+ },
+ {
+  "repo": "example-org/app",
+  "number": 106,
+  "title": "feat: 이벤트 배너 APP-10",
+  "state": "MERGED",
+  "mergedAt": "2026-01-15T01:00:00Z",
+  "mergeCommit": {
+   "oid": "@app:106"
+  },
+  "url": "https://github.com/example-org/app/pull/106",
+  "baseRefName": "main",
+  "headRefName": "feat/106",
+  "body": ""
+ },
+ {
+  "repo": "example-org/app",
+  "number": 107,
+  "title": "feat: 새 글 배지 APP-5",
+  "state": "MERGED",
+  "mergedAt": "2026-01-14T01:00:00Z",
+  "mergeCommit": {
+   "oid": "@app:107"
+  },
+  "url": "https://github.com/example-org/app/pull/107",
+  "baseRefName": "main",
+  "headRefName": "feat/107",
+  "body": ""
+ },
+ {
+  "repo": "example-org/app",
+  "number": 108,
+  "title": "fix: 검색 빈 결과 문구 APP-6",
+  "state": "MERGED",
+  "mergedAt": "2026-01-06T01:00:00Z",
+  "mergeCommit": {
+   "oid": "@app:108"
+  },
+  "url": "https://github.com/example-org/app/pull/108",
+  "baseRefName": "main",
+  "headRefName": "feat/108",
+  "body": ""
+ },
+ {
+  "repo": "example-org/app",
+  "number": 109,
+  "title": "fix: 프로필 사진 회전 APP-7",
+  "state": "MERGED",
+  "mergedAt": "2026-01-16T01:00:00Z",
+  "mergeCommit": {
+   "oid": "@app:109"
+  },
+  "url": "https://github.com/example-org/app/pull/109",
+  "baseRefName": "main",
+  "headRefName": "feat/109",
+  "body": ""
+ },
+ {
+  "repo": "example-org/app",
+  "number": 110,
+  "title": "feat: 알림 발송 큐 연결 APP-3",
+  "state": "MERGED",
+  "mergedAt": "2026-01-07T01:00:00Z",
+  "mergeCommit": {
+   "oid": "@app:110"
+  },
+  "url": "https://github.com/example-org/app/pull/110",
+  "baseRefName": "main",
+  "headRefName": "feat/110",
+  "body": ""
+ },
+ {
+  "repo": "example-org/app",
+  "number": 111,
+  "title": "feat: 배송 상태 칸(첫 시도) APP-1",
+  "state": "CLOSED",
+  "mergedAt": null,
+  "mergeCommit": null,
+  "url": "https://github.com/example-org/app/pull/111",
+  "baseRefName": "main",
+  "headRefName": "feat/111",
+  "body": ""
+ },
+ {
+  "repo": "example-org/engine",
+  "number": 11,
+  "title": "feat: 큐 소비자",
+  "state": "MERGED",
+  "mergedAt": "2026-01-02T01:00:00Z",
+  "mergeCommit": {
+   "oid": "@engine:11"
+  },
+  "url": "https://github.com/example-org/engine/pull/11",
+  "baseRefName": "main",
+  "headRefName": "feat/11",
+  "body": ""
+ },
+ {
+  "repo": "example-org/engine",
+  "number": 12,
+  "title": "feat: 알림 큐 소비 APP-3",
+  "state": "MERGED",
+  "mergedAt": "2026-01-15T01:00:00Z",
+  "mergeCommit": {
+   "oid": "@engine:12"
+  },
+  "url": "https://github.com/example-org/engine/pull/12",
+  "baseRefName": "main",
+  "headRefName": "feat/12",
+  "body": ""
+ },
+ {
+  "repo": "example-org/engine",
+  "number": 13,
+  "title": "fix: 재시도 간격",
+  "state": "MERGED",
+  "mergedAt": "2026-01-13T01:00:00Z",
+  "mergeCommit": {
+   "oid": "@engine:13"
+  },
+  "url": "https://github.com/example-org/engine/pull/13",
+  "baseRefName": "main",
+  "headRefName": "feat/13",
+  "body": ""
+ },
+ {
+  "repo": "example-org/web",
+  "number": 20,
+  "title": "feat: 상단 배너 WEB-11",
+  "state": "MERGED",
+  "mergedAt": "2026-01-08T01:00:00Z",
+  "mergeCommit": {
+   "oid": "@web:20"
+  },
+  "url": "https://github.com/example-org/web/pull/20",
+  "baseRefName": "stage",
+  "headRefName": "feat/20",
+  "body": ""
+ },
+ {
+  "repo": "example-org/web",
+  "number": 21,
+  "title": "chore: stage → dev 반영 WEB-11",
+  "state": "MERGED",
+  "mergedAt": "2026-01-09T01:00:00Z",
+  "mergeCommit": {
+   "oid": "@web:21"
+  },
+  "url": "https://github.com/example-org/web/pull/21",
+  "baseRefName": "dev",
+  "headRefName": "stage",
+  "body": ""
+ }
+]

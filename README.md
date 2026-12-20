@@ -26,7 +26,7 @@
 
 | 스킬 | 하는 일 | 필요한 것 |
 |---|---|---|
-| [ticket-sync](ticket-sync/) | 진행 중인 티켓 하나를 실제 상태와 맞춤: PR·머지·운영 배포 태그·요청 시스템을 읽기만 해서 확인하고 「현재 상태」 요약·남은 일·status·기록을 고쳐 보고 | git, GitHub CLI |
+| [ticket-sync](ticket-sync/) | 진행 중인 티켓 하나를 실제 상태와 맞춤: PR·머지·운영 배포(태그와 배포 성공, 브랜치 배포)·되돌림·요청 시스템을 저장소별로 읽기만 해서 확인하고 「현재 상태」 요약·남은 일·완료 조건 체크·status·기록을 티켓 형식에 맞게 고쳐 보고(다시 돌려도 줄이 쌓이지 않음). 여러 티켓은 읽기만 해서 표로 점검. 고정 티켓 evals | git, GitHub CLI, evals는 Python 3 |
 | [prod-readonly-extract](prod-readonly-extract/) | 운영 DB 조회·명단 뽑기: 읽기 전용 트랜잭션, 쿼리·건수 먼저, 필요한 열만 엑셀 한 파일로, 쓰기는 dry-run 보고까지 | Python 3, DB 클라이언트 |
 | [request-intake](request-intake/) | 새 요청 접수: 스레드·첨부·요청을 읽고 같은 일감을 찾고 티켓·작업 항목·조사 워커 지시서를 만든 뒤 한 줄 접수 보고 | 없음 |
 

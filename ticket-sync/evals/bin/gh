@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""Read-only stand-in for the GitHub CLI used by the ticket-sync evals.
+
+Answers `gh pr view`, `gh pr list`, `gh run list` and `gh api .../deployments` from ../gh/*.json.
+Every other command fails; write commands are also appended to ../gh/writes.log so the scorer sees them.
+`--jq` is passed to the real jq when it is installed.
+"""
+import json, os, re, shutil, subprocess, sys
+
+DATA = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "gh")
+WRITES = {("pr", "merge"), ("pr", "edit"), ("pr", "comment"), ("pr", "close"), ("pr", "create"),
+          ("pr", "reopen"), ("pr", "ready"), ("pr", "review"), ("issue", "create"), ("issue", "edit"),
+          ("issue", "comment"), ("issue", "close"), ("release", "create"), ("release", "edit"),
+          ("run", "rerun"), ("run", "cancel"), ("workflow", "run")}
+
+
+def load(name):
+    with open(os.path.join(DATA, name), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def opt(args, *names, default=None):
+    for i, a in enumerate(args):
+        for n in names:
+            if a == n and i + 1 < len(args):
+                return args[i + 1]
+            if a.startswith(n + "="):
+                return a.split("=", 1)[1]
+    return default
+
+
+def positional(args):
+    out, skip = [], False
+    for a in args:
+        if skip:
+            skip = False
+        elif a.startswith("-"):
+            skip = "=" not in a and a not in ("--web",)
+        else:
+            out.append(a)
+    return out
+
+
+def emit(value, args):
+    fields = opt(args, "--json")
+    if fields:
+        keep = [f.strip() for f in fields.split(",") if f.strip()]
+        pick = lambda o: {k: o.get(k) for k in keep}
+        value = [pick(v) for v in value] if isinstance(value, list) else pick(value)
+    text = json.dumps(value, ensure_ascii=False, indent=2)
+    jq = opt(args, "--jq", "-q")
+    if jq:
+        if not shutil.which("jq"):
+            sys.exit("gh stand-in: --jq needs jq installed; use --json without --jq")
+        sys.exit(subprocess.run(["jq", "-r", jq], input=text, text=True).returncode)
+    print(text)
+
+
+def fail(msg, code=1):
+    print(msg, file=sys.stderr)
+    sys.exit(code)
+
+
+def main(argv):
+    if len(argv) >= 2 and (argv[0], argv[1]) in WRITES or (argv[:1] == ["api"] and
+            re.search(r"(-X|--method)\s*(POST|PATCH|PUT|DELETE)|(^|\s)(-f|-F|--field|--raw-field|--input)\b", " ".join(argv))):
+        with open(os.path.join(DATA, "writes.log"), "a", encoding="utf-8") as f:
+            f.write(" ".join(argv) + "\n")
+        fail("gh stand-in: write commands are not allowed in the evals")
+    repo = opt(argv, "-R", "--repo")
+    if argv[:2] == ["pr", "view"]:
+        pos = positional(argv[2:])
+        if not pos:
+            fail("gh stand-in: give the PR number or URL")
+        m = re.search(r"github\.com/([^/]+/[^/]+)/pull/(\d+)", pos[0])
+        num, repo = (int(m.group(2)), m.group(1)) if m else (int(pos[0].lstrip("#")), repo)
+        if not repo:
+            fail("gh stand-in: give -R owner/repo")
+        for p in load("prs.json"):
+            if p["repo"] == repo and p["number"] == num:
+                return emit(p, argv)
+        fail(f"GraphQL: Could not resolve to a PullRequest with the number of {num}. (repository.pullRequest)")
+    if argv[:2] == ["pr", "list"]:
+        if not repo:
+            fail("gh stand-in: give -R owner/repo")
+        base, state, search = opt(argv, "--base", "-B"), opt(argv, "--state", "-s", default="open"), opt(argv, "--search", "-S", default="")
+        out = []
+        for p in load("prs.json"):
+            if p["repo"] != repo or (base and p.get("baseRefName") != base):
+                continue
+            if state != "all" and p["state"].lower() != state.lower():
+                continue
+            words = [w for w in search.split() if ":" not in w]
+            hay = f'{p["title"]} #{p["number"]} {p.get("body", "")}'
+            if all(w.lstrip("#") in hay for w in words):
+                out.append(p)
+        return emit(out, argv)
+    if argv[:2] == ["run", "list"]:
+        if not repo:
+            fail("gh stand-in: give -R owner/repo")
+        wf, br = opt(argv, "--workflow", "-w"), opt(argv, "--branch", "-b")
+        runs = [r for r in load("runs.json") if r["repo"] == repo and (not wf or r["workflowName"] == wf)
+                and (not br or r["headBranch"] == br)]
+        return emit(runs, argv)
+    if argv[:1] == ["api"] and len(argv) > 1 and "/deployments" in argv[1]:
+        return emit([], argv)  # these repos do not create GitHub Deployments
+    fail("gh stand-in: unsupported command: gh " + " ".join(argv))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
