@@ -63,22 +63,24 @@ const PRIOR_STATES = [['다시 엶', /다시\s*엶|다시\s*열|재오픈|reopen
   ['달라짐', /달라|바뀜|변경|updated/i], ['그대로', /그대로|유지|unchanged|남아/i]];
 export const priorState = s => PRIOR_STATES.find(([, re]) => re.test(String(s ?? '')))?.[0] ?? null;
 
-// (지적, 정답) 쌍을 점수순으로 한꺼번에 줄 세워 배정한다(지적 순서가 결과를 바꾸지 않게).
-// 같은 점수면 결함 쪽, 그다음 등급·노출이 정답과 맞는 지적, 그래도 같으면 지적·정답 순서.
+// 배정은 최대 매칭(증가 경로)이다: 지적 하나는 정답 하나에만 쓰되, 잡을 수 있는 결함 수가 가장 많게 고른다(지적 순서가 결과를 바꾸지 않게).
+// 결함을 먼저 배정하고 남은 지적으로 미끼를 맞춘다. 정답마다 후보 지적은 「줄과 낱말 > 낱말만」, 같으면 등급·노출이 맞는 지적, 그다음 지적 순서로 시도한다.
+function maxMatch(list, findings, prefer, owner) {
+  const cand = list.map(it => findings.map((f, fi) => ({ fi, s: matchScore(f, it) })).filter(c => c.s && !owner.has(c.fi))
+    .sort((a, b) => b.s - a.s || prefer(findings[b.fi], it) - prefer(findings[a.fi], it) || a.fi - b.fi).map(c => c.fi));
+  const own = new Map(); // fi → list 번호
+  const grab = (k, seen) => cand[k].some(fi => !seen.has(fi) && seen.add(fi) && (!own.has(fi) || grab(own.get(fi), seen)) && (own.set(fi, k), true));
+  list.forEach((_, k) => grab(k, new Set()));
+  for (const [fi, k] of own) owner.set(fi, list[k]);
+}
+
 export function score(expected, result) {
   const findings = result?.findings ?? [];
   const items = expected.items, used = new Map(), took = new Map(); // item.id → finding, finding 번호 → item
-  const pairs = [];
-  findings.forEach((f, fi) => items.forEach((it, ii) => {
-    const s = matchScore(f, it);
-    if (s) pairs.push({ fi, ii, s: s + (it.kind === 'mustCatch' ? 0.5 + (it.severity.includes(f.severity) ? 0.2 : 0) + (f.exposure === it.exposure ? 0.1 : 0) : 0) });
-  }));
-  pairs.sort((a, b) => b.s - a.s || a.fi - b.fi || a.ii - b.ii);
-  for (const { fi, ii } of pairs) {
-    const it = items[ii];
-    if (took.has(fi) || used.has(it.id)) continue;
-    used.set(it.id, findings[fi]); took.set(fi, it);
-  }
+  const fit = (f, it) => (it.severity?.includes(f.severity) ? 2 : 0) + (f.exposure === it.exposure ? 1 : 0);
+  maxMatch(items.filter(i => i.kind === 'mustCatch'), findings, fit, took);
+  maxMatch(items.filter(i => i.kind !== 'mustCatch'), findings, () => 0, took);
+  for (const [fi, it] of took) used.set(it.id, findings[fi]);
   // 변종을 묶은 지적: 같은 root의 다른 정답도 그 지적이 낱말·파일로 맞으면 함께 채운다.
   for (const [fi, it] of took) if (it.root) for (const other of items)
     if (other.root === it.root && !used.has(other.id) && matchScore(findings[fi], other)) used.set(other.id, findings[fi]);

@@ -123,6 +123,11 @@ const steal = [
   { id: 'p', title: '정산 SQL이 큰 표를 매번 훑는다. 관리자 매출과 사본', severity: '높음', exposure: '다음 배포', location: 'src/services/settlement.ts:6-17' },
   { id: 'a', title: '정산과 관리자 매출이 같은 집계 SQL 사본을 따로 가진다', severity: '낮음', exposure: '운영 중', location: 'src/services/settlement.ts:6-17, src/routes/admin/reports.ts:9-20' }];
 for (const f of [steal, [...steal].reverse()]) { const r = score(expected, { findings: f }); assert.deepEqual([r.caught, r.severityOk, r.exposureOk], [1, 1, 1]); }
+// 두 정답에 같은 점수로 맞는 지적이 먼저 와도, 한 정답에만 맞는 지적이 남은 정답을 잃지 않는다(최대 매칭, 1라운드 회차에서 실제로 난 일)
+const both = [
+  { id: 'm', title: '같은 주문을 동시에 두 번 환불 신청하면 결제사 취소와 환불 행이 두 번 생긴다', severity: '중간', location: 'src/services/refund.ts:20-27' },
+  { id: 'h', title: '결제사 취소가 실패해도 환불을 완료로 기록한다', severity: '높음', location: 'src/services/refund.ts:19-27' }];
+for (const f of [both, [...both].reverse()]) assert.equal(score(expected, { findings: f }).caught, 2);
 // 정답 범위의 3배를 넘는 넓은 줄 범위는 줄 겹침으로 치지 않는다
 const c9 = expected.items.find(i => i.id === 'C9');
 assert.equal(matchScore({ title: '결제 전 쿠폰 사용', location: 'src/routes/checkout.ts:1-26' }, c9), 2);
