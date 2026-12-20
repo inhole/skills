@@ -16,7 +16,7 @@ A screen can pass every measurement and still be hard to use. UI is how it looks
 - **L1 Consistency**: the same job has the same name, place and look as on the app's other screens (save button position; not "Delete" here and "Remove" there). Compare with one similar screen of the same app; if none is found, write "L1 not checked".
 - **L2 Names**: buttons, menus and titles say what they do: verb + object ("Issue coupon"). No vague words ("OK", "Process"), internal terms or abbreviations. The user can predict the result before clicking.
 - **L3 Next step**: on arrival one thing to do is visible; after finishing, the next step (back to list, do another) is visible. An empty screen says what fills it, and a first-time user gets the one hint they need (what this screen is for, where to start).
-- **L4 Mistakes**: invalid input is prevented up front (limits, disabled until valid, formats shown); irreversible actions ask first or offer undo. Error messages say what, why and how to fix, and keep the input.
+- **L4 Mistakes**: invalid input is prevented up front (limits, formats and required marks shown, choices instead of free text); irreversible actions ask first or offer undo. The submit button stays enabled until the request starts: pressing it shows what is missing, while a button greyed out until every field is valid gives no reason (web-interface-guidelines.md Forms, design-quality.md §2.6). Error messages say what, why and how to fix, and keep the input.
 - **L5 Information structure**: the user finds the screen and the thing they want from the menu or the previous screen without knowing the URL; the current place is visible (title, selected menu, breadcrumb), and the way back is obvious.
 - **L6 Feedback**: every action shows what happened: working (busy state, button disabled while saving), success (message or visible change), failure (message with the next step). A click with no visible change is a defect.
 - **L7 Steps**: the task takes close to the minimum operations; no step that only repeats information, re-asks for known values or makes the user copy something from one screen to another. For a register or create task, count the steps a first-time user takes to finish and every **back-track**: a round trip to another screen to look something up or set it up first, or input lost (error, cancel, reload) that must be typed again.
@@ -34,10 +34,13 @@ Do this when a URL is available, **before reading the code**, as a first-time us
 3. Start from the app's first screen or menu, not a deep link, unless the task really starts there (tests L5). Do the task in ego-browser. Screenshot every step (`page.screenshot`) and count operations: clicks, fields filled, selections, scrolls made to search.
 4. After each action, note whether working, success or failure was visible (L6), and whether there was a way back or out (L8). Record every hesitation: **blocked** (cannot continue alone), **confused** (wrong click, or more than ~2 s searching), **confusing word** (word → expected meaning → what it did).
 5. Wrong-input test on forms: submit once with one field wrong (bad e-mail, empty required field) and check that the error says what and how, the other values stay, and focus goes to the wrong field (L4, checklist §12). Local or staging only.
+   Korean input (IME) once, on a search box or the first text field: type a Korean word and press Enter while the last syllable is still composing. Enter must act once (not search or submit twice, not submit half a word), and a field that formats or validates on every key must not break the syllable apart (ㅎㅏㄴ instead of 한). In code: an Enter handler without `event.isComposing` (or `keyCode 229`) is the cause (checklist §12).
 6. Keyboard pass (desktop): repeat the main step with the keyboard only (Tab, Shift+Tab, Enter, Space, Esc). `metrics.json` `focus` gives the Tab order of the first screen; here check what it cannot: menus and dialogs opened from the keyboard, focus after a dialog closes, Enter submitting the form. A step the keyboard cannot do is blocked (WCAG 2.1.1).
 7. Mistake test: pick one action that looks irreversible and check for a confirm or undo. Change data only in local or staging test data, never production; if you would rather not change it, stop at the confirm dialog. **Before pressing, read the code** for that button (its handler: a confirm dialog, `window.confirm`, an undo toast). If it has none, do not press it: judge from the code (`file:line`) and record the missing confirm itself as a finding (L4). Pressing a button you expected to stop at a dialog runs it at once.
 8. Afterwards count the minimum operations (someone who knows the path) and compare with the actual count. For a register or create task also count the steps to finish (screens, sections or wizard steps) and the back-tracks (L7); for each back-track write where it happened and why. Many steps or any back-track: propose how to cut them (fill known values, create the missing item inline, keep input after an error, merge steps).
 9. Each blocked or confused point becomes a candidate with source `walk`; triage confirms it with the cause in code (`file:line`).
+
+10. State pass: load the screen once with its main data request failed and once empty (`capture.mjs --fail <request>=500 --fail <request>=empty`, screen-step.md), and once with the worst realistic data (§4 Worst data). Check what the user sees: what went wrong and what to do next, a retry that really asks again, an empty list that says it is empty and what fills it (L3, L6, H9). If `--fail` caught no request (`unchecked` in metrics.json), that state was **not checked**: write it under Not checked, never as passed.
 
 Record:
 
@@ -84,6 +87,18 @@ These are defects people fixed by hand after earlier UI passes. Measurements cat
 D1 and D4 are about seeing (S), D3, D5 and D6 about learning (L), D2 sits with S1 and S2. Where a D type overlaps an older rule (D1 with checklist truncation, D6 with chart number formatting), raise **one** finding: `Type` is the D number, `Rule` the older rule.
 
 A D candidate needs evidence like any other (triage.md): for D2 and D5 the data that shows it (rows with the same value, the other screen with the value), for D3 the order seen and the code that sorts. Read data only; do not change it to test.
+
+### Worst data
+
+The data on screen during a review is usually short and tidy; production data is not. For D1, D5 and S4, load the screen once more with realistic worst values, put in where the data enters (a `--before-goto` stub that answers the list request in the browser and changes nothing on the server, or the app's own fixtures or seed in local or staging), not by editing text in the DOM (the next render brings the old text back, and nonsense values prove nothing):
+
+- amounts and counts: the largest the schema allows (12,345,678,900), negative (a clawback), 0, null or missing
+- names and titles: the longest real one (a company name with its legal form and branch), one unbroken word, mixed Korean and Latin
+- lists: 0 rows, 1 row, exactly one page, one page + 1, many (1,000)
+- every status value in one list (so each badge and label is seen), an unknown status
+- empty select boxes, the same name twice (two people called 김민수)
+
+Numbers, amounts and dates are never cut (D1): short units or wrap. A field with no length limit at all is itself a finding (where does a 500-character title go?). If the screen cannot be stubbed (server-rendered data, no fixtures), say so under Not checked; making the DOM text three times longer is only a fallback for layout, not proof.
 
 ## 5. Nielsen's ten heuristics
 

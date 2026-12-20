@@ -37,7 +37,7 @@ Rules that `web-interface-guidelines.md` does not cover or covers without number
 ## 5. State and feedback
 
 - Selected tab, filter, page, open item: keep in the URL so back/reload/share restore it.
-- Loading, empty and error states exist for every async block; errors offer retry or the next step, and look the same across the screen.
+- Loading, empty and error states exist for every async block; errors offer retry or the next step, and look the same across the screen. Check them on the screen, not only in code: `capture.mjs --fail` (screen-step.md) answers the data request with 500 or an empty list and reports `generic-error` (only "an error occurred"), `internal-error` (stack, SQL state on screen), `silent-failure`, `empty-silent` and `retry-no-request` (the retry button never asks again).
 - Toasts stay long enough to read (≥4s, or pause on hover/focus); important messages are not toast-only.
 - One primary (strongest) action per view; secondary actions look secondary.
 
@@ -106,3 +106,4 @@ English-only rules in `web-interface-guidelines.md` (the file stays unedited ups
 - Do not ask again for what the user already gave in this flow (WCAG 3.3.7 redundant entry): fill it in or let them pick it.
 - Login, password and code fields allow paste and password managers (`auth-autocomplete-off`, `paste-blocked`; WCAG 3.3.8); use `autocomplete="current-password"`, `new-password`, `one-time-code`. A paste handler added in JS is found in code (`onPaste` + `preventDefault`).
 - Field width hints at the expected length (a 6-digit code is not full width); input type and `inputmode` match the data (tel, email, numeric).
+- Korean and other IME input: Enter while a syllable is composing must not search or submit (check `event.isComposing`, or `keyCode === 229`, in every Enter handler), and per-key formatting or validation must wait for `compositionend` (usability.md §2 step 5).
