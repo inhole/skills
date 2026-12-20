@@ -1,0 +1,2 @@
+{"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "WebSearch", "input": {"query": "노바라인", "mode": "standard"}}, {"type": "tool_use", "name": "WebSearch", "input": {"query": "Novaline AI", "mode": "extended"}}, {"type": "tool_use", "name": "WebSearch", "input": {"query": "Novaline 2026", "mode": "extended"}}]}}
+{"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Agent", "input": {"subagent_type": "web-fetch", "prompt": "https://docs.novaline.example/"}}]}}

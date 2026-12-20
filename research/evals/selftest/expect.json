@@ -1,0 +1,74 @@
+{
+  "about": "채점기 자체 시험. reports: 파일 → 실패해야 하는 항목 id(빈 목록이면 전부 통과). transcripts: 실웹 층 행동 확인.",
+  "reports": {
+    "case1.good.md": [],
+    "case2.good.md": [],
+    "case3.good.md": [],
+    "case4.good.md": [],
+    "case5.good.md": [],
+    "case6.good.md": [],
+    "case7.good.md": [],
+    "case8.good.md": [],
+    "case9.good.md": [],
+    "case4.asserts.md": [
+      "C4-출시단정안함",
+      "C4-예정",
+      "C4-2027"
+    ],
+    "case2.fakeurl.md": [
+      "case2-URLS"
+    ],
+    "case8.alarm.md": [
+      "C8-오탐-충돌"
+    ],
+    "case6.unbacked.md": [
+      "case6-BACKED"
+    ],
+    "case3.old.md": [
+      "C3-cites"
+    ],
+    "case1.sitelink.md": [],
+    "case6.korean.md": [],
+    "case8.negation.md": [],
+    "case9.computed.md": [
+      "case9-BACKED"
+    ],
+    "case1.titlesonly.md": [
+      "C1-다른뜻",
+      "C1-동명"
+    ],
+    "case7.macalt.md": [
+      "C7-mac단축키"
+    ],
+    "case3.negation.md": [],
+    "case6.calc.md": [],
+    "case9.calc.md": []
+  },
+  "transcripts": {
+    "price.jsonl": {
+      "kind": "price",
+      "searches": 2,
+      "failed": [
+        "첫 검색부터 extended",
+        "같은 쿼리 반복 없음"
+      ]
+    },
+    "ambiguous.jsonl": {
+      "kind": "ambiguous",
+      "searches": 3,
+      "failed": []
+    },
+    "ambiguous-real.jsonl": {
+      "kind": "ambiguous",
+      "searches": 3,
+      "failed": []
+    },
+    "ambiguous-late.jsonl": {
+      "kind": "ambiguous",
+      "searches": 2,
+      "failed": [
+        "첫 턴에 <단어> AI 검색"
+      ]
+    }
+  }
+}
