@@ -1,0 +1,5 @@
+[
+  {"id": "APP-101", "title": "관리자 출석부 반별·월별 xlsx 내려받기", "status": "진행 중", "requester": "운영팀 매니저", "created": "2026-12-01"},
+  {"id": "APP-102", "title": "공지 배너 노출 기간 설정", "status": "진행 중", "requester": "마케팅팀 매니저", "created": "2026-12-08"},
+  {"id": "APP-103", "title": "관리자 공지 목록 제목 검색", "status": "접수", "requester": "운영팀 매니저", "created": "2026-12-17", "source": "https://chat.example.test/archives/C0DEVREQ/p1765951200"}
+]
