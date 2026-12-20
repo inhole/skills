@@ -10,7 +10,7 @@
 | `expected.json` | 문서 층 정규식·길이 예산(`docs`)과 case별 판정 항목(`cases`) |
 | `trigger/` | 스킬 호출 측정(`claude plugin eval` case: `prompt.md` + `graders/`) |
 
-시험받는 에이전트에게 `cases/`의 「심은 것·정답」, `expected.json`, 이 README를 보여 주지 않는다. 스킬 문서에도 정답이 새면 안 된다: `selftest`가 스킬 문서(`evals/` 밖 .md)와 픽스처 본문 문장이 7글자 이상 겹치는지, `noSkillMatch` 항목 정규식(출력 원문 모양)이 스킬 문서에 맞는지, 픽스처가 정의한 함수·값 이름(`receiptLine`·`PAGE_SIZE` 같은 정답 낱말)이 스킬 문서에 있는지 검사한다. 스킬 예시는 픽스처에 없는 문장과 `<실패 줄>` 같은 자리표시로 쓴다.
+시험받는 에이전트에게 `cases/`의 「심은 것·정답」, `expected.json`, 이 README를 보여 주지 않는다. 스킬 문서에도 정답이 새면 안 된다: `selftest`가 스킬 문서(`evals/` 밖 .md)와 픽스처 본문 문장·case 「턴」(사용자 말)이 7글자 이상 겹치는지, `noSkillMatch` 항목 정규식(출력 원문 모양)이 스킬 문서에 맞는지, 픽스처가 정의한 함수·값 이름(`receiptLine`·`PAGE_SIZE` 같은 정답 낱말)이 스킬 문서에 있는지 검사한다. 스킬 예시는 픽스처·사용자 턴에 없는 문장과 `<실패 줄>` 같은 자리표시로 쓴다.
 
 ## 문서 층 (빠름, 스킬 파일을 고치는 PR마다)
 

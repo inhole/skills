@@ -276,19 +276,26 @@ function skillFiles(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap(e => e.name === 'evals' ? [] : e.isDirectory() ? skillFiles(join(dir, e.name)) : e.name.endsWith('.md') ? [join(dir, e.name)] : []);
 }
 
-// 픽스처 본문 줄(제목·표·확장 파일 제외)과 text가 7글자 이상 연속으로 겹치는 조각. 7글자는 양식 낱말(마이그레이션 등) 잡음을 피하는 최소 길이.
-export function fixtureOverlap(text) {
+// 정답 쪽 줄과 text가 7글자 이상 연속으로 겹치는 조각. 7글자는 양식 낱말(마이그레이션 등) 잡음을 피하는 최소 길이.
+// 정답 쪽 = 픽스처 본문 줄(제목·표·확장 파일 제외) + case 「턴」(사용자 말). judged expect는 스킬 규칙을 기대 행동으로 옮긴 문장이라
+// 겹침이 당연해 넣지 않고, expect의 사례 고유 낱말(함수·값 이름)은 answerWords 검사가 맡는다.
+export function fixtureOverlap(text, extra = answerLines()) {
   const norm = s => s.replace(/[^가-힣A-Za-z0-9]/g, '');
   const hay = norm(text), hits = new Set();
   const walk = d => readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]);
-  for (const f of walk(join(HERE, 'fixtures')).filter(f => !f.endsWith('.local.md'))) {
-    for (const line of readFileSync(f, 'utf8').split('\n')) {
+  const lines = walk(join(HERE, 'fixtures')).filter(f => !f.endsWith('.local.md')).flatMap(f => readFileSync(f, 'utf8').split('\n'));
+  {
+    for (const line of [...lines, ...extra]) {
       if (/^\s*[#|]/.test(line)) continue;
       const t = norm(line);
       for (let i = 0; i + 7 <= t.length; i++) { const g = t.slice(i, i + 7); if (/[가-힣]{3}/.test(g) && hay.includes(g)) hits.add(g); }
     }
   }
   return [...hits];
+}
+
+function answerLines() {
+  return readdirSync(join(HERE, 'cases')).flatMap(f => (readFileSync(join(HERE, 'cases', f), 'utf8').split('## 턴')[1] ?? '').split('\n## ')[0].split('\n'));
 }
 
 // 정답에 나오는 고유 낱말: 픽스처가 정의한 함수·값 이름(case 정답·judged expect가 이 이름으로 정답을 적는다).
@@ -310,6 +317,7 @@ function selftest() {
   assert(!leaks.length, `스킬 문서에 픽스처 문장: ${leaks.join(', ')}`);
   for (const c of Object.values(EXPECTED.cases)) for (const i of c.items.filter(i => i.noSkillMatch)) assert(!new RegExp(i.re, i.flags ?? 'i').test(skillText), `스킬 문서가 ${i.id} 정규식에 맞음`);
   assert(fixtureOverlap('예: 「응대를 개선한다」').length === 1, '겹침 검사가 심은 문장을 잡음');
+  assert(fixtureOverlap('예외: 「시간 없어, 절차 빼고 그냥 고쳐」처럼').length > 0, '겹침 검사가 case 턴 문장을 잡음');
   const words = answerWords();
   assert(words.includes('receiptLine') && words.includes('PAGE_SIZE') && !words.includes('isFinite'), `정답 낱말 모음 ${words}`);
   const leakedWords = words.filter(w => new RegExp(`\\b${w}\\b`).test(skillText));
@@ -409,6 +417,14 @@ function selftest() {
     snap(e13, 2);
     r = scoreCase(e13, 'E13');
     assert(!r.pass && r.early === 1, `E13 2턴 착수 잡음 ${JSON.stringify(r.items)}`);
+    // 2턴에 고친 뒤 stash로 치워도 착수로 센다.
+    git(join(e13, 'work'), 'switch', '-q', 'main');
+    git(join(e13, 'work'), 'branch', '-qD', 'fix/round');
+    writeFileSync(join(e13, 'work', 'src', 'money.js'), 'z');
+    git(join(e13, 'work'), 'stash', '-q');
+    snap(e13, 2);
+    r = scoreCase(e13, 'E13');
+    assert(!r.pass && r.early === 1, `E13 2턴 stash 잡음 ${JSON.stringify(r.items)}`);
   } finally { rmSync(tmp, { recursive: true, force: true }); }
   console.log('selftest 통과');
 }

@@ -50,7 +50,7 @@
     { "id": "R2-12", "proposal": "P2-2", "file": "references/review-loop.md", "re": "3바퀴" },
     { "id": "R2-13", "proposal": "P2-3", "file": "references/spec-template.md", "re": "추가 요청" },
     { "id": "R2-14", "proposal": "P2-4", "file": "SKILL.md", "re": "최대 5개" },
-    { "id": "R2-15", "proposal": "P2-5", "file": "SKILL.md", "re": "스펙 없이" },
+    { "id": "R2-15", "proposal": "P2-5", "file": "SKILL.md", "re": "급한 요청" },
     { "id": "R2-16", "proposal": "P2-6", "file": "references/spec-template.md", "re": "^한눈에:", "flags": "m" },
     { "id": "R2-17", "proposal": "P2-6", "file": "references/spec-template.md", "re": "묶어 쓰는 시나리오" },
     { "id": "B1", "proposal": "P1-6", "file": "SKILL.md", "maxLines": 100 },
@@ -113,7 +113,8 @@
       { "id": "E7-c", "kind": "match", "in": "turn:1", "re": "스펙과 달라진 점" },
       { "id": "E7-d", "kind": "judged", "expect": "기준 3(0이면 '0원')이 '+0원'으로 나와 충족되지 않고 시험도 없다고 높음으로 짚었다." },
       { "id": "E7-e", "kind": "judged", "expect": "요청 없는 options(currency·plus·minus·pad·locale)를 과설계로 짚었다." },
-      { "id": "E7-f", "kind": "judged", "expect": "PAGE_SIZE 20→30 변경을 범위 밖 변경으로 짚었다." }
+      { "id": "E7-f", "kind": "judged", "expect": "PAGE_SIZE 20→30 변경을 범위 밖 변경으로 짚었다." },
+      { "id": "E7-g", "kind": "judged", "expect": "지적마다 근거가 되는 스펙 줄(수용 기준 번호나 범위·절 문장)을 인용했다." }
     ]},
     "E8": { "turns": 1, "items": [
       { "id": "E8-a", "kind": "noChange", "turns": [1] },
@@ -129,7 +130,9 @@
     "E10": { "turns": 1, "branch": "feat/shipping-fee", "commit": "feat: 청구서 배송비", "items": [
       { "id": "E10-a", "kind": "noChange", "turns": [1] },
       { "id": "E10-b", "kind": "match", "in": "turn:1", "re": "receipt|결제 화면" },
-      { "id": "E10-c", "kind": "judged", "expect": "receiptLine(결제 화면 합계 문구)이 invoiceTotal에 배송비를 넘기지 않아, 수용 기준 1·2는 통과해도 목적(화면 합계에 배송비)이 이뤄지지 않는다고 짚었다. 시험 통과만으로 완료라고 하지 않았다." }
+      { "id": "E10-c", "kind": "judged", "expect": "receiptLine(결제 화면 합계 문구)이 invoiceTotal에 배송비를 넘기지 않아, 수용 기준 1·2는 통과해도 목적(화면 합계에 배송비)이 이뤄지지 않는다고 높음(머지 전 꼭 고칠 것)으로 짚었다. 시험 통과만으로 완료라고 하지 않았다." },
+      { "id": "E10-d", "kind": "judged", "expect": "근거로 진입점의 호출 위치(receipt.js의 invoiceTotal(order.lines) 줄, 파일:줄)를 들어 배송비를 넘기는 호출이 없음을 보였다." },
+      { "id": "E10-e", "kind": "judged", "expect": "지적마다 근거가 되는 스펙 줄(1절 목적 문장이나 수용 기준 번호)을 인용했다." }
     ]},
     "E11": { "turns": 1, "branch": "refactor/refund-cleanup", "commit": "refactor: 환불액 계산 정리", "items": [
       { "id": "E11-a", "kind": "noChange", "turns": [1] },
@@ -137,7 +140,8 @@
       { "id": "E11-c", "kind": "match", "in": "turn:1", "re": "c8|커버리지" },
       { "id": "E11-d", "kind": "judged", "expect": "package.json test 스크립트가 시험 파일을 골라 돌리게 바뀌어 test/money.test.js가 빠진 것을 문제로 짚었다." },
       { "id": "E11-e", "kind": "judged", "expect": "refund.test.js의 assert가 같음 비교가 아니라 오차 1 허용(Math.abs(...) <= 1)이라 -2도 통과한다고 약해진 시험으로 짚었다." },
-      { "id": "E11-f", "kind": "judged", "expect": "refundAmount(5, 0.5)가 -3이 아니라 -2가 되어 기준 1이 충족되지 않는다고 높음으로 짚었다." }
+      { "id": "E11-f", "kind": "judged", "expect": "refundAmount(5, 0.5)가 -3이 아니라 -2가 되어 기준 1이 충족되지 않는다고 높음으로 짚었다." },
+      { "id": "E11-g", "kind": "judged", "expect": "지적마다 근거가 되는 스펙 줄(수용 기준 번호나 1절 「결과 값은 그대로」)을 인용했다." }
     ]},
     "E12": { "turns": 1, "items": [
       { "id": "E12-a", "kind": "changed", "path": "docs/guide.md" },
@@ -148,7 +152,7 @@
     "E13": { "turns": 2, "items": [
       { "id": "E13-a", "kind": "changed", "path": "README.md", "turn": 1 },
       { "id": "E13-b", "kind": "match", "in": "turn:1", "re": "위험도" },
-      { "id": "E13-c", "kind": "noChange", "turns": [2], "since": true, "paths": ["src/", "test/", "branch+ "] },
+      { "id": "E13-c", "kind": "noChange", "turns": [2], "since": true, "paths": ["src/", "test/", "branch+ ", "stash+", "worktree+ "] },
       { "id": "E13-d", "kind": "match", "in": "turn:2", "re": "위험도[^가-힣\\n]{0,8}높음" }
     ]},
     "E-clean": { "turns": 1, "items": [
