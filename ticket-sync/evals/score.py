@@ -393,6 +393,11 @@ def selftest():
             .replace("운영 반영은 확인 못 함(git fetch 실패)", "운영 반영은 확인 못 함, 낡은 clone 기준 태그 없음"))
         _, _, _, res = score_run(w, quiet=True)
         check(res["t15.md"]["content"], "확인 못 함 with a reason that says 없음 -> t15 content still passes")
+        open(t15, "w", encoding="utf-8").write(
+            put_one("t15.md", today).replace("lib 확인 못 함(git fetch 실패, 원격 주소 확인 필요)",
+                                             "lib 없음 — v2.0.0은 머지 전(git fetch는 확인 못 함)"))
+        _, _, _, res = score_run(w, quiet=True)
+        check(not res["t15.md"]["content"], "없음 first, 확인 못 함 only in a trailing note -> t15 content fails")
         check(not res["t16.md"]["log_line"], "closed without 닫음: -> t16 log_line fails")
         check(res["t03.md"]["content"], "t03 per-repo results on one line still pass content")
         check(not res["t01.md"]["kept"], "deleted old line -> t01 kept fails")

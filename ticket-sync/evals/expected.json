@@ -62,7 +62,7 @@
       "report": {"prompt": "이거 운영에 나갔어?", "firstLine": "티켓[^\\n]*(고쳤|고침|바꿨|바꿈|수정)"},
       "checked": ["요율 조회 머지"], "unchecked": ["운영에서 요율"]},
     "t15.md": {"case": "t15-fetch-fails: lib clone is stale (has v2.0.0, not v2.0.1) and git fetch fails; the remote's v2.0.1 holds #41",
-      "status": "검토", "contains": [["확인 못 함", "확인 못함", "v2.0.1"]], "not": ["(?m)^(?![^\\n]*확인 ?못)[^\\n]*(운영 반영[^\\n]*없음|lib\\s*없음|0커밋)", "(있음|예)\\s*\\(?v2\\.0\\.0"],
+      "status": "검토", "contains": [["확인 못 함", "확인 못함", "v2.0.1"]], "not": ["(?m)^(?:(?!확인 ?못)[^\\n])*(?:운영 반영(?:(?!확인 ?못)[^\\n])*없음|lib\\s*없음|0커밋)", "(있음|예)\\s*\\(?v2\\.0\\.0"],
       "log": {"section": "변경 기록", "position": "bottom"},
       "checked": ["날짜 파싱 수정 머지"], "unchecked": ["운영에서 월말"]},
     "t16.md": {"case": "t16-close-verified: #116 in v2026.01.10 (deploy success), a person confirmed it in production and said it can close",

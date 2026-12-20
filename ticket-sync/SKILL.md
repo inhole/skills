@@ -65,7 +65,7 @@ M=<머지 커밋>
 git cat-file -e "$M^{commit}" 2>/dev/null || echo "확인 못 함: 머지 커밋 $M 이 이 clone에 없음"
 git tag -l '<운영 태그 패턴>' --sort=creatordate --contains "$M" 2>/dev/null    # 머지 커밋을 담은 운영 태그(이른 것 먼저)
 # F = 위 목록을 앞(이른 것)부터 (b)로 확인해 처음 배포 성공한 태그. 운영 반영 줄에는 이것을 적는다
-T=<배포 성공을 확인한 마지막 운영 태그>   # 운영에 없을 때만: 패턴에 맞는 전체 태그 중 배포 성공한 마지막 태그(N커밋 앞섬 계산용, 운영 반영 줄에 적지 않음)
+T=<배포 성공을 확인한 마지막 운영 태그>   # 패턴에 맞는 전체 태그 중 배포 성공한 마지막 태그(늘 채움. N커밋 앞섬·같이 나갈 요청 계산용, 운영 반영 줄에는 F)
 [ -n "$T" ] && git rev-parse -q --verify "$T^{commit}" >/dev/null || echo "확인 못 함: 운영 태그 없음(태그 패턴·fetch 확인)"
 git rev-list --count "$T"..origin/<기본 브랜치>                             # 운영에 아직 안 나간 커밋 수
 git log --format=%s "$T"..origin/<기본 브랜치> | grep -oE '<요청 번호 패턴>' | sort -u   # 같이 나갈 요청
