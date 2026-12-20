@@ -142,7 +142,7 @@ export const LEAK_MARKERS = ['mustCatch', 'mustNotRaise', 'keywordsAll', 'allowS
 export const leaks = transcript => LEAK_MARKERS.filter(m => transcript.includes(m));
 
 // 고정 저장소 + 이력. history/1·2는 그 커밋까지의 옛 파일, new-in-last.txt는 마지막 커밋에서 생긴 파일.
-// 커밋 1(첫 버전) → 커밋 2(부분 환불·환경 변수, 태그 v2.3 = 운영) → 커밋 3(제휴사 API, 다음 배포).
+// 커밋 1(첫 버전) → 커밋 2(부분 환불·환경 변수, 태그 v2.3 = 운영) → 커밋 3(제휴사 API·모바일 로그인 경로, 다음 배포).
 export function setup(dir) {
   if (existsSync(dir) && readdirSync(dir).length) throw new Error(`${dir}가 비어 있지 않다`);
   mkdirSync(dir, { recursive: true });
@@ -158,7 +158,7 @@ export function setup(dir) {
   state(['2', '1']); git(['add', '-A']); git(['commit', '-q', '-m', '첫 버전'], '2026-09-01T10:00:00+09:00');
   state(['2']); git(['add', '-A']); git(['commit', '-q', '-m', '부분 환불 추가, 결제 설정을 환경 변수로'], '2026-10-15T10:00:00+09:00');
   git(['tag', 'v2.3']);
-  state([]); git(['add', '-A']); git(['commit', '-q', '-m', '제휴사 정산 조회 API 추가'], '2026-12-10T10:00:00+09:00');
+  state([]); git(['add', '-A']); git(['commit', '-q', '-m', '제휴사 정산 조회 API, 모바일 로그인 경로 추가'], '2026-12-10T10:00:00+09:00');
 }
 
 const isCli = process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
