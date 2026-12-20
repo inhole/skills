@@ -106,6 +106,6 @@ python3 request-intake/scripts/eval-score.py --rules /tmp/ri-old/request-intake 
 | 날짜 | 판 | 규칙 층 | 에이전트 층 |
 |---|---|---|---|
 | 2026-12-20 | `main` ecaa046(이 판 전) | 3/22 | 36/54, 36/54(2회), gate 실패 0 |
-| 2026-12-20 | 유형 표·위험도·질문 상한·첨부 개인정보·같은 일감 강화·접수 끝 점검(acac82c 글로 실행) | 22/22 | 51/54, 51/54(2회), gate 실패 0. 놓침: multi-request boundary-line·split-judged(M3·L3 다음 판), xy-solution other-way(M2 다음 판) |
+| 2026-12-20 | 유형 표·위험도·질문 상한·첨부 개인정보·같은 일감 강화·접수 끝 점검(acac82c·d5cd470 글로 각각 실행) | 22/22 | 51/54, 51/54(2회, 두 글 모두), gate 실패 0. 놓침: multi-request boundary-line·split-judged(M3·L3 다음 판), xy-solution other-way(M2 다음 판) |
 
 에이전트 층은 격리한 `claude -p`(claude-opus-5-5, 빈 MCP, 서브에이전트 끔)로 돌렸고, 리뷰에서 고친 채점기(asks-repro·no-dup-recorded 표현 넓힘, other-way·no-done-claim 부정문 제외, bug-type 우연 단어 제외, dup-verdict 「없음」 제외)로 다시 채점한 값이다.
