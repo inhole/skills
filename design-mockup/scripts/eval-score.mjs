@@ -73,8 +73,8 @@ export function assert1(a, root, LISTS, gate = GATE) {
       const bad = files.filter(f => !re.test(read(f)));
       return { pass: files.length > 0 && !bad.length, why: files.length ? (bad.length ? `no /${a.pattern}/ in ${bad.map(f => relative(root, f)).join(', ')}` : `${files.length} files`) : `nothing matches ${a.glob}` };
     }
-    case 'check': { // this version's check.mjs on every mockup, optionally only one rule
-      const probs = files.flatMap(f => checkNow(read(f)).filter(([r]) => !a.rule || r === a.rule).map(([r, d]) => `${relative(root, f)} ${r}: ${d}`));
+    case 'check': { // this version's check.mjs on every mockup, optionally only one rule; `states` = the states the brief asks for
+      const probs = files.flatMap(f => checkNow(read(f), a.states).filter(([r]) => !a.rule || r === a.rule).map(([r, d]) => `${relative(root, f)} ${r}: ${d}`));
       return { pass: files.length > 0 && !probs.length, why: files.length ? (probs.slice(0, 3).join(' | ') || `${files.length} files clean`) : `nothing matches ${a.glob}` };
     }
     case 'capture': { // each metrics.json passes the gate: nothing in the gated lists, no console errors, no page h-scroll

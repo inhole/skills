@@ -77,6 +77,7 @@ if (hasEvals) { // the B2 place assertion from expected.json (skipped in a snaps
   assert.equal(ok(place), false);                                      // 「표 자리」, 「남은 자리」 in the text do not count
 }
 assert.equal(ok({ kind: 'check', glob: 'mockup-*/A.html' }), true);
+assert.equal(ok({ kind: 'check', glob: 'mockup-*/A.html', states: ['default', 'loading'] }), false); // states the brief asks for
 assert.equal(ok({ kind: 'check', rule: 'placeholder-label', glob: 'mockup-*/[A-Z].html' }), false);
 assert.equal(ok({ kind: 'absent', glob: '**/*.html' }), false);
 assert.equal(ok({ kind: 'exists', glob: 'question.md' }), false);

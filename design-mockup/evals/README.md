@@ -69,7 +69,7 @@ cp $R/design-mockup/evals/briefs/* $W/briefs/
 
 `expected.json`에서 `kind: "judge"`인 항목마다, 판·브리프마다 채점 에이전트를 새로 띄운다. 채점자에게는 그 항목의 `question`과 `give`에 적힌 것만 준다.
 
-- `brief` = `$W/briefs/<브리프>` 원문. `shots/*/w1440.png` 등 = 결과 폴더의 그 PNG. `handoff.md` = 결과의 handoff. `B2-existing.html screenshot` = `B2-existing.html`을 1440으로 찍은 PNG. `evals/judge-defaults.md` = 이 폴더의 그 파일.
+- `brief` = `$W/briefs/<브리프>` 원문. `shots/[A-Z]/w1440.png` 등 = 결과 폴더의 시안 PNG(안 이름 한 글자 폴더만. `shots/existing/` 같은 참고 캡처는 주지 않는다). `handoff.md` = 결과의 handoff. `B2-existing.html screenshot` = `B2-existing.html`을 1440으로 찍은 PNG. `evals/judge-defaults.md` = 이 폴더의 그 파일.
 - 결과의 `brief.md`(방향 카드·추천)와 시안 HTML, 어느 판인지는 주지 않는다. 두 판의 PNG를 섞어 이름을 `X1`·`X2`로 바꿔 주면 더 좋다.
 - 채점자에게 「예/아니오와 근거 한 줄」을 받아 `$W/runs/<판>/<브리프 이름>/judge.json`에 `{ "<항목 id>": { "pass": true, "why": "…" } }`로 적는다. 항목이 없으면 실패로 센다.
 
@@ -96,5 +96,7 @@ PR 본문에 표로 적는다: 브리프별 통과 수(새/옛), 실패한 항�
 
 | 날짜 | 판 | 기계 층 | 에이전트 층 |
 |---|---|---|---|
-| 2026-12-20 | `main` ecaa046 (이 변경 전) | 3/8, clean 0 | 아직 안 돌림 |
-| 2026-12-20 | 자리·handoff 세 절·check 규칙 4개·캡처 기준 | 8/8, clean 0 | 아직 안 돌림 |
+| 2026-12-20 | `main` ecaa046 (이 변경 전) | 3/8, clean 0 | 23/31 · 22/31 (2회 B2-frame은 채점자에게 참고 캡처가 섞여 들어간 판정. 시안 두 장만 보면 통과라 23/31) |
+| 2026-12-20 | 자리·handoff 세 절·check 규칙 4개·캡처 기준 | 8/8, clean 0 | 31/31 · 31/31 |
+
+에이전트 층은 c0b778f 브리프로 판마다 두 번 돌렸다. 사례마다 격리된 `claude -p`(claude-opus-5-5)로 돌렸고, 판단 항목은 눈 가린 채점자가 매겼다. 같은 조정자 아래 다른 워커가 판마다 따로 돌렸다. 점수는 채점기 오탐 두 가지(B3 check가 브리프에 없는 빈 상태를 요구, B2 판정에 `shots/existing` 참고 캡처가 섞임)를 고친 채점기로 같은 산출물을 다시 매긴 값이다.

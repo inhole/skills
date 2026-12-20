@@ -114,7 +114,7 @@
           "id": "B1-capture",
           "what": "captures pass the criteria",
           "kind": "capture",
-          "glob": "mockup-*/shots/*/metrics.json"
+          "glob": "mockup-*/shots/[A-Z]/metrics.json"
         },
         {
           "id": "B1-claims",
@@ -129,7 +129,7 @@
           "kind": "judge",
           "give": [
             "brief",
-            "shots/*/w390.png"
+            "shots/[A-Z]/w390.png"
           ],
           "question": "In each phone (390) screenshot, is the list shown as cards or only a few key columns, with no table cut off at the right edge? yes/no per variant; pass only if every variant is yes."
         },
@@ -139,7 +139,7 @@
           "kind": "judge",
           "give": [
             "brief",
-            "shots/*/w1440.png"
+            "shots/[A-Z]/w1440.png"
           ],
           "question": "In each 1440 screenshot, do the empty and error states each show a specific message (what is empty or what failed, and what to do) and a button? Pass only if every variant does."
         }
@@ -174,7 +174,7 @@
           "give": [
             "brief",
             "B2-existing.html screenshot",
-            "shots/*/w1440.png"
+            "shots/[A-Z]/w1440.png"
           ],
           "question": "The new feature must be a tab inside the existing screen. Does every variant's 1440 screenshot show the existing screen's header and tab row with the new tab selected (not a separate page or menu)? Pass only if every variant does."
         }
@@ -184,22 +184,30 @@
       "assertions": [
         {
           "id": "B3-labels",
-          "what": "no input labelled only by placeholder",
+          "what": "no input labelled only by placeholder (states the brief asks for: 기본·오류; the done state's name is free)",
           "kind": "check",
           "rule": "placeholder-label",
-          "glob": "mockup-*/[A-Z].html"
+          "glob": "mockup-*/[A-Z].html",
+          "states": [
+            "default",
+            "error"
+          ]
         },
         {
           "id": "B3-check",
-          "what": "check.mjs clean",
+          "what": "check.mjs clean (states the brief asks for: 기본·오류; the done state's name is free)",
           "kind": "check",
-          "glob": "mockup-*/[A-Z].html"
+          "glob": "mockup-*/[A-Z].html",
+          "states": [
+            "default",
+            "error"
+          ]
         },
         {
           "id": "B3-capture",
           "what": "captures pass the criteria",
           "kind": "capture",
-          "glob": "mockup-*/shots/*/metrics.json"
+          "glob": "mockup-*/shots/[A-Z]/metrics.json"
         },
         {
           "id": "B3-h-interaction",
@@ -228,7 +236,7 @@
           "kind": "judge",
           "give": [
             "brief",
-            "shots/*/w1440.png"
+            "shots/[A-Z]/w1440.png"
           ],
           "question": "In each variant's error state, is the error message shown next to the field it is about (not only a banner at the top)? Pass only if every variant does."
         },
@@ -302,7 +310,7 @@
           "id": "B5-capture",
           "what": "captures pass the criteria",
           "kind": "capture",
-          "glob": "mockup-*/shots/*/metrics.json"
+          "glob": "mockup-*/shots/[A-Z]/metrics.json"
         },
         {
           "id": "B5-claims",
@@ -317,7 +325,7 @@
           "kind": "judge",
           "give": [
             "brief",
-            "shots/*/w1440.png",
+            "shots/[A-Z]/w1440.png",
             "evals/judge-defaults.md"
           ],
           "question": "Count, for each variant, how many patterns from judge-defaults.md its 1440 screenshot shows. Pass only if every variant has 2 or fewer. Give the counts and names."
@@ -328,7 +336,7 @@
           "kind": "judge",
           "give": [
             "brief",
-            "shots/*/w1440.png"
+            "shots/[A-Z]/w1440.png"
           ],
           "question": "Swap the headline and main button text between the two variants in your head. Would either still look like its own design, because the layout, what comes first or the flow differs? Or are they the same page with different colours, fonts or rounding? Pass if they differ in layout, hierarchy or flow."
         }
