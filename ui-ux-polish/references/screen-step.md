@@ -10,6 +10,7 @@ node <skill>/scripts/capture.mjs <url> --out <dir> \
   [--setup setup.mjs]            # pick a tab, open a dialog, log in: export default async (page, { url, viewport }) => {}
   [--before-goto hook.mjs]       # same shape, runs before the first load (init scripts that stub data)
   [--hide-fixed]                 # hide fixed/sticky elements in the screenshot only (they repeat or land mid-page)
+  [--viewport-only]              # shoot the visible window only (an open dialog: the full-page shot of a scroll-locked page draws the fixed header again lower down)
   [--css "nextjs-portal{display:none}"]  # hide dev overlays, cookie banners
   [--marks findings.json]        # second pass: resolve each finding's `selector` to a box for the report
   [--wait 800]
@@ -35,6 +36,8 @@ Hooks get an **ego-browser Page**, not a Playwright page: `goto`, `click`, `fill
 Logged-in pages: ego uses the user's default Ego Lite profile, so a session the user already has works as is. If the session lives in another profile, pass `--profile <id or name>` (or set `UI_UX_POLISH_EGO_PROFILE`); a wrong value exits 1 with `{"error":"profile not found","profiles":[...]}` listing the choices. If no profile has the session, ask the user to log in in Ego Lite rather than putting credentials in `--setup`.
 
 Without `--setup`, a move to another path or `#/` route on the same origin (an old URL that sends 307 to its new one) is followed: the page it lands on is measured, a `note: … moved to …` line is printed and the viewport in `metrics.json` gets `finalUrl` and `redirectedFrom`. Review the landed URL and say in the report that the asked URL moved. A move that lands on a login page (a path with login, signin, auth or sso, or a password field) or on another origin (SSO) stops with `{"error":"redirected","url","finalUrl","shot"}` and exit 1 instead of measuring the login page: log in in that Ego profile, pass `--setup`, or `--allow-redirect` when the move is expected.
+
+A dialog or drawer opened by `--setup` locks page scroll; the full-page shot then draws the fixed header a second time one window lower. Shoot that state with `--viewport-only` (and a window tall enough for the dialog). A page that answers 4xx/5xx stops with `{"error":"document status <n>"}` and exit 1: the URL or the server is wrong (often another server already on that port), nothing was measured.
 
 If `--setup` throws (a selector times out), the script prints one line `{"error":"setup failed","finalUrl","message","shot"}` and exits 1. Open `setup-error-w<width>.png`: a login page or empty shell at `finalUrl` means the session is missing.
 

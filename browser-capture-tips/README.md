@@ -27,7 +27,7 @@ ego-browser로 화면 확인·QA·전후 캡처를 할 때. ego-browser 캡처�
 
 - `SKILL.md`: 찍는 순서, 결정표, 1–6절, 보고 한 줄.
 - `references/`: `zoom-profile.md`(배율 프로필), `long-capture.md`(긴 캡처·앱 셸·멈춤), `element-capture.md`, `masking.md`(가림 코드·규칙), `dynamic-content.md`, `interaction-pitfalls.md`, `verified.md`(본문 규칙의 확인 기록).
-- `scripts/`: 페이지 안에서 돌리는 `ready.js`·`freeze.js`·`mask.js`, 찍은 뒤 확인 `check-shot.mjs`, evals 채점 `eval-check.mjs`, `selftest.mjs`(`node scripts/selftest.mjs`, `--ego`면 기계 evals까지).
+- `scripts/`: 페이지 안에서 돌리는 `ready.js`·`freeze.js`·`mask.js`, 찍은 뒤 확인 `check-shot.mjs`, 라운드마다 로그인 계정이 첫 라운드와 같은지 보는 `account.mjs`, evals 채점 `eval-check.mjs`, `selftest.mjs`(`node scripts/selftest.mjs`, `--ego`면 기계 evals까지).
 - `evals/`: 함정을 심은 고정 화면과 정답, 옛 스킬과 비교하는 방법(`evals/README.md`).
 
 CDP `Page.captureScreenshot`의 `fromSurface`·`captureBeyondViewport`는 실험 기능이라 Ego Lite 버전에 따라 달라질 수 있다. 그 기능을 쓰는 안내 줄에는 확인한 날짜를 붙여 둔다.

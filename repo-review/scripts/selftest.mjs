@@ -269,6 +269,19 @@ const old = good.replace(/^- H9 .*\n- M4 .*\n/m, '- [ ] **H9. 예전 지적** �
 const ro2 = checkReport(old).problems;
 for (const want of ['못 본 범위: 영역 × 관점 표', '기록: 읽기만', '「깨는 가정」'])
   assert.ok(ro2.some(p => p.includes(want)), `${want}: ${ro2}`);
+// #135: 제목에 별표(`/api/*`)가 든 지적도 세고 칸을 검사한다. 형식이 틀린 체크박스 줄은 못 센 수로 알린다.
+const star = good.replace('**H1. 남의 주문을 본다**', '**H1. `/api/*` 경로에서 남의 주문을 본다**');
+assert.deepEqual(checkReport(star), { findings: 2, problems: [] });
+assert.ok(checkReport(star.replace('  - 크기: 0.5일\n', '')).problems.some(p => p.startsWith('H1:') && p.includes('크기')), 'starred title still checked');
+assert.ok(checkReport(good.replace('**H1. 남의 주문을 본다**', 'H1. 남의 주문을 본다')).problems.some(p => p.includes('체크박스 2줄 중 지적으로 센 것 1개')));
+// #134: 스킬 문서가 가리키는 references 파일이 모두 있다(references/x.md, references 안에서는 x.md로도 가리킴).
+const SKILL_DIR = join(HERE, '..'), refFiles = readdirSync(join(SKILL_DIR, 'references'));
+for (const f of ['SKILL.md', 'README.md', ...refFiles.map(r => join('references', r))]) {
+  const t = readFileSync(join(SKILL_DIR, f), 'utf8');
+  const named = [...t.matchAll(/references\/([\w-]+\.md)/g)].map(m => m[1]);
+  if (f.startsWith('references')) named.push(...[...t.matchAll(/(?<![\w/.-])([a-z][\w-]*\.md)\b/g)].map(m => m[1]).filter(n => !/^(local|report|inbox)\.md$/.test(n)));
+  for (const n of named) assert.ok(refFiles.includes(n), `${f} points to references/${n}, which does not exist`);
+}
 writeFileSync(join(tmp, 'r.md'), bad);
 assert.equal(spawnSync('node', [join(HERE, 'check-report.mjs'), join(tmp, 'r.md')]).status, 1);
 

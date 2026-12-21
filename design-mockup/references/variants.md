@@ -42,12 +42,12 @@ kill $SRV
 - brief의 「누가·기기」에 태블릿이 있으면 `--viewports`에 `768x600`을 더한다(Material의 중간 창 크기 600–839).
 
 - 창 높이는 600으로 둔다. 캡처는 전체 페이지라 내용만큼 길어지고, 내용이 창보다 짧으면 아래가 빈 여백으로 찍혀 canvas가 「잘린 캡처 의심」을 낸다. 그래서 시안에 `vh`·`dvh`·`svh` 단위를 쓰지 않는다(`check.mjs` `vh`).
-- 통과 기준(capture 출력 한 줄씩): `contrast fails 0`, `page h-scroll false`(320 포함), `console 0`, `broken img 0`, `focus 0`(1440, 초점 보임·가림), `form 0`(placeholder만 있는 입력·연결 안 된 라벨 등), `clipped`는 `metrics.json`의 `clipped[].kind`가 `ellipsis`·`line-clamp`(의도한 말줄임)인 것만 남아야 한다. `scroll-x`(숨은 가로 스크롤)·`clipped-x`·`clipped-y`·`text-overflows-box`는 고친다. 실패면 시안을 고치고 다시 찍는다.
+- 통과 기준(capture 출력 한 줄씩): `contrast fails 0`, `page h-scroll false`(320 포함), `console 0`, `broken img 0`, `focus 0`(1440, 초점 보임·가림), `form 0`(placeholder만 있는 입력·연결 안 된 라벨 등), `clipped`는 `metrics.json`의 `clipped[].kind`가 `ellipsis`·`line-clamp`(의도한 말줄임)인 것만 남아야 한다. `scroll-x`(숨은 가로 스크롤)·`clipped-x`·`clipped-y`·`text-overflows-box`는 고친다. 실패면 시안을 고치고 다시 찍는다. 출력 통과에 더해 w390 그림이 반복 조각이 아니어야 통과다(`check-shot.mjs --bands` 또는 눈으로).
 - `focus`가 `no-indicator`면 그 요소의 `outline: none`을 지우거나 토큰 색의 초점 테두리를 그린다. `form`이 `required-unmarked`면 필수 칸 중 표시가 빠진 칸이 있다는 뜻이니 라벨 글자에 `*`나 「필수」를 넣는다(CSS `::after` 별표는 측정이 못 읽으니 쓰지 않는다).
-- 대비 쌍만 따로 볼 때는 `node "$UX/contrast.mjs" '#59636e' '#ffffff'`(`#`를 붙인 hex만 받는다. 셸이 `#`를 주석으로 읽지 않게 따옴표로 감싼다. rgb는 hex로 바꿔서).
+- 대비 쌍만 따로 볼 때는 `node "$UX/contrast.mjs" '#59636e' '#ffffff'`(hex만 받는다. `#`는 있어도 없어도 되지만, 붙이면 셸이 따옴표 없는 `#`를 주석으로 읽어 인자가 사라지니 따옴표로 감싼다. `rgb(...)`는 hex로 바꿔서. hex가 아니면 종료 2).
 - `small targets`는 시안에서는 참고만(구현 때 컴포넌트 크기를 따른다).
 - 종료 3(ego-browser 없음)이면 ego-browser 스킬로 같은 주소를 1440·390에서 전체 화면 캡처하고, 대비는 토큰 쌍을 `contrast.mjs`로 확인한다. 보고에 「측정 없이 캡처만」이라고 적는다.
-- `shots/*/w1440.png`는 안마다 한 장 직접 본다. 390은 숫자가 이상하거나 표가 있을 때 본다.
+- `shots/*/w1440.png`와 `w390.png`는 안마다 직접 본다. capture 출력이 모두 통과여도 전체 캡처가 첫 화면(창 높이만큼)을 세로로 반복해 이어 붙인 그림일 수 있고, 출력 숫자로는 드러나지 않는다(위 반복 조각 확인과 함께).
 - 카드 주장 확인: 캡처를 보며 카드에 적은 「첫 화면」(먼저 보이는 것)과 「주 작업 N번」이 1440·390에서 실제로 맞는지 본다. 비교판 메모에 「카드대로」 또는 「다름: <무엇이>」를 적는다. 다르면 카드를 고치거나 시안을 고친다.
 
 ## 4. 비교판 (artifact canvas)
@@ -74,7 +74,7 @@ artifact 스킬의 `kinds/canvas/reference.md` 흐름(렌더 → 업로드 → b
 python3 "$S/../artifact/render.py" canvas "$M/canvas/data.json" --canvas-out "$M/canvas/out"
 ```
 
-- 경고 「잘린·빈 캡처 의심」은 0이어야 한다. 나오면 그 안을 다시 찍는다.
+- 경고 「잘린·빈 캡처 의심」은 0이어야 한다. 나오면 그 안을 다시 찍는다. 예외: 휴대폰 위주 화면을 1440에서 가운데 좁은 단(`max-width` 가운데 정렬)으로 그려 좌우가 원래 한 색 여백이면 다시 찍지 않고, 그 판 메모에 「1440 좌우 여백은 의도(가운데 단 N px)」를 적고 넘어간다(artifact canvas reference의 「원래 여백이면 그대로」와 같은 기준). 캡처가 정말 잘렸는지는 그림을 열어 본다.
 - canvas 산출물(`canvas/out`의 `.dc.html`·이미지)은 열지 않고 렌더 출력으로 판단한다.
 - Artifact 도구가 없으면(Codex) 렌더까지 하고, 캡처 경로와 방향 카드 표로 고르게 한다.
 - 고친 안·섞은 안은 앞선 파일을 덮어쓰지 않고 새 파일로 둔다(`A2.html`, `AB.html`, 캡처는 `shots/A2/`). owner가 앞선 안으로 돌아갈 수 있어야 한다. 요구가 바뀌어 고치는 것이면 시안보다 `brief.md`를 먼저 고친다(시안이 아니라 brief가 원본).

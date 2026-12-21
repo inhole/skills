@@ -140,4 +140,11 @@ assert.deepEqual(compare([R(true, true, false, true), R(true, true, false, false
   ['변별', '변별 못 함', '변별 못 함', '퇴보']);
 rmSync(run, { recursive: true, force: true });
 
+// capture steps in variants.md keep the fixes for #131 (free port + curl check), #132 (look at w390, repeat bands) and #133 (centred column margin)
+const variants = readFileSync(join(HERE, '..', 'references', 'variants.md'), 'utf8');
+assert.ok(!/http\.server\s+\d{2,5}\b/.test(variants) && /s\.bind\(\("127\.0\.0\.1", 0\)\)/.test(variants), '§3 picks a free port, not a fixed one');
+assert.ok(/curl -s "http:\/\/127\.0\.0\.1:\$P\/A\.html" \| sed -n 2p/.test(variants), '§3 checks with curl that the server shows this folder');
+assert.ok(/w390\.png`는 안마다 직접 본다/.test(variants) && /check-shot\.mjs" [^\n]*--bands/.test(variants), '§3 looks at w390 and checks repeated bands');
+assert.ok(/가운데 좁은 단[^\n]*메모에/.test(variants), '§4 says what to do with an intended centred-column margin');
+
 console.log('selftest ok');

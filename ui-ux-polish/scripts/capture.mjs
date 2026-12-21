@@ -2,7 +2,7 @@
 // Screen step: open a running page in ego-browser at several widths, measure what code review cannot see, take screenshots.
 // Usage: node capture.mjs <url> --out <dir> [--viewports 1440x900,390x844] [--setup setup.mjs]
 //          [--marks findings.json] [--css "<extra css>"] [--wait 800] [--settle-ms 0] [--before-goto hook.mjs] [--hide-fixed]
-//          [--profile <ego profile id or name>] [--allow-redirect] [--tabs 40] [--reflow] [--fail <url part>[=500|empty|<status>|<json>]]...
+//          [--profile <ego profile id or name>] [--allow-redirect] [--tabs 40] [--reflow] [--viewport-only] [--fail <url part>[=500|empty|<status>|<json>]]...
 // Pages see prefers-reduced-motion: reduce; --settle-ms waits longer for JS animations (charts) before measuring and shooting.
 // Keyboard walk: on desktop widths (over 480) it presses Tab up to --tabs times (0 = off) and records focus order, missing focus indicators
 // and bars covering the focused element (metrics.json `focus`). Layout shift while loading is always recorded (`cls`).
@@ -17,7 +17,9 @@
 // Every viewport also gets `names` (accessibility tree: unnamed and same-name controls), `chromeIssues` (Chrome's own Issues panel)
 // and `unchecked` (checks that could not run: axe missing, --fail that caught nothing, a keyboard walk that never reached the page).
 // Each line prints png (image px), doc (document CSS px), vp (layout width) and scale (devicePixelRatio) so a mismatch shows.
-// Writes <dir>/w<width>.png (full page, deviceScaleFactor 1 so 1 image px = 1 CSS px) and <dir>/metrics.json.
+// --viewport-only shoots only the visible window, not the full page: use it when --setup opened a dialog (a scroll-locked page
+// shot full-length draws the fixed header again one window lower).
+// Writes <dir>/w<width>.png (full page unless --viewport-only, deviceScaleFactor 1 so 1 image px = 1 CSS px) and <dir>/metrics.json.
 // Hooks (--setup, --before-goto) export default async (page, { url, viewport }) => {}; `page` is an ego-browser Page, not Playwright.
 // Exit 3 = ego-browser missing or not reachable: the caller skips the screen step and says so.
 // Per-site browser zoom in the ego profile is cancelled per capture (note line); exit 4 = it could not be, screenshots are not at the asked width.
@@ -41,7 +43,7 @@ const opt = (name, dflt) => { const i = args.indexOf(name); return i < 0 ? dflt 
 const url = args[0];
 const out = opt('--out');
 if (!url || url.startsWith('--') || !out) {
-  console.error('usage: node capture.mjs <url> --out <dir> [--viewports 1440x900,390x844] [--setup f.mjs] [--marks findings.json] [--css "..."] [--wait ms] [--settle-ms ms] [--before-goto f.mjs] [--hide-fixed] [--profile id|name] [--allow-redirect] [--tabs n] [--reflow] [--fail <url part>[=500|empty|<status>|<json>]]...');
+  console.error('usage: node capture.mjs <url> --out <dir> [--viewports 1440x900,390x844] [--setup f.mjs] [--marks findings.json] [--css "..."] [--wait ms] [--settle-ms ms] [--before-goto f.mjs] [--hide-fixed] [--profile id|name] [--allow-redirect] [--tabs n] [--reflow] [--viewport-only] [--fail <url part>[=500|empty|<status>|<json>]]...');
   process.exit(2);
 }
 
@@ -74,6 +76,7 @@ const cfg = {
     .filter((v, i, all) => all.findIndex(x => x.width === v.width) === i), // a width given twice is captured once
   tabs: Number(opt('--tabs', '40')),
   reflow: args.includes('--reflow'),
+  viewportOnly: args.includes('--viewport-only'),
   setup: hookUrl('--setup'),
   beforeGoto: hookUrl('--before-goto'),
   hideFixed: args.includes('--hide-fixed'),
@@ -192,8 +195,10 @@ try {
     if (nav > 0) ev = ev.slice(nav);
     const urls = new Map(ev.filter(e => e.method === 'Network.requestWillBeSent').map(e => [e.params.requestId, e.params.request.url]));
     const consoleLog = [], network = [], aborted = [], issues = new Map();
+    let docStatus = 0;
     for (const e of ev) {
       const p = e.params;
+      if (e.method === 'Network.responseReceived' && p.type === 'Document' && p.frameId === main) docStatus = p.response.status;
       if (e.method === 'Runtime.consoleAPICalled' && /^(error|warning|assert)$/.test(p.type)) consoleLog.push({ type: p.type === 'warning' ? 'warning' : 'error', text: p.args.map(a => a.value ?? a.description ?? '').join(' ').slice(0, 300) });
       if (e.method === 'Runtime.exceptionThrown') consoleLog.push({ type: 'pageerror', text: String(p.exceptionDetails.exception?.description ?? p.exceptionDetails.text).slice(0, 300) });
       // ERR_ABORTED / canceled is a request the page itself cancelled (React StrictMode double fetch, navigation): noise, kept apart.
@@ -205,6 +210,8 @@ try {
       }
     }
     const chromeIssues = [...issues.values()].slice(0, 20);
+    // The page itself answered 4xx/5xx (a static server on a port another job already holds serves its own folder): never a pass.
+    if (docStatus >= 400) throw Object.assign(new Error('document status'), { report: { error: 'document status ' + docStatus, viewport: vp.width, url: C.url, finalUrl: await page.url(), message: 'the page answered ' + docStatus + ': check the server and the URL (another server on that port?)' } });
 
     const shot = 'w' + vp.width + '.png';
     // Fixed/sticky bars repeat or land mid-page in a full-page shot; hide them only for the picture (measured above).
@@ -212,7 +219,7 @@ try {
     // Raw CDP, not page.screenshot: fullPage under a device-metrics override times out in Ego Lite (2026-12-18), and with browser zoom
     // page.screenshot scales by the 1/zoom device scale (image px ≠ CSS px). CDP draws 1:1 at scale 1 but sizes the clip ×1/zoom, so pass doc × zoom.
     const doc = await page.evaluate(() => ({ w: document.documentElement.scrollWidth, h: document.documentElement.scrollHeight }));
-    const req = { format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width: Math.round(doc.w * zoom), height: Math.round(doc.h * zoom), scale: 1 } };
+    const req = C.viewportOnly ? { format: 'png' } : { format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width: Math.round(doc.w * zoom), height: Math.round(doc.h * zoom), scale: 1 } };
     // About every other capture under emulation times out once (no frame in 15 s); the next try draws.
     const { data } = await page.cdp('Page.captureScreenshot', req).catch(() => page.cdp('Page.bringToFront').then(() => page.cdp('Page.captureScreenshot', req)));
     fs.writeFileSync(C.out + '/' + shot, Buffer.from(data, 'base64'));
