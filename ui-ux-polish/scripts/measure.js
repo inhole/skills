@@ -258,8 +258,9 @@ function measure(markList = [], mode, extra) {
     if (!line || line.left < b.right - 1 || line.left - b.right > 24) continue; // the text right after it on the same row
     // Text of several lines beside it (avatar + name and email): centre on the whole block, not its first line.
     const nb = n.nodeType === 1 ? n.getBoundingClientRect() : null;
-    const t = nb && el.localName === 'img' && nb.height > (line.bottom - line.top) * 1.8 ? nb : line; // an avatar centres on the block, an icon or badge on the first line
-    const dy = Math.round((t.top + t.bottom) / 2 - (b.top + b.bottom) / 2);
+    // An icon may centre on the first line or on the whole block (name + description): either is aligned, report the nearer miss.
+    const mid = r => Math.round((r.top + r.bottom) / 2 - (b.top + b.bottom) / 2);
+    const dy = nb && nb.height > (line.bottom - line.top) * 1.8 ? [mid(line), mid(nb)].sort((x, y) => Math.abs(x) - Math.abs(y))[0] : mid(line);
     if (Math.abs(dy) > TOL && Math.abs(dy) < b.height) add({ kind: 'badge-text', selector: sel(el), text: text(n.nodeType === 1 ? n : el.parentElement), dy, box: box(el) });
   }
   const RADIO = 'input[type=radio],[role=radio]', choiceGroups = new Map();

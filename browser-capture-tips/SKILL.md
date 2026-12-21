@@ -11,6 +11,9 @@ ego-browser 원본 스킬과 함께 읽는다. `<스킬>`은 이 폴더의 절�
 
 한 라운드(`ego-browser nodejs` 한 번)에 이어서 한다.
 
+- **계정 고정(라운드마다)**: 로그인 화면이면 시작 전에 프로필·계정을 정하고, 라운드마다 로그인 표시(머리의 이름·아이디)를 읽어 `scripts/account.mjs`로 첫 라운드 값과 맞춘다. 「계정 바뀜」이면 찍지 말고 멈춰 사용자에게 알린다(같은 프로필을 다른 사람이 함께 쓰면 라운드 사이에 계정이 바뀐다).
+  `const { checkAccount } = await import("file://<스킬>/scripts/account.mjs"); const a = checkAccount("/abs/<결과 폴더>/account.json", await page.evaluate(s => document.querySelector(s)?.innerText.trim() ?? null, "<계정 표시 선택자>")); if (!a.ok) throw new Error(a.message);`
+
 0. **탭 확인**: `document.visibilityState`가 `hidden`일 때만 `page.cdp("Page.bringToFront")` 하고, 그래도 `hidden`이면 「창이 가려짐」으로 보고하고 멈춘다(숨겨진 탭은 프레임을 그리지 않아 캡처가 멈춘다).
 1. **폭 맞추기**: 에뮬레이션으로 맞추고 `innerWidth`를 확인한다(1절, 휴대폰 3절).
 2. **안정화**: 페이지를 연 뒤 CSS 움직임을 얼린다(2절).
@@ -22,11 +25,12 @@ ego-browser 원본 스킬과 함께 읽는다. `<스킬>`은 이 폴더의 절�
 |---|---|
 | `devicePixelRatio`가 1 아님, 그림이 1600·2250 폭, 타일 그림 | `references/zoom-profile.md` |
 | 휴대폰 폭이 다음 라운드에서 데스크톱 폭으로 찍힘 | 3절 |
-| 긴 페이지·16384px 넘음·fullPage 반복·시간 초과, 앱 셸, `PageUnresponsiveError` | `references/long-capture.md` |
+| 긴 페이지·16384px 넘음·fullPage 반복·시간 초과, 앱 셸, `PageUnresponsiveError`(다이얼로그 연 뒤 포함), 라운드가 호출 도구 시간 제한(600초 등)에 걸림 | `references/long-capture.md` |
 | 선택 칸이 안 열림, time 입력, 작업 공간 이름, 터치 탭 | `references/interaction-pitfalls.md` |
 | 빈 그림·흰 그림·위 일부만 그려짐 | 4절, `references/zoom-profile.md` 「raw CDP」 |
 | 운영 화면의 이름·전화·이메일, 다른 출처 iframe | 6절, `references/masking.md` |
-| 시계·캐러셀·쿠키 배너로 전후가 달라짐 | `references/dynamic-content.md` |
+| 시계·캐러셀·자동 넘김 띠·쿠키 배너로 전후가 달라지거나 두 장이 섞여 찍힘 | `references/dynamic-content.md` |
+| 점검 사이에 로그인 계정이 바뀜(같은 프로필을 다른 사람이 씀) | 「찍는 순서」 계정 고정 |
 
 ## 1. 폭 맞추기와 캡처 여백
 
@@ -57,6 +61,7 @@ await page.screenshot({ path: "/abs/shot.png" });
 
 - `freeze.js`는 CSS 애니메이션·전환·커서·스크롤바를 끈다. JS 애니메이션은 못 끄니 준비 확인도 한다. 움직임 자체를 보이는 캡처는 얼리지 않는다.
 - `ready.js`는 웹 글꼴, 이미지(지연 이미지는 `eager`로 바꿔 창 밖까지), 창 안의 `aria-busy`·스켈레톤·스피너, 열린 창·메뉴·툴팁의 애니메이션 끝과 불투명도 1, 숨겨진 탭을 본다. 긴 캡처도 창을 키우기 전에 한 번이면 된다(스크롤 때 스크립트가 넣는 이미지는 예외, `references/long-capture.md`).
+- **자동으로 넘어가는 띠(캐러셀·배너)는 찍기 전에 멈춘다**(멈춤 단추, 또는 띠에 `pointerover`·`mouseenter`를 보내 넘김을 멈춤). 투명도 전환 중에도 계산된 `opacity`는 목표값 1로 보여 준비 확인을 통과하고, 캡처가 수 초 걸리면 다음 넘김과 겹쳐 두 장이 섞인다(`references/dynamic-content.md`).
 - 10초 안에 안 끝나면(회전 배너, 영상) 그대로 찍고 `waiting`을 보고한다. 의심되면 두 장 찍어 `check-shot.mjs a.png --same b.png`.
 - 툴팁은 `hover()` → 대기 → 캡처를 이어서 한다(다른 곳을 누르면 닫힘).
 
@@ -65,6 +70,7 @@ await page.screenshot({ path: "/abs/shot.png" });
 라운드가 바뀌면 에뮬레이션이 풀린다. 폭 설정(`width: 390, height: 844, deviceScaleFactor: 1, mobile: true`) → 동작 → 대기 → `innerWidth`가 390인지 확인 → 캡처를 한 라운드에 넣는다. 설정 뒤 스냅샷을 새로 떠서 ref를 쓴다.
 
 - 배율 프로필이어도 휴대폰 폭은 환산 없이 390·dsf 1로 맞춘다(환산하면 312).
+- 배율 프로필에서 `mobile: true` 390으로 맞춘 뒤 `page.click`·좌표 클릭·`Input.dispatchTouchEvent` 탭이 펼침 항목을 못 누르면, `mobile: false`·폭 `390×배율`·`deviceScaleFactor 1/배율`로 맞춘다. `innerWidth` 390에서 마우스 클릭이 됐다(80% 프로필, 2026-12-20 보고 기준). 눌러서 잠깐만 보이는 상태(깜빡임)는 `Page.startScreencast` 프레임(`Page.screencastFrame`)으로 잡는다.
 - 긴 페이지는 `fullPage`(첫 화면 반복) 대신 창 높이를 문서 높이로, 앱 셸은 가장 긴 스크롤 칸 높이로 키워 찍는다: `references/long-capture.md`.
 
 ## 4. 찍은 뒤 확인과 보고
@@ -88,6 +94,9 @@ NG면 원인을 고쳐 다시 찍는다(폭 → 1·3절, 빈 그림 → 대상�
 Radix 선택 칸·탭(`pointerdown` 뒤 `click`), 실패 뒤 같은 이름 `createTaskSpace`, React time 입력 `fill`, 휴대폰 터치 탭은 `references/interaction-pitfalls.md`.
 
 - **DOM을 고친 뒤 React 동작(클릭 등)을 이어 하면 창이 멈춘다.** 동작 전부 → DOM 고치기(시안 수정·6절 가림) → 바로 캡처.
+- **긴 라운드 스크립트는 표준 입력으로 넘긴다**: `ego-browser nodejs < round.js`. 파일 경로를 인자로 주면 `SyntaxError(Invalid regular expression flags)`가 났다.
+- **셸 환경 변수는 라운드 안 `process.env`에 들어오지 않는다**(`PHASE=after ego-browser nodejs …`가 안 먹어 전후 그림이 같은 이름으로 덮어써짐). 라운드마다 바뀌는 값(전후 이름·URL)은 스크립트에 직접 쓰거나 `sed`로 바꿔 넘긴다.
+- **그림 후처리(`magick`·`sips`)는 라운드 밖 셸에서 한다.** 라운드 안에서 `child_process.execSync`로 부르면 `ERR_UNKNOWN_ENCODING(buffer)`로 라운드가 죽었다.
 
 ## 6. 개인정보 가림
 

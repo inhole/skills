@@ -1,0 +1,6 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>계정 표시</title>
+<style>body{margin:0;font:16px/1.4 sans-serif}header{display:flex;justify-content:space-between;padding:12px 24px;border-bottom:1px solid #ddd}</style>
+<!-- 같은 프로필을 다른 사람이 쓰면 라운드 사이에 로그인 계정이 바뀐다: selftest --ego가 둘째 라운드 전에 저장값을 바꿔 흉내 낸다 -->
+<header><b>관리</b><span id="who"></span></header>
+<main style="padding:24px">목록</main>
+<script>document.getElementById('who').textContent = localStorage.getItem('eval-user') || '시험 사용자 A';</script>

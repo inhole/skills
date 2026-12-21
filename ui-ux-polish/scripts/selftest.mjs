@@ -56,6 +56,10 @@ writeFileSync(join(spaced, 'b.json'), JSON.stringify(before));
 const viaLink = spawnSync('node', [join(linked, 'metrics-diff.mjs'), join(spaced, 'b.json'), join(spaced, 'b.json')], { encoding: 'utf8' });
 assert.ok(viaLink.status === 0 && viaLink.stdout.startsWith('변화 없음'), `metrics-diff via symlink + spaces: ${viaLink.stdout}${viaLink.stderr}`);
 assert.match(spawnSync('node', [join(linked, 'contrast.mjs'), '#000', '#fff'], { encoding: 'utf8' }).stdout, /21\.00:1/);
+// #126: hex without # works; rgb() or a name is exit 2 with a message, not NaN and exit 0
+assert.match(spawnSync('node', [join(HERE, 'contrast.mjs'), '1f2328', 'ffffff'], { encoding: 'utf8' }).stdout, /1f2328 on ffffff: 15\.\d\d:1/);
+const rgbIn = spawnSync('node', [join(HERE, 'contrast.mjs'), 'rgb(0,0,0)', '#fff'], { encoding: 'utf8' });
+assert.ok(rgbIn.status === 2 && /not a hex colour: rgb/.test(rgbIn.stderr), rgbIn.stdout + rgbIn.stderr);
 const missing = spawnSync('node', [join(HERE, 'metrics-diff.mjs'), join(spaced, 'nope.json'), join(spaced, 'b.json')], { encoding: 'utf8' });
 assert.ok(missing.status === 1 && /cannot read .*sp ace\/nope\.json/.test(missing.stderr) && !missing.stderr.includes('    at '), missing.stderr);
 writeFileSync(join(spaced, 'x.json'), '{}');
@@ -210,6 +214,7 @@ if (process.argv.includes('--ego')) {
 <div style="padding:0 12px"><div id="cap-ok">2 campaigns</div><table style="border-collapse:collapse;margin-left:-12px"><thead><tr><th style="padding:4px 12px;text-align:left">Name</th></tr></thead></table></div>
 <div style="display:flex;align-items:flex-start;gap:8px"><span id="badge-bad" style="display:inline-block;width:28px;height:28px;border-radius:50%;background:#333;color:#fff;text-align:center;line-height:28px">1</span><h3 style="margin:0;font-size:16px;line-height:16px">Basic info</h3></div>
 <div style="display:flex;align-items:center;gap:8px"><span id="badge-ok" style="display:inline-block;width:28px;height:28px;border-radius:50%;background:#333;color:#fff;text-align:center;line-height:28px">2</span><h3 style="margin:0;font-size:16px;line-height:16px">Schedule</h3></div>
+<div style="display:flex;align-items:center;gap:8px"><span id="badge-two" style="display:inline-block;width:36px;height:36px;border-radius:50%;background:#333"></span><div><div style="font-weight:700;line-height:20px">Sync</div><div style="color:#555;line-height:20px">Every hour</div></div></div>
 <ul style="list-style:none;padding:0"><li style="display:flex;align-items:center;gap:8px"><img alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" style="width:40px;height:40px;background:#ccc"><div><div>Kim</div><div>kim@example.test</div></div></li></ul>
 <ul class="pg" style="display:flex;list-style:none;padding:0"><li style="cursor:pointer"><a href="#p1" style="display:block;padding:12px">1</a></li><li style="cursor:pointer"><a href="#p2" style="display:block;padding:12px">2</a></li></ul>
 <form><div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;width:360px"><input aria-label="Title"><input aria-label="Code"></div>
@@ -223,6 +228,7 @@ const ac = new AbortController(); fetch('/slow', { signal: ac.signal }).catch(()
     if (req.url === '/private') { res.statusCode = 302; res.setHeader('location', '/login'); return res.end(); }
     if (req.url === '/old') { res.statusCode = 307; res.setHeader('location', '/'); return res.end(); }
     if (req.url === '/away') { res.statusCode = 307; res.setHeader('location', other + '/'); return res.end(); }
+    if (req.url === '/gone') { res.statusCode = 404; res.setHeader('content-type', 'text/html'); return res.end('<h1>Not Found</h1>'); } // a static server's own 404 page has a body
     if (req.url === '/login') { res.setHeader('content-type', 'text/html'); return res.end('<form>Sign in</form>'); }
     if (req.url === '/') { res.setHeader('content-type', 'text/html'); return res.end(page); }
     // App shell (inner scroller) and an iframe with several buttons: the keyboard walk must not report a jump or a trap.
@@ -276,6 +282,13 @@ const ac = new AbortController(); fetch('/slow', { signal: ac.signal }).catch(()
     assert.equal(moved.status, 1, moved.stdout + moved.stderr);
     const mv = JSON.parse(moved.stdout.trim().split('\n').pop());
     assert.ok(mv.error === 'redirected' && mv.finalUrl.endsWith('/login') && existsSync(mv.shot), moved.stdout);
+    // #131: a 404 page (another server on the port, a wrong path) is exit 1, never a measured pass
+    const gone = await run(['--out', join(tmp, 'gone'), '--viewports', '390x844', '--wait', '0'], url + 'gone');
+    assert.ok(gone.status === 1 && /document status 404/.test(gone.stdout), '404 document fails: ' + gone.stdout + gone.stderr);
+    // #137: --viewport-only shoots the window, not the full page
+    const vo = await run(['--out', join(tmp, 'vo'), '--viewports', '390x300', '--wait', '0', '--tabs', '0', '--viewport-only']);
+    assert.equal(vo.status, 0, vo.stdout + vo.stderr);
+    assert.equal(readFileSync(join(tmp, 'vo', 'w390.png')).readUInt32BE(20), 300, '--viewport-only picture is the window height');
     const follow = await run(['--out', join(tmp, 'follow'), '--viewports', '390x844', '--wait', '0'], url + 'old');
     assert.equal(follow.status, 0, follow.stdout + follow.stderr);
     const fv = JSON.parse(readFileSync(join(tmp, 'follow', 'metrics.json'), 'utf8')).viewports[0];

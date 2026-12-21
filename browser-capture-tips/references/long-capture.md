@@ -59,8 +59,23 @@
   - 2026-12-20 Ego Lite 실측: 같은 작업 공간에서 뒤에 있는 탭도 `visible`이고 `requestAnimationFrame`이 돌았다. CDP `Browser.setWindowBounds`로 창을 최소화해도 적용되지 않아 `hidden`을 만들지 못했다. 캡처 시간은 같은 탭에서 0.06–8.2초로 들쭉날쭉했다(뒤 탭·앞 탭 모두). `Emulation.setFocusEmulationEnabled`는 `visible` 탭에서는 차이를 확인하지 못해 넣지 않았다.
 - **캡처가 멈추면 한 번 다시 찍는다.** 에뮬레이션을 건 뒤 `screenshot()`이 가끔 `PageUnresponsiveError`(15초 안에 프레임 없음)로 실패한다(390에서 화면·clip 캡처를 번갈아 찍으면 두 번에 한 번꼴). 같은 라운드에서 같은 옵션으로 한 번 다시 찍으면 찍혔다. 두 번째도 실패하면 페이지 상태를 보고 멈춘다. CDP `Page.captureScreenshot`도 같다(2026-12-18: 실패·성공이 번갈아 나왔고, 실패 뒤 `Page.bringToFront` 하고 다시 찍으면 8번 모두 찍힘).
   - **옆 시트·다이얼로그를 연 뒤 멈추면 에뮬레이션을 풀고 찍는다.** 1440 에뮬레이션 중 목록 행을 눌러 옆 시트(상세 패널)를 열자 `screenshot`이 `PageUnresponsiveError`로 멈췄고, `bringToFront` 뒤 재시도·raw CDP `Page.captureScreenshot`도 시간 초과였다(2026-12-19 스킬 피드백 보고 기준). 이때는 `Emulation.clearDeviceMetricsOverride`로 풀고 페이지를 다시 열어(그 시트까지 다시 열고) 실제 창 폭으로 찍는다. 보고에 「에뮬레이션 없이 창 폭 N으로 찍음」이라고 적는다.
+  - **다이얼로그(확인 창)를 연 뒤 `page.screenshot`이 `PageUnresponsiveError`로 멈추면** 에뮬레이션이 없어도 CDP `Page.captureScreenshot`(`format: "jpeg"`)을 먼저 쓰고, 실패하면 `Page.bringToFront` 뒤 한 번 다시 찍는다(2026-12-20 보고 기준, 관리자형 웹 1440). 그래도 안 되면 위 줄대로 에뮬레이션을 풀고 찍는다.
+  - **창이 다른 화면 위에 최대화돼 있으면 시간 초과가 이어진다.** `requestAnimationFrame`이 돌고 `visibilityState`가 `visible`이어도 에뮬레이션 뒤 `Page.captureScreenshot`이 계속 시간 초과였고, 작업 공간을 새로 만들어도 같았다(2026-12-21 보고 기준). 창 상태를 `normal`로 풀면 찍혔다. 재시도 래퍼에 넣어 둔다:
+    ```js
+    const shoot = async (req) => {
+      for (let i = 0; i < 3; i++) {
+        try { return (await page.cdp("Page.captureScreenshot", req)).data; }
+        catch (e) {
+          if (i === 0) await page.cdp("Page.bringToFront").catch(() => {});
+          else { const { windowId } = await page.cdp("Browser.getWindowForTarget"); await page.cdp("Browser.setWindowBounds", { windowId, bounds: { windowState: "normal" } }).catch(() => {}); }
+        }
+      }
+      throw new Error("캡처 시간 초과 3회: 페이지 상태를 보고 멈춘다");
+    };
+    ```
 - **에뮬레이션 뒤 `fullPage`가 매번 시간 초과면 CDP로 찍는다.** (`fullPage`는 환경에 따라 창 높이만 찍거나, 첫 화면 조각을 반복하거나, 시간 초과로 실패한다. 어느 쪽이든 긴 캡처는 창 높이를 키운 일반 캡처나 아래 CDP로 찍는다.) 2026-12-18 Ego Lite에서 폭 에뮬레이션(1440·390) 뒤 `screenshot({ fullPage: true })`가 매번 15초 시간 초과였다(에뮬레이션 없이는 됨). `Page.captureScreenshot`에 `captureBeyondViewport: true`와 문서 크기 `clip`(`scale: 1`)을 주면 전체가 찍혔다(위 재시도 함께).
 
+- **한 라운드에 너무 많이 찍지 않는다.** 화면 26개 × 2폭을 한 라운드로 찍다가 호출 도구(셸 실행)의 600초 제한에 걸려 배경으로 넘어갔고(2026-12-20 보고 기준), `ego-browser nodejs` 한 번이 120–180초에서 멈춘 적도 있다. 라운드를 화면 묶음으로 나눈다(라운드마다 몇 분 안, 예: 화면 5–10개). 라운드마다 찍은 파일을 결과 폴더에 바로 쓰고, 멈추면 남은 화면만 다음 라운드로 다시 돌린다. 폭은 라운드마다 다시 맞춘다(`SKILL.md` 3절).
 
 ## 실험 기능 표기
 

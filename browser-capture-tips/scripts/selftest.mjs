@@ -3,14 +3,15 @@
 // (opens and closes a task space in the user's Ego Lite, so it is opt-in) and expects every trap caught.
 // Usage: node scripts/selftest.mjs [--ego [--profile <ego profile>] [--space <task space name>]]
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { check, near, repeats, rgb, tiled } from './check-shot.mjs';
 import { grade, reportCheck, score } from './eval-check.mjs';
-import { blockFont } from '../evals/serve.mjs';
+import { blockFont, serve } from '../evals/serve.mjs';
+import { checkAccount } from './account.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url)), EVALS = join(HERE, '..', 'evals');
 const tmp = mkdtempSync(join(tmpdir(), 'capture-tips-'));
@@ -99,7 +100,58 @@ const font = blockFont();
 let sum = 0; for (let i = 0; i < font.length; i += 4) sum = (sum + font.readUInt32BE(i)) >>> 0;
 assert.equal(font.readUInt32BE(0), 0x10000); assert.equal(sum, 0xb1b0afba);
 
+// #143 account.mjs: the first round records who is logged in; a later round with another name (or none) is 계정 바뀜.
+const acc = join(tmp, 'account.json');
+assert.ok(checkAccount(acc, ' 시험 사용자 A ').ok && checkAccount(acc, '시험 사용자 A').ok, 'same account across rounds');
+const switched = checkAccount(acc, '시험 사용자 B');
+assert.ok(!switched.ok && switched.message === '계정 바뀜: 시험 사용자 A → 시험 사용자 B', switched.message);
+assert.ok(!checkAccount(acc, null).ok, 'no login shown is a change too');
+assert.ok(!checkAccount(join(tmp, 'account-none.json'), '').ok, 'first round without a readable account stops');
+const accCli = spawnSync('node', [join(HERE, 'account.mjs'), acc, '시험 사용자 B'], { encoding: 'utf8' });
+assert.ok(accCli.status === 1 && /계정 바뀜/.test(accCli.stdout), accCli.stdout + accCli.stderr);
+
+// Doc rules from feedback issues #139–#142 and #124 stay written where the reader looks.
+const doc = f => readFileSync(join(HERE, '..', f), 'utf8');
+for (const [f, re, what] of [
+  ['SKILL.md', /ego-browser nodejs < round\.js/, '#139 long round script on stdin'],
+  ['SKILL.md', /process\.env`에 들어오지 않는다/, '#139 shell env does not reach the round'],
+  ['SKILL.md', /라운드 밖 셸에서 한다/, '#139 image post-processing outside the round'],
+  ['SKILL.md', /scripts\/account\.mjs/, '#143 account check each round'],
+  ['SKILL.md', /mobile: false`·폭 `390×배율`/, '#141 390 click workaround'],
+  ['references/zoom-profile.md', /자르기 전에 그림 폭부터 잰다/, '#141 measure width before cropping'],
+  ['references/long-capture.md', /windowState: "normal"/, '#140 window state normal retry'],
+  ['references/long-capture.md', /format: "jpeg"/, '#140 dialog capture via CDP jpeg'],
+  ['references/long-capture.md', /한 라운드에 너무 많이 찍지 않는다/, '#124 split long rounds'],
+  ['references/dynamic-content.md', /넘김을 멈춘다/, '#142 stop auto-advance before the shot'],
+]) assert.match(doc(f), re, `${f}: ${what}`);
+
 if (process.argv.includes('--ego')) {
+  // #143 on a real screen: two rounds (two ego-browser nodejs runs, script on stdin) on evals/fixtures/account.html;
+  // before the second, another person "logs in" in the same profile (the stored user changes). The second round must say 계정 바뀜.
+  const srv = await serve(0), url = `http://127.0.0.1:${srv.address().port}/account.html`, state = join(tmp, 'ego-account.json');
+  const egoCmd = process.env.CAPTURE_TIPS_EGO || 'ego-browser', space = `capture-tips account ${Date.now()}`;
+  const round = (other, last) => new Promise(done => {
+    const code = `const task = await taskSpace(${JSON.stringify(space)}); const page = task.page('p1');
+const { checkAccount } = await import(${JSON.stringify(new URL('./account.mjs', import.meta.url).href)});
+await page.goto(${JSON.stringify(url)});
+${other ? "await page.evaluate(() => localStorage.setItem('eval-user', '시험 사용자 B')); await page.reload();" : ''}
+const a = checkAccount(${JSON.stringify(state)}, await page.evaluate(() => document.querySelector('#who')?.innerText.trim() ?? null));
+${last ? "await page.evaluate(() => localStorage.removeItem('eval-user')); await task.finish({ keep: [] });" : ''}
+console.log('ACCOUNT ' + JSON.stringify(a));`;
+    let out = '', child;
+    try { child = spawn(egoCmd, ['nodejs'], { stdio: ['pipe', 'pipe', 'pipe'] }); } catch { return done(null); }
+    child.stdout.on('data', d => { out += d; }); child.stderr.on('data', d => { out += d; });
+    child.on('error', () => done(null)); child.on('close', () => done(out.match(/ACCOUNT (\{.*\})/)?.[1] ?? null));
+    child.stdin.end(code);
+  });
+  const r1 = await round(false, false);
+  if (!r1) console.log('selftest: ego account rounds skipped (ego-browser not reachable)');
+  else {
+    const r2 = JSON.parse(await round(true, true) ?? 'null');
+    assert.ok(JSON.parse(r1).ok && r2 && !r2.ok && r2.message === '계정 바뀜: 시험 사용자 A → 시험 사용자 B', `account rounds: ${r1} / ${JSON.stringify(r2)}`);
+    console.log('selftest: ego account rounds: 계정 바뀜 caught');
+  }
+  srv.close();
   const pass = ['--profile', '--space'].flatMap(n => { const i = process.argv.indexOf(n); return i < 0 ? [] : [n, process.argv[i + 1]]; });
   const r = spawnSync('node', [join(EVALS, 'run-machine.mjs'), '--json', '--out', join(tmp, 'machine'), ...pass], { encoding: 'utf8', timeout: 300000 });
   if (r.status === 3) console.log(`selftest: ego part skipped: ${r.stdout.trim()}`);

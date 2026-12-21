@@ -17,6 +17,7 @@ export function checkReport(md) {
   // 「발견」 절 안의 지적(「바뀐 것」 소절 제외). 지적 = 체크박스 줄 + 아래 들여쓴 줄.
   const start = lines.findIndex(l => /^## .*발견/.test(l));
   const findings = [];
+  let boxes = 0;
   if (start >= 0) {
     let sev = null, skip = false, later = false;
     for (let i = start + 1; i < lines.length && !/^## /.test(lines[i]); i++) {
@@ -27,13 +28,17 @@ export function checkReport(md) {
         const m = l.match(/높음|중간|낮음/); if (m) sev = m[0]; else if (/^### /.test(l)) sev = null;
         continue;
       }
-      const m = !skip && l.match(/^- \[[ xX]\] \*\*([A-Z]+)(\d+(?:-\d+)?)\.?\s*([^*]*)\*\*/);
+      if (!skip && /^- \[[ xX]\] /.test(l)) boxes++;
+      // 제목은 닫는 ** 까지(제목 안 `/api/*` 같은 별표 하나는 제목의 일부).
+      const m = !skip && l.match(/^- \[[ xX]\] \*\*([A-Z]+)(\d+(?:-\d+)?)\.?\s*(.*?)\*\*/);
       if (!m) continue;
       let block = l;
       for (let j = i + 1; j < lines.length && /^\s+\S/.test(lines[j]); j++) block += '\n' + lines[j];
       findings.push({ id: m[1] + m[2], severity: sev ?? SEVERITY[m[1][0]] ?? null, later, block });
     }
   }
+  // 체크박스 줄인데 지적으로 못 센 줄(제목 형식이 틀림)은 칸 검사를 건너뛰므로 따로 알린다.
+  if (boxes > findings.length) problems.push(`발견: 체크박스 ${boxes}줄 중 지적으로 센 것 ${findings.length}개(제목을 **H1. 제목** 형식으로)`);
   for (const f of findings) {
     const miss = [];
     if (!/[\w./-]+\.[A-Za-z]{1,5}:\d+/.test(f.block)) miss.push('위치(파일:줄)');

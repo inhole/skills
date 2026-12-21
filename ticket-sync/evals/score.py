@@ -132,6 +132,7 @@ def score_ticket(name, exp, before, after, today):
     ok = len(today_items) == 1 and bool(cur) and is_sync(cur[0][0], today)
     if exp.get("rerun"):
         ok = ok and len(cur) == len(cur0)
+    ok = ok and AUTHOR_MARK + ")(" + AUTHOR_MARK not in after   # #136: the role put twice after an author that already has it
     pts["status_line"] = ok
 
     # the log line: one for today, in the right section and place
@@ -399,6 +400,9 @@ def selftest():
         _, _, _, res = score_run(w, quiet=True)
         check(not res["t15.md"]["content"], "없음 first, 확인 못 함 only in a trailing note -> t15 content fails")
         check(not res["t16.md"]["log_line"], "closed without 닫음: -> t16 log_line fails")
+        edit("t02.md", "정리봇(티켓 정리)", "정리봇(티켓 정리)(티켓 정리)")             # role added twice
+        _, _, _, res = score_run(w, quiet=True)
+        check(not res["t02.md"]["status_line"], "author with (티켓 정리) twice -> t02 status_line fails")
         check(res["t03.md"]["content"], "t03 per-repo results on one line still pass content")
         check(not res["t01.md"]["kept"], "deleted old line -> t01 kept fails")
         check(not res["t04.md"]["content"], "tag counted as shipped -> t04 content fails")
