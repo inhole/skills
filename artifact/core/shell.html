@@ -27,10 +27,12 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.75 "Pretendard","Apple SD Gothic Neo",-apple-system,BlinkMacSystemFont,"Noto Sans KR","Malgun Gothic",sans-serif;
   word-break:keep-all;overflow-wrap:anywhere;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
-.toolbar{position:sticky;top:0;z-index:5;display:flex;justify-content:flex-end;gap:4px;padding:8px 16px;background:var(--bg);border-bottom:1px solid var(--line)}
+:root{--side:max(16px,calc(50% - 584px))} /* 막대 양 끝을 본문(1200) 글줄에 맞춘다 */
+.toolbar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:8px var(--side);background:var(--bg);border-bottom:1px solid var(--line)}
 .toolbar button{border:1px solid var(--line);background:var(--card);color:var(--sub);padding:4px 12px;border-radius:6px;font:inherit;font-size:13px;cursor:pointer}
 .toolbar button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:var(--on-accent)}
-[id]{scroll-margin-top:64px} /* 목차·탭으로 옮겨 가도 제목이 위 고정 막대 밑에 숨지 않게 */
+.widths{display:flex;gap:4px;margin-left:auto;flex:none}
+[id]{scroll-margin-top:72px} /* 목차·탭으로 옮겨 가도 제목이 위 고정 막대 밑에 숨지 않게 */
 .page{max-width:1200px;margin:0 auto;padding:40px 16px 64px;container-type:inline-size}
 body.phone .page{max-width:390px;border-left:1px solid var(--line);border-right:1px solid var(--line)}
 h1{font-size:32px;line-height:1.3;letter-spacing:-.02em;margin:0 0 12px}
@@ -65,9 +67,19 @@ code{font:.88em/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(-
 .why{margin:12px 0 0;font-size:14px;color:var(--sub)}
 .why b{color:var(--blue)}
 /* 목차 */
-.toc{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 36px;padding:0;list-style:none}
-.toc a{display:block;font-size:13px;color:var(--sub);text-decoration:none;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 12px}
-.toc a:hover{color:var(--blue);border-color:var(--blue)}
+.toc{min-width:0}
+.toolbar .toc-btn{display:flex;align-items:center;gap:8px;max-width:100%;min-height:36px;font-size:15px;line-height:1.4;color:var(--text)}
+.toc-btn b{flex:none}
+.toc-btn b::before{content:"☰";margin-right:8px;font-weight:400}
+.toc-btn .now{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--sub)}
+.toc-btn .now:empty{display:none}
+.toc-list{position:fixed;inset:60px auto auto var(--side);width:min(560px,calc(100% - 32px));max-height:calc(100dvh - 76px);margin:0;padding:8px;overflow:auto;overscroll-behavior:contain;
+  counter-reset:t;list-style:none;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px rgb(0 0 0/.18)}
+.toc-list a{display:flex;gap:10px;padding:10px 12px;border-radius:8px;font-size:16px;line-height:1.5;color:var(--text);text-decoration:none;counter-increment:t}
+.toc-list a::before{content:counter(t);flex:none;min-width:1.4em;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+.toc-list a:hover{background:var(--chip)}
+.toc-list a[aria-current],.toc-list a[aria-current]::before{background:var(--blue-bg);color:var(--blue);font-weight:700}
+:is(.toc-btn,.toc-list a):focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
 /* 본문 절 */
 .sec{padding-top:32px;margin-top:32px;border-top:1px solid var(--line)}
 .sec-lead{color:var(--sub);margin:0 0 16px}
@@ -154,6 +166,8 @@ footer{color:var(--muted);font-size:12px;text-align:center;margin-top:32px}
   .refs dl{grid-template-columns:1fr}
   .cols{grid-template-columns:1fr}
 }
+/* 실제 휴대폰에서는 폭 단추가 쓸모없어 숨기고, 목차도 없으면 막대째 숨긴다. 「휴대폰」 보기 중에는 PC로 돌아갈 수 있게 남긴다 */
+@media (max-width:560px){body:not(.phone) .widths,body:not(.phone) .toolbar:not(:has(.toc)){display:none}}
 @media print{
   .toolbar,.toc,.tabs{display:none}body{background:#fff;font-size:12pt}.page{max-width:none;padding:0}
   .panel[hidden]{display:block}.panel+.panel{margin-top:16px} /* 탭 문서도 모든 항목을 인쇄 */
@@ -162,20 +176,40 @@ footer{color:var(--muted);font-size:12px;text-align:center;margin-top:32px}
 </style>
 </head>
 <body>
-<div class="toolbar" role="group" aria-label="미리보기 폭">
-  <button type="button" data-w="pc" aria-pressed="true">PC</button>
-  <button type="button" data-w="phone" aria-pressed="false">휴대폰</button>
+<div class="toolbar">
+  {{TOC}}
+  <div class="widths" role="group" aria-label="미리보기 폭">
+    <button type="button" data-w="pc" aria-pressed="true">PC</button>
+    <button type="button" data-w="phone" aria-pressed="false">휴대폰</button>
+  </div>
 </div>
 <main class="page">
 {{BODY}}
 <footer>{{FOOTER}}</footer>
 </main>
 <script>
-document.querySelectorAll('.toolbar button').forEach(function(b){b.onclick=function(){
+document.querySelectorAll('[data-w]').forEach(function(b){b.onclick=function(){
   document.body.classList.toggle('phone',b.dataset.w==='phone');
-  document.querySelectorAll('.toolbar button').forEach(function(x){x.setAttribute('aria-pressed',x===b)});
+  document.querySelectorAll('[data-w]').forEach(function(x){x.setAttribute('aria-pressed',x===b)});
 }});
 addEventListener('beforeprint',function(){document.querySelectorAll('details').forEach(function(d){d.open=true})});
+// 목차: 열고 닫기(Esc·바깥 누르기 포함)는 popover가 한다. 여기서는 고르면 닫기와 지금 읽는 절 표시만.
+(function(){
+  var list=document.getElementById('toc-list');if(!list)return;
+  var links=[].slice.call(list.querySelectorAll('a')),now=document.querySelector('.toc-btn .now'),picked=null;
+  var secs=links.map(function(a){return document.getElementById(decodeURIComponent(a.hash.slice(1)))});
+  function mark(){
+    var root=document.scrollingElement,cur=-1;
+    secs.forEach(function(s,i){if(s.getBoundingClientRect().top<=120)cur=i});
+    if(root.scrollTop>0&&root.scrollTop+innerHeight>=root.scrollHeight-2)cur=secs.length-1;
+    if(picked!==null)cur=picked; // 끝 쪽 짧은 절은 위까지 못 올라오므로 고른 절을 그대로 표시
+    links.forEach(function(a,i){if(i===cur)a.setAttribute('aria-current','true');else a.removeAttribute('aria-current')});
+    now.textContent=cur<0?'':(cur+1)+'. '+links[cur].textContent;
+  }
+  links.forEach(function(a,i){a.addEventListener('click',function(){picked=i;list.hidePopover();mark()})});
+  ['wheel','touchmove','keydown','pointerdown'].forEach(function(n){addEventListener(n,function(){picked=null},{passive:true})});
+  addEventListener('scroll',mark,{passive:true});addEventListener('resize',mark);mark();
+})();
 </script>
 </body>
 </html>

@@ -151,7 +151,7 @@ def render(data, imgs, canvas_url=None):
             opts = "".join(f'<li class="rec"><span class="badge">추천</span>{e(o)}</li>' if o == d.get("recommend") else f"<li>{e(o)}</li>"
                            for o in d.get("options", []))
             rows.append(f'<article class="decision" id="{e(d.get("id"))}"><div class="q">{e(d.get("question"))}</div><ul class="opts">{opts}</ul></article>')
-        parts.append('<section class="decide"><h2>정해 주실 것</h2>' + "".join(rows) + "</section>")
+        parts.append('<section class="decide" id="to-decide"><h2>정해 주실 것</h2>' + "".join(rows) + "</section>")
 
     tabs, panels = [], []
     for i, it in enumerate(data.get("items", [])):
@@ -195,7 +195,7 @@ tabs.forEach(function(t,i){t.onclick=function(){pick(t)};t.onkeydown=function(ev
     with open(SHELL, encoding="utf-8") as f:
         out = f.read()
     search = search_text([f"{data.get('title')} 화면 전후 비교 시안", s.get("scope"), *s.get("notes", [])])
-    for k, v in {"LANG": "ko", "TITLE": e(data.get("title")), "SEARCH": e(search), "FOOTER": "비교 시안", "BODY": "\n".join(parts)}.items():
+    for k, v in {"LANG": "ko", "TITLE": e(data.get("title")), "SEARCH": e(search), "FOOTER": "비교 시안", "TOC": "", "BODY": "\n".join(parts)}.items():
         out = out.replace("{{" + k + "}}", v)
     return out
 
