@@ -12,7 +12,7 @@ from html.parser import HTMLParser
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
-from core.check import LINK_OK, MAX_BYTES, check, report  # 문서 검사는 공통(core/check.py)
+from core.check import LINK_OK, MAX_BYTES, check, report, search_text  # 문서 검사는 공통(core/check.py)
 from core.canvas import Images, c, check_canvas, dc_page, placeholder, prepare, write_canvas  # 캔버스 판은 공통(core/canvas.py)
 from core.content import content_warnings  # 내용 경고는 report와 공통
 SHELL = os.path.join(HERE, "..", "..", "core", "shell.html")  # report와 같은 틀·색
@@ -194,7 +194,8 @@ tabs.forEach(function(t,i){t.onclick=function(){pick(t)};t.onkeydown=function(ev
 </script>""")
     with open(SHELL, encoding="utf-8") as f:
         out = f.read()
-    for k, v in {"LANG": "ko", "TITLE": e(data.get("title")), "FOOTER": "비교 시안", "BODY": "\n".join(parts)}.items():
+    search = search_text([f"{data.get('title')} 화면 전후 비교 시안", s.get("scope"), *s.get("notes", [])])
+    for k, v in {"LANG": "ko", "TITLE": e(data.get("title")), "SEARCH": e(search), "FOOTER": "비교 시안", "BODY": "\n".join(parts)}.items():
         out = out.replace("{{" + k + "}}", v)
     return out
 

@@ -14,7 +14,7 @@ import argparse, base64, contextlib, datetime, html, io, json, mimetypes, os, re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from core.check import check, contract  # noqa: E402
+from core.check import check, contract, search_text  # noqa: E402
 from core.validate import validate  # noqa: E402
 from core.check import LINK_OK  # noqa: E402
 from core.canvas import c, check_canvas, dc_page, placeholder, prepare, warn_blank, write_canvas  # noqa: E402
@@ -156,21 +156,36 @@ def report_errors(data):
 
 
 GUIDE_MAX = {"절": 3, "단계": 5, "표": 1, "안내 상자": 1}
+MENU_RX = re.compile(r"「([^」]+)」\s*(?:메뉴|화면|탭)|(\S+(?:\s*>\s*[^\s>.,]+)+)")  # 「쿠폰」 메뉴 · 관리자 > 쿠폰
+
+
+def guide_counts(sections):
+    blocks = [b for s in sections for b in s["blocks"]]
+    steps = [i for b in blocks if b["type"] == "steps" for i in b["items"]]
+    return steps, {"절": len(sections), "단계": len(steps),
+                   "표": sum(b["type"] == "table" for b in blocks), "안내 상자": sum(b["type"] == "callout" for b in blocks)}
 
 
 def guide_warnings(data):
-    """guide(비개발자용 따라 하기 안내)면 분량 기준을 넘은 것마다 경고 한 줄. 세부·예외는 details로 접으라고 알린다."""
+    """guide(비개발자용 따라 하기 안내)면 분량 기준을 넘은 것마다 경고 한 줄. 세부·예외는 details로 접으라고 알린다.
+    여러 메뉴에 걸친 안내는 메뉴별 절(`menu`)로 쓰고, 기준은 메뉴 절마다 따로 센다(#151)."""
     if not data.get("guide"):
         return []
-    blocks = [b for s in data["sections"] for b in s["blocks"]]
-    steps = [i for b in blocks if b["type"] == "steps" for i in b["items"]]
-    n = {"절": len(data["sections"]), "단계": len(steps),
-         "표": sum(b["type"] == "table" for b in blocks), "안내 상자": sum(b["type"] == "callout" for b in blocks)}
-    out = [f"따라 하기 안내 분량: {k} {n[k]}개(기준 {v}개 이하)" for k, v in GUIDE_MAX.items() if n[k] > v]
-    for k, i in enumerate(steps):
-        text = i.get("text", "") if isinstance(i, dict) else ""
-        if len(re.findall(r"[.!?](?:\s|$)", text)) > 2:
-            out.append(f"따라 하기 안내 분량: 단계 {k + 1} 설명이 세 문장 이상(한두 문장, 나머지는 details)")
+    menus = [s for s in data["sections"] if s.get("menu")]
+    plain = [s for s in data["sections"] if not s.get("menu")]
+    out = []
+    for label, secs in [("", plain)] + [(f"메뉴 절 「{s['title']}」 ", [s]) for s in menus]:
+        steps, n = guide_counts(secs)
+        out += [f"따라 하기 안내 분량: {label}{k} {n[k]}개(기준 {v}개 이하)" for k, v in GUIDE_MAX.items() if n[k] > v and not (label and k == "절")]
+        for k, i in enumerate(steps):
+            text = i.get("text", "") if isinstance(i, dict) else ""
+            if len(re.findall(r"[.!?](?:\s|$)", text)) > 2:
+                out.append(f"따라 하기 안내 분량: {label}단계 {k + 1} 설명이 세 문장 이상(한두 문장, 나머지는 details)")
+    for s in plain:  # 메뉴 절 없이 한 흐름의 단계가 여러 메뉴를 오가면 메뉴별 절을 권한다
+        steps = [i if isinstance(i, str) else f"{i['title']} {i.get('text', '')}" for b in s["blocks"] if b["type"] == "steps" for i in b["items"]]
+        found = list(dict.fromkeys(m.group(1) or re.sub(r"\s*>\s*", " > ", m.group(2)) for x in steps for m in MENU_RX.finditer(x)))
+        if len(found) >= 2:
+            out.append(f"따라 하기 안내: 절 「{s['title']}」 단계가 여러 메뉴({', '.join(found)})에 걸침. 메뉴마다 절을 나눠 `menu`(들어가는 곳)를 적으세요")
     return out
 
 
@@ -201,7 +216,8 @@ def render_report(data, base):
         parts.append('<nav aria-label="목차"><ul class="toc">' + "".join(
             f'<li><a href="#{sid}">{e(s["title"])}</a></li>' for sid, s in zip(sids, data["sections"])) + "</ul></nav>")
     for sid, s in zip(sids, data["sections"]):
-        lead = f'<p class="sec-lead">{inline(s["lead"])}</p>' if s.get("lead") else ""
+        lead = f'<p class="sec-lead"><b>들어가는 곳</b> {inline(s["menu"])}</p>' if s.get("menu") else ""
+        lead += f'<p class="sec-lead">{inline(s["lead"])}</p>' if s.get("lead") else ""
         blocks = "".join(f'<div class="block">{block(b, base)}</div>' for b in s["blocks"])
         parts.append(f'<section class="sec" id="{sid}"><h2>{e(s["title"])}</h2>{lead}{blocks}</section>')
     if data.get("meta") or data.get("refs"):  # 날짜·기준·경로 같은 작업 정보는 본문에서 빼고 맨 아래에 접어 둔다
@@ -211,7 +227,8 @@ def render_report(data, base):
                      + (f"<dl>{dl}</dl>" if dl else "") + (f"<ul>{refs}</ul>" if refs else "") + "</div></details>")
     with open(os.path.join(HERE, "core", "shell.html"), encoding="utf-8") as f:
         out = f.read()
-    for k, v in {"LANG": e(data.get("lang", "ko")), "TITLE": e(data["title"]), "FOOTER": e(data.get("footer", "")),
+    for k, v in {"LANG": e(data.get("lang", "ko")), "TITLE": e(data["title"]),
+                 "SEARCH": e(search_text([data["lead"], *data.get("summary", [])])), "FOOTER": e(data.get("footer", "")),
                  "BODY": "\n".join(parts)}.items():
         out = out.replace("{{" + k + "}}", v)
     return out
@@ -255,7 +272,24 @@ def thin_after(data):
     if not data.get("decisions"):
         return []
     after = [b for b in data["boards"] if b.get("before") or "바뀐 뒤" in b["title"]]
-    return [b["id"] for b in after if not b.get("images") and len(re.findall(r"<(?:tr|li)[\s>]", b.get("html", ""))) < 10]
+    return [b["id"] for b in after if not b.get("images") and "@keyframes" not in b.get("html", "")  # 움직임 목업은 행 수로 못 잰다(#148)
+            and len(re.findall(r"<(?:tr|li)[\s>]", b.get("html", ""))) < 10]
+
+
+MOCK_PAD_W, MOCK_PAD_H = 96, 95  # mockup 판 틀 여백: 좌우 padding 48×2, 위 padding 32 + 제목 28px×1.55 + 간격 20
+
+
+def mockup_overflow(b):
+    """mockup 판 html 안의 가장 큰 고정 폭·높이(px)가 판 w·h에서 틀 여백을 뺀 내용 칸보다 크면 경고 글. 아니면 None.
+    shortcut: style의 width·height px만 본다(글 줄 수로 늘어나는 높이는 못 잼), 그런 판이 잘리면 브라우저로 재는 검사로 바꾼다."""
+    html = b.get("html", "")
+    dims = {k: max([float(x) for x in re.findall(rf"(?<![\w-])(?:min-)?{k}\s*:\s*([\d.]+)px", html)] or [0]) for k in ("width", "height")}
+    w, h = b.get("w", 800), b.get("h", 600)
+    over = [f"{name} {round(dims[k])}px > {room}px" for k, name, room in (("width", "폭", w - MOCK_PAD_W), ("height", "높이", h - MOCK_PAD_H)) if dims[k] > room]
+    if over:
+        return (f"판 {b['id']} 목업 내용이 틀 안 칸보다 큼({', '.join(over)}): 잘려 보인다. "
+                f"w·h는 내용 크기 + 틀 여백(가로 {MOCK_PAD_W}, 세로 {MOCK_PAD_H} 이상)으로 주세요")
+    return None
 
 
 MARK_COLOR = {"danger": "#cf272f", "warn": "#9a6700", "info": "#2065e2", "ok": "#14804a"}
@@ -400,6 +434,10 @@ def canvas_cli(data, path, rest):
         return 2
     for i in thin_after(data):
         print(f"경고: 판 {i} 「바뀐 뒤」가 뼈대뿐(데이터 행 10개 미만 목업). 실제 구현 로컬 캡처(가짜 데이터 10행 이상, 빈·불러오는 중·연동 없음, 1440·좁은 폭)로 바꾸고 decisions와 하나씩 대조하세요")
+    for b in data["boards"]:
+        msg = b.get("kind") == "mockup" and mockup_overflow(b)
+        if msg:
+            print("경고:", msg)
     folder = os.path.abspath(a.canvas_out)
     canvas, files, sizes, rects = render_canvas(data, os.path.dirname(os.path.abspath(path)), folder)
     rc = 0
@@ -591,6 +629,11 @@ def selftest():
         assert r.returncode == 0, r.stdout + r.stderr
         doc = open(out, encoding="utf-8").read()
         assert "<title>시험 &lt;b&gt;&amp;</title>" in doc and "{{" not in doc
+        # claude:search 메타(#150): <title> 바로 뒤, lead·summary로, 600자 미만. 없으면 틀 계약 오류
+        meta = re.search(r'</title>\n<meta name="claude:search" content="([^"]+)">', doc)
+        assert meta and meta.group(1).startswith(html.escape(ex["lead"].replace("**", "").replace("`", ""))[:20]) and len(html.unescape(meta.group(1))) < 600, doc[:600]
+        assert "claude:search" in " ".join(contract(doc.replace('<meta name="claude:search"', "<meta x")))
+        assert len(search_text(["가" * 300, "나" * 290, "다" * 10])) < 600 and search_text(["**a**"]) == "a."
         assert 'class="pin danger" style="left:0.000%;top:0.000%;width:100.000%;height:100.000%"><b>F1</b>' in doc
         for cls in ('class="tbl"', 'class="list"', 'class="callout', 'class="steps"', "data:image/png;base64,", "<code>",
                     'class="lead"', 'class="stat danger"', '<details class="more">', 'td data-label="느릴 때"'):
@@ -622,6 +665,21 @@ def selftest():
         assert r.returncode == 0, r.stdout + r.stderr
         for msg in ("절 4개(기준 3개", "단계 6개(기준 5개", "표 2개(기준 1개", "안내 상자 2개(기준 1개", "단계 1 설명이 세 문장"):
             assert msg in r.stdout, (msg, r.stdout)
+        # 여러 메뉴에 걸친 안내(#151): 한 흐름이면 메뉴별 절을 권하고, 메뉴별 절(menu)이면 절마다 기준을 따로 세어 경고 없음
+        flow = {"title": "운영 입력 안내", "lead": "끝나면 새 강의가 판매된다.", "guide": True, "sections": [{"title": "따라 하기", "blocks": [
+            {"type": "steps", "items": [{"title": "「강의」 메뉴에서 새 강의를 만듭니다"}, {"title": "관리자 > 쿠폰 으로 갑니다"}, "저장합니다"]}]}]}
+        r = run("report", j("mf.json", flow), "-o", os.path.join(tmp, "mf.html"))
+        assert r.returncode == 0 and "여러 메뉴(강의, 관리자 > 쿠폰)에 걸침" in r.stdout, r.stdout
+        menu = lambda name: {"title": f"{name} 입력", "menu": f"관리자 > {name}", "blocks": [
+            {"type": "steps", "items": [step("한 문장.")] * 5}, {"type": "callout", "tone": "warn", "text": "꼭 저장합니다."},
+            {"type": "list", "items": ["다른 칸은 고치지 않습니다"]}, {"type": "image", "src": "p.png", "alt": "캡처"}]}
+        flow["sections"] = [menu(n) for n in ("강의", "쿠폰", "배너", "공지")] + [{"title": "잘 안 될 때", "blocks": [{"type": "details", "title": "문의", "text": "x"}]}]
+        r = run("report", j("mm.json", flow), "-o", os.path.join(tmp, "mm.html"))
+        assert r.returncode == 0 and "따라 하기 안내" not in r.stdout, r.stdout
+        assert "<b>들어가는 곳</b> 관리자 &gt; 쿠폰" in open(os.path.join(tmp, "mm.html"), encoding="utf-8").read()
+        flow["sections"][0]["blocks"][0]["items"] = [step("한 문장.")] * 6
+        r = run("report", j("mm2.json", flow), "-o", os.path.join(tmp, "mm2.html"))
+        assert "메뉴 절 「강의 입력」 단계 6개(기준 5개" in r.stdout and "절 " not in r.stdout.replace("메뉴 절 ", ""), r.stdout
         g["guide"] = False
         assert "따라 하기 안내" not in run("report", j("g3.json", g), "-o", os.path.join(tmp, "g3.html")).stdout  # guide가 아니면 분량 경고 없음
         r = run("report", j("nl.json", {"title": "t", "sections": [{"title": "s", "blocks": [{"type": "text", "text": "x"}]}]}), "-o", os.path.join(tmp, "nl.html"))
@@ -693,6 +751,13 @@ def selftest():
         cex["boards"][1]["html"] = "<table class=\"mk\">" + "<tr><td>행</td></tr>" * 10 + "</table>"
         r = run("canvas", j("ctk2.json", cex), "--canvas-out", os.path.join(tmp, "ctk2"))
         assert r.returncode == 0 and "뼈대뿐" not in r.stdout, r.stdout
+        # 움직임 목업(@keyframes)은 뼈대 경고에서 빠지고, 내용 폭·높이가 틀 안 칸(w-96 × h-95)을 넘으면 잘림 경고(#148)
+        cex["boards"][1].update(w=600, h=400, html='<style>@keyframes up{from{opacity:0}to{opacity:1}}</style><div class="mk" style="width: 600px; height: 400px; animation: up 1s">새 알림</div>')
+        r = run("canvas", j("ctk3.json", cex), "--canvas-out", os.path.join(tmp, "ctk3"))
+        assert r.returncode == 0 and "뼈대뿐" not in r.stdout and "판 list-after 목업 내용이 틀 안 칸보다 큼(폭 600px > 504px, 높이 400px > 305px)" in r.stdout, r.stdout
+        cex["boards"][1].update(w=696, h=495)
+        r = run("canvas", j("ctk4.json", cex), "--canvas-out", os.path.join(tmp, "ctk4"))
+        assert r.returncode == 0 and "틀 안 칸보다 큼" not in r.stdout, r.stdout
         # 판을 빼고 같은 폴더에 다시 렌더 → 게시본에서 지울 옛 판을 알린다. 남은 판 이름은 그대로
         cex = json.load(open(os.path.join(HERE, "kinds", "canvas", "example.json"), encoding="utf-8"))
         cex["boards"] = [b for b in cex["boards"] if b["id"] != "list-after"]
