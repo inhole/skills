@@ -76,6 +76,28 @@
         }
       ]
     },
+    "landing.html": {
+      "defects": [
+        {
+          "id": "LD1",
+          "what": "hero image is an empty colour box",
+          "check": "empty-image",
+          "selector": "hero-img"
+        },
+        {
+          "id": "LD2",
+          "what": "landing lists rooms in an admin-style data table",
+          "check": "landing-table",
+          "selector": "#l-rooms"
+        },
+        {
+          "id": "LD3",
+          "what": "empty and error state cards glued to the end of the page body",
+          "check": "state-panel",
+          "selector": "empty"
+        }
+      ]
+    },
     "clean.html": {
       "defects": []
     }
