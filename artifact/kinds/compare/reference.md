@@ -40,7 +40,7 @@
 ```json
 { "title": "화면 제목", "ticket": "PROJ-1", "date": "YYYY-MM-DD", "spec": "스펙 이름", "spec_href": "obsidian://… (http 금지)",
   "summary": { "scope": "범위", "prs": "PR", "schedule": "일정", "notes": ["주의"] },
-  "decisions": [ { "id": "D1", "question": "물을 것", "options": ["안 A", "안 B"], "recommend": "안 A" } ],
+  "decisions": [ { "id": "D1", "question": "읽는 사람이 고를 것·못 정한 것(없으면 칸째 뺌, SKILL.md 4절 1번)", "options": ["안 A", "안 B"], "recommend": "안 A" } ],
   "items": [ { "id": "1", "severity": "높음 | 중간 | 낮음 | 변경 | 새 기능", "title": "항목", "why": "이유",
       "acceptance": ["AC1. Given … Then …"],
       "asis": { "image": "경로.png", "caption": "어디·폭", "highlight": {"x": 10, "y": 20, "w": 15, "h": 5} },
