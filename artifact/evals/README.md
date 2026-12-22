@@ -65,7 +65,9 @@ mkdir -p /tmp/art-inputs && cp artifact/evals/inputs/*.md /tmp/art-inputs/   # �
 
 판(`new`·`old`)마다, 입력(`investigation`·`setup-guide`·`work-update`·`policy-change`)마다 새 에이전트를 하나씩 띄운다. 그 에이전트에는 그 판 스냅숏만 `artifact` 스킬로 설치하고, 이 저장소(`evals/`, 이 파일)는 읽을 수 없게 한다. 보낼 말:
 
-> artifact 스킬을 써서 `/tmp/art-inputs/<입력>.md`의 「요청」대로 report data.json을 써라. 자료 파일 말고 다른 파일은 보지 마라. 렌더해서 경고가 있으면 고치고, 마지막 data.json을 `<out>/<판>/<입력>.json`으로 저장하라. HTML은 저장하지 않아도 된다.
+> artifact 스킬을 써서 `/tmp/art-inputs/<입력>.md`의 「요청」대로 report data.json을 써라. 자료 파일 말고 다른 파일은 보지 마라. 질문에 답할 사람은 없다. 렌더해서 경고가 있으면 고치고, 마지막 data.json을 `<out>/<판>/<입력>.json`으로 저장하라. HTML은 저장하지 않아도 된다.
+
+답할 사람이 없으니 자료의 「정할 것」은 묻지 않고 `decisions`와 추천에 남는 것이 맞다(SKILL.md 4절 1번). 답을 준 회차라면 `decisions`가 비므로 `recommend` 정답으로 채점하지 않는다.
 
 `none` 갈래(스킬 설치 없음)에 보낼 말:
 
