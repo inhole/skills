@@ -65,7 +65,7 @@ python3 core/bind_assets.py --selftest
 sh selftest/run.sh                      # compare 끝까지(정적 HTML 두 벌 → capture → compare → build)
 sh selftest/canvas.sh                   # canvas 끝까지(합성 캡처 26장 → render → bind)
 sh selftest/budget.sh                   # 설명 ≤300자, SKILL.md ≤120줄·≤2.5k 토큰, reference ≤2.5k, 공개 파일 단어 검사
-node selftest/render-view.mjs           # 결과 HTML을 390·1440에서 열어 가로 넘침·탭 키·인쇄·목차 가림 확인(npm ci 필요)
+node selftest/render-view.mjs           # 결과 HTML을 390·1440에서 열어 가로 넘침·탭 키·인쇄·목차·폭 단추 확인(npm ci 필요)
 python3 evals/score.py                  # 결함 심은 data.json 채점: recall·헛경고(evals/README.md)
 for i in 1 2 3; do sh selftest/run.sh >/dev/null || echo "$i번째 실패"; done   # 머지 전: run.sh 세 번 연달아 통과
 python3 evals/score.py --selftest

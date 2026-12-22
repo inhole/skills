@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // 렌더 화면 시험: report·compare 결과를 실제 브라우저 폭(390·1440)에서 연다. 스킬을 고칠 때만 돈다(compare가 설치한 Playwright 재사용).
 // 사용: node selftest/render-view.mjs [--skill <다른 판의 스킬 폴더>]   결과 HTML은 selftest/out/view. 실패가 있으면 종료 1.
-// 보는 것: 가로 넘침 0(「휴대폰」 전환 뒤 포함), compare 탭 ←/→/Home/End, 인쇄하면 모든 항목, 목차로 옮긴 절 제목이 위 막대에 안 가림.
+// 보는 것: 가로 넘침 0(「휴대폰」 전환 뒤 포함), compare 탭 ←/→/Home/End, 인쇄하면 모든 항목,
+// 목차(열기·Esc·바깥 누르기·키보드·지금 절 표시·절 제목 안 가림·인쇄 숨김), 폭 단추는 좁은 화면에서만 숨고 「휴대폰」 보기에서는 남음.
 import { chromium } from 'playwright';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -52,17 +53,51 @@ try {
       const over = () => page.evaluate(() => [document.scrollingElement.scrollWidth - innerWidth, document.querySelector('.page').scrollWidth - document.querySelector('.page').clientWidth]);
       const [doc, inner] = await over();
       ok(doc <= 0 && inner <= 0, `${name} ${width}: 가로 넘침 문서 ${doc}px · 본문 ${inner}px`);
+      const bar = () => page.evaluate(() => ['.widths', '.toolbar', '.toc-btn'].map(s => !!document.querySelector(s)?.checkVisibility()).join());
+      const toc = name !== 'compare'; // example·wide는 절 4개 이상
+      if (width === 390) {
+        ok(await bar() === `false,${toc},${toc}`, `${name} 390: 폭 단추·막대·목차 단추 보임 ${await bar()} (기대 false,${toc},${toc})`);
+        continue;
+      }
       await page.click('.toolbar [data-w=phone]');
+      await page.setViewportSize({ width: 500, height: 900 }); // 「휴대폰」 보기 중 창을 좁혀도 돌아갈 단추가 남는다
+      ok(await bar() === `true,true,${toc}`, `${name} 휴대폰 보기: 폭 단추·막대·목차 단추 보임 ${await bar()} (기대 true,true,${toc})`);
+      await page.setViewportSize({ width, height: 900 });
       const [doc2, inner2] = await over();
       ok(doc2 <= 0 && inner2 <= 0, `${name} ${width} 휴대폰 전환: 가로 넘침 문서 ${doc2}px · 본문 ${inner2}px`);
       await page.click('.toolbar [data-w=pc]');
+      ok(await page.evaluate(() => document.querySelector('.page').offsetWidth) === 1200, `${name}: PC로 돌아온 본문 폭이 1200이 아님`);
     }
     // 목차로 옮긴 절 제목이 위 고정 막대 밑에 숨지 않는다(WCAG 2.4.11)
     await page.goto(pathToFileURL(docs.example).href);
-    await page.click('.toc a[href="#plan"]');
+    const tocState = () => page.evaluate(() => {
+      const l = document.querySelector('#toc-list'), r = l.getBoundingClientRect();
+      return { open: l.matches(':popover-open'), now: document.querySelector('.toc-btn .now').textContent, cur: l.querySelector('[aria-current]')?.textContent, fits: r.left >= 0 && r.right <= innerWidth && l.scrollWidth <= l.clientWidth };
+    });
+    let t = await tocState();
+    ok(!t.open && t.now === '' && await page.locator('#toc-list a').count() === 5, `example ${width}: 처음 목차 상태 ${JSON.stringify(t)} (기대 닫힘·절 이름 빔·「정해 주실 것」 포함 5줄)`);
+    await page.click('.toc-btn');
+    t = await tocState();
+    ok(t.open && t.fits, `example ${width}: 목차가 안 열리거나 화면을 넘침 ${JSON.stringify(t)}`);
+    await page.keyboard.press('Escape');
+    ok(!(await tocState()).open, `example ${width}: Esc로 목차가 안 닫힘`);
+    await page.click('.toc-btn');
+    await page.mouse.click(width - 10, 700);
+    ok(!(await tocState()).open, `example ${width}: 바깥을 눌러도 목차가 안 닫힘`);
+    await page.focus('.toc-btn');
+    for (const key of ['Enter', 'Tab', 'Enter']) await page.keyboard.press(key);
+    await page.waitForFunction(() => location.hash === '#to-decide', undefined, { timeout: 3000 }).catch(() => ok(false, `example ${width}: 키보드로 첫 절에 못 감`));
+    await page.click('.toc-btn');
+    await page.click('.toc a[href="#plan"]', { timeout: 3000 });
     await page.waitForTimeout(100);
+    t = await tocState();
+    ok(!t.open && t.now === '3. 어떻게 바꾸나' && t.cur === '어떻게 바꾸나', `example ${width}: 고른 뒤 목차 상태 ${JSON.stringify(t)}`);
     const [bar, h2] = await page.evaluate(() => [document.querySelector('.toolbar').getBoundingClientRect().bottom, document.querySelector('#plan h2').getBoundingClientRect().top]);
     ok(h2 >= bar, `example ${width}: 목차 이동 뒤 절 제목(top ${Math.round(h2)})이 막대(bottom ${Math.round(bar)}) 밑에 가림`);
+    await page.click('.toc-btn');
+    await page.emulateMedia({ media: 'print' });
+    ok(await page.evaluate(() => !document.querySelector('.toolbar').checkVisibility() && !document.querySelector('#toc-list').checkVisibility()), `example ${width}: 인쇄에 막대·열린 목차가 남음`);
+    await page.emulateMedia({ media: 'screen' });
     // compare 탭: ←/→(끝에서 돌기)·Home·End, 선택 탭만 Tab 순서, 패널 이름
     await page.goto(pathToFileURL(docs.compare).href);
     const state = () => page.evaluate(() => ({

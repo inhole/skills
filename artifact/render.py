@@ -190,7 +190,7 @@ def guide_warnings(data):
 
 
 def render_report(data, base):
-    """순서: 첫 화면(제목·한 줄 결론·숫자·요점) → 정해 줄 것 → 목차 → 절 → 맨 아래 접힌 참고(meta·refs)."""
+    """순서: 첫 화면(제목·한 줄 결론·숫자·요점) → 정해 줄 것 → 절 → 맨 아래 접힌 참고(meta·refs). 목차(절 4개 이상)는 위 막대에 넣는다."""
     hero = f'<h1>{e(data["title"])}</h1>'
     if data.get("lead"):
         hero += f'<p class="lead">{inline(data["lead"])}</p>'
@@ -210,11 +210,13 @@ def render_report(data, base):
             elif d.get("why"):
                 why = f'<p class="why">{inline(d["why"])}</p>'
             rows.append(f'<article class="decision" id="{e(d["id"])}"><div class="q">{inline(d["question"])}</div><ul class="opts">{opts}</ul>{why}</article>')
-        parts.append('<section class="decide"><h2>정해 주실 것</h2>' + "".join(rows) + "</section>")
+        parts.append('<section class="decide" id="to-decide"><h2>정해 주실 것</h2>' + "".join(rows) + "</section>")
+    toc = ""
     sids = [e(s.get("id") or f"s{i + 1}") for i, s in enumerate(data["sections"])]
     if len(data["sections"]) >= 4:
-        parts.append('<nav aria-label="목차"><ul class="toc">' + "".join(
-            f'<li><a href="#{sid}">{e(s["title"])}</a></li>' for sid, s in zip(sids, data["sections"])) + "</ul></nav>")
+        links = [("to-decide", "정해 주실 것")] * bool(data.get("decisions")) + [(sid, e(s["title"])) for sid, s in zip(sids, data["sections"])]
+        toc = ('<nav class="toc" aria-label="목차"><button type="button" class="toc-btn" popovertarget="toc-list"><b>목차</b><span class="now"></span></button>'
+               '<ol class="toc-list" id="toc-list" popover>' + "".join(f'<li><a href="#{i}">{t}</a></li>' for i, t in links) + "</ol></nav>")
     for sid, s in zip(sids, data["sections"]):
         lead = f'<p class="sec-lead"><b>들어가는 곳</b> {inline(s["menu"])}</p>' if s.get("menu") else ""
         lead += f'<p class="sec-lead">{inline(s["lead"])}</p>' if s.get("lead") else ""
@@ -228,7 +230,7 @@ def render_report(data, base):
     with open(os.path.join(HERE, "core", "shell.html"), encoding="utf-8") as f:
         out = f.read()
     for k, v in {"LANG": e(data.get("lang", "ko")), "TITLE": e(data["title"]),
-                 "SEARCH": e(search_text([data["lead"], *data.get("summary", [])])), "FOOTER": e(data.get("footer", "")),
+                 "SEARCH": e(search_text([data["lead"], *data.get("summary", [])])), "FOOTER": e(data.get("footer", "")), "TOC": toc,
                  "BODY": "\n".join(parts)}.items():
         out = out.replace("{{" + k + "}}", v)
     return out
@@ -724,7 +726,7 @@ def selftest():
         cdoc = open(o, encoding="utf-8").read()
         style = lambda t: re.search(r"<style>.*?</style>", t, re.S).group(0)
         assert style(cdoc) == style(doc)
-        for common in ('data-w="phone"', '<header class="hero"><h1>', '<ul class="points">', '<section class="decide"><h2>정해 주실 것</h2>',
+        for common in ('data-w="phone"', '<header class="hero"><h1>', '<ul class="points">', '<section class="decide" id="to-decide"><h2>정해 주실 것</h2>',
                        '<li class="rec"><span class="badge">추천</span>', '<details class="more refs">', "<footer>"):
             assert common in doc and common in cdoc, common
         assert '<li><b>범위</b> 범위 글</li>' in cdoc

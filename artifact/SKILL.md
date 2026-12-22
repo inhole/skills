@@ -81,7 +81,7 @@ python3 render.py --check <out.html>
 - `sh selftest/run.sh`: compare 끝까지 시험(capture → compare → build)
 - `sh selftest/canvas.sh`: canvas 끝까지 시험(합성 캡처 26장 → render → bind → 다시 렌더)
 - `sh selftest/budget.sh`: 설명 글자 수·SKILL.md 줄 수·토큰 추정·공개 파일 단어 검사
-- `node selftest/render-view.mjs`: 결과 HTML을 390·1440 실제 폭에서 연다(가로 넘침·탭 키·인쇄·목차 가림)
+- `node selftest/render-view.mjs`: 결과 HTML을 390·1440 실제 폭에서 연다(가로 넘침·탭 키·인쇄·목차·폭 단추)
 - `python3 evals/score.py`: 결함 심은 data.json 채점(recall·헛경고). 옛 판·스킬 없음과 비교하는 에이전트 층, 설명을 고쳤을 때 트리거 시험은 `evals/README.md`
 
 ## 8. 스킬 피드백
