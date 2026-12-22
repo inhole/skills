@@ -15,7 +15,7 @@
     const fit = (w, h) => page.cdp("Emulation.setDeviceMetricsOverride",
       { width: Math.round(w * ZOOM), height: Math.round(h * ZOOM), deviceScaleFactor: 1 / ZOOM, mobile: false });
     ```
-- **대처 0(먼저 시도):** 폭은 그대로 1440, `deviceScaleFactor` 1에 `mobile: true`를 준다. 휴대폰 에뮬레이션은 사이트 배율을 1로 덮어쓴다(Chromium `dev_tools_emulator.cc`의 `EnableMobileEmulation()`이 `SetZoomFactorOverride(1)`을 부른다).
+- **대처 0(로그인 관리자 화면에서는 실패, 넓은 표 없는 로컬·단순 화면만):** 폭은 그대로 1440, `deviceScaleFactor` 1에 `mobile: true`를 준다. 휴대폰 에뮬레이션은 사이트 배율을 1로 덮어쓴다(Chromium `dev_tools_emulator.cc`의 `EnableMobileEmulation()`이 `SetZoomFactorOverride(1)`을 부른다).
   ```js
   await page.cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: true });
   await page.cdp("Emulation.setScrollbarsHidden", { hidden: true }).catch(() => {});   // 오른쪽 끝 덮는 스크롤바를 지운다
@@ -23,7 +23,7 @@
   2026-12-20 실측(Ego Lite, 사이트 배율 80% 로컬 페이지): `mobile: false`면 `[innerWidth, devicePixelRatio]`가 `[1800, 0.8]`, 그림 2250×1406이었고, `mobile: true`면 `[1440, 1]`, 그림 1440×900, 타일 판정 통과였다. 창 높이를 3200으로 키운 긴 캡처도 1440×3200으로 맞았다. 가로로 넘치지 않는 페이지는 뷰포트 메타가 없어도 1440 배치였고(980 배치 아님), 글자 크기(16px)와 `(hover:hover)`·`(pointer:fine)`은 그대로였다. 부작용: 스크롤바가 덮는 방식으로 바뀌어 오른쪽 끝에 회색 막대가 그려진다(위 `setScrollbarsHidden`으로 지움).
   - **문서가 가로로 1440을 넘치면(넓은 표) 축소되어 찍힌다.** 휴대폰 에뮬레이션은 내용 폭에 맞춰 줄이므로 `innerWidth`가 내용 폭이 된다(2026-12-20 실측, 배율 100% 프로필, 뷰포트 메타 있음: 2400 폭 내용이면 `innerWidth` 2400, 그림 2400×1500. 1440 화면을 0.6배로 줄인 것과 같다. `mobile: false`면 1440×900). `innerWidth`가 1440이 아니면 대처 1·2로 간다.
   - **좌표 클릭은 여전히 배율만큼 어긋난다**: (60, 620)을 누르면 (48, 496)에 맞았다. 아래 「클릭은 DOM으로 누른다」를 그대로 따른다.
-  - 실제 로그인 관리자 페이지(위 처음 보고)에서는 아직 확인하지 않았다. 찍은 뒤 `innerWidth`와 그림 폭을 확인하고, 어긋나면 대처 1·2로 간다. 보고 한 줄의 방식에는 「mobile 에뮬레이션(배율 N% 프로필)」이라고 적는다.
+  - **실패 사례: 로그인 관리자 페이지에서 축소 배치됐다.** 사이트 배율 80% 프로필의 로그인한 관리자 목록 화면(넓은 표)에서 대처 0이 `innerWidth` 2400으로 축소 배치됐고, 같은 화면을 대처 2(1152, dsf 1.25)로 맞추자 1440×900 그림으로 정상이었다(2026-12-21 스킬 피드백 보고 기준). **관리자 화면(넓은 표·로그인 화면)은 대처 2부터 한다.** 대처 0을 쓴 화면은 찍은 뒤 `innerWidth`와 그림 폭을 확인하고, 어긋나면 대처 1·2로 간다. 보고 한 줄의 방식에는 「mobile 에뮬레이션(배율 N% 프로필)」이라고 적는다.
 - **대처 1:** 배율 100%인 프로필(또는 그 사이트 배율을 100%로 되돌린 프로필)에서 찍는다. 로그인이 필요하면 사용자에게 그 사이트 배율을 100%로 되돌려 달라고 한다.
 - **대처 2:** 폭을 `1440×배율`(90%면 1296, 80%면 1152), `deviceScaleFactor`를 `1/배율`로 주면 `innerWidth`가 1440이 되어 배치는 1440으로 나온다. 그래도 그림은 더 넓게(90%에서 1600 폭, 내용은 약 89% 크기로 왼쪽 위에 그려지고 오른쪽·아래는 빈 채) 나오므로, 그림을 열어 내용이 그려진 영역만 픽셀 단위로 잘라 1440 폭으로 줄인다.
   - **자르기 전에 그림 폭부터 잰다**(`sips -g pixelWidth`). 이미 요청 폭(1440)이고 내용이 오른쪽 끝까지 그려져 있으면 자르지 않는다. 80% 프로필에서 CDP `Page.captureScreenshot`(`fromSurface`)이 처음부터 온전한 1440 폭 그림을 냈는데, (폭×배율) 영역만 잘라 키워 오른쪽이 잘렸다(2026-12-20 보고 기준). 아래 타일 그림 자르기도 같다.

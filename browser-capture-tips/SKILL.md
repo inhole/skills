@@ -70,6 +70,7 @@ await page.screenshot({ path: "/abs/shot.png" });
 라운드가 바뀌면 에뮬레이션이 풀린다. 폭 설정(`width: 390, height: 844, deviceScaleFactor: 1, mobile: true`) → 동작 → 대기 → `innerWidth`가 390인지 확인 → 캡처를 한 라운드에 넣는다. 설정 뒤 스냅샷을 새로 떠서 ref를 쓴다.
 
 - 배율 프로필이어도 휴대폰 폭은 환산 없이 390·dsf 1로 맞춘다(환산하면 312).
+- **배율 프로필에서는 터치 좌표도 마우스처럼 배율로 나눠 보낸다.** `mobile: true` 390·dsf 1에서 `Input.dispatchTouchEvent`에 요소 가운데 좌표를 그대로 보내면 페이지에는 배율(0.8)을 곱한 좌표로 들어가 오류 없이 엉뚱한 요소(막대 대신 그 위 금액 글)를 끌었다(80% 프로필, 2026-12-21 보고 기준). 대상 사이트에서 라운드 첫머리에 잰 배율(`references/zoom-profile.md` 「먼저 잰다」)로 `x / ZOOM`, `y / ZOOM`을 보내고, `elementFromPoint`가 아니라 실제로 받은 사건의 `target`으로 맞는 요소인지 확인한다: `references/interaction-pitfalls.md` 「터치 탭」.
 - 배율 프로필에서 `mobile: true` 390으로 맞춘 뒤 `page.click`·좌표 클릭·`Input.dispatchTouchEvent` 탭이 펼침 항목을 못 누르면, `mobile: false`·폭 `390×배율`·`deviceScaleFactor 1/배율`로 맞춘다. `innerWidth` 390에서 마우스 클릭이 됐다(80% 프로필, 2026-12-20 보고 기준). 눌러서 잠깐만 보이는 상태(깜빡임)는 `Page.startScreencast` 프레임(`Page.screencastFrame`)으로 잡는다.
 - 긴 페이지는 `fullPage`(첫 화면 반복) 대신 창 높이를 문서 높이로, 앱 셸은 가장 긴 스크롤 칸 높이로 키워 찍는다: `references/long-capture.md`.
 
