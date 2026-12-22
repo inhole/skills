@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // Lint mockup HTML files before capture: one self-contained file, colours only as :root tokens, required states, doctype, viewport meta,
 // no undefined var(--token), at most 6 font sizes, no vh units, no input labelled only by its placeholder.
+// <html data-kind="landing">: no empty image box, no data table, non-default states in a separate data-state-panel.
+// <html data-kind="original"> (a copy of an existing design): too many font sizes is a warning, not a failure.
 // Usage: node check.mjs <file.html|dir> [...] [--states default,empty,error]
-// Exit 0 = all pass, 1 = problems (one line each: file: rule: detail), 2 = usage.
+// Exit 0 = all pass (warnings print as file: warn: rule: detail), 1 = problems (one line each: file: rule: detail), 2 = usage.
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,9 +17,11 @@ const REMOTE = /^\s*(?:https?:)?\/\//i;
 const ITEM = '(?:html|:root)(?:\\[[^\\]]*\\]|\\.[\\w-]+)*';
 const ROOT_BLOCK = new RegExp(`(?<=(?:^|[{};])\\s*)(?=[^{]*:root)${ITEM}(?:\\s*,\\s*${ITEM})*\\s*\\{[^{}]*\\}`, 'g');
 
-export function check(html, states = ['default', 'empty', 'error']) {
+// warn: optional array that collects problems which do not fail the file.
+export function check(html, states = ['default', 'empty', 'error'], warn = []) {
   const out = [];
   const doc = html.replace(/^﻿/, '').replace(/<!--[\s\S]*?-->/g, '');
+  const kind = doc.match(/<html\b[^>]*\sdata-kind\s*=\s*["']?([\w-]+)/i)?.[1]?.toLowerCase();
   // 1. Self-contained: no remote URL in resource tags, url() or @import; no local stylesheet or script file either.
   for (const [tag, name] of doc.matchAll(/<(link|script|img|source|video|audio|iframe|embed|object|track|use|image|input)\b[^>]*>/gi)) {
     for (const [, v] of tag.matchAll(/\s(?:src|href|xlink:href|data|poster)\s*=\s*["']?([^"'\s>]+)/gi)) if (REMOTE.test(v)) out.push(['external', v]);
@@ -44,7 +48,7 @@ export function check(html, states = ['default', 'empty', 'error']) {
   const rootVal = Object.fromEntries(styles.flatMap(s => s.match(ROOT_BLOCK) ?? []).flatMap(b => [...b.matchAll(/(--[\w-]+)\s*:\s*([^;}]+)/g)]).map(m => [m[1], m[2].trim()]));
   const sizes = new Set([...decls.matchAll(/font-size\s*:\s*([^;}"'\n]+)/gi)].map(m => m[1].trim().replace(/\s*!important$/, ''))
     .filter(v => !/^(?:inherit|initial|unset|revert)$/i.test(v)).map(v => v.replace(/^var\(\s*(--[\w-]+)\s*\)$/, (x, n) => rootVal[n] ?? x)));
-  if (sizes.size > 6) out.push(['type-scale', `${sizes.size} font sizes (max 6): ${[...sizes].join(', ')}`]);
+  if (sizes.size > 6) (kind === 'original' ? warn : out).push(['type-scale', `${sizes.size} font sizes (max 6): ${[...sizes].join(', ')}`]);
   // 2d. vh units: a full-page capture grows with the viewport height, so 100vh boxes come out as empty space (variants.md §3).
   for (const m of decls.replace(/"[^"]*"|'[^']*'/g, '').matchAll(/(?<![\w.-])\d*\.?\d+[dsl]?vh\b/gi)) out.push(['vh', `${m[0]} (use content height or px)`]);
   // 2e. Inputs labelled only by placeholder: the hint disappears on typing and the mockup's markup tends to be copied into code.
@@ -60,6 +64,24 @@ export function check(html, states = ['default', 'empty', 'error']) {
   // 3. Required states: data-state="<name>" on an element (one element may list several, space-separated).
   const have = new Set([...doc.matchAll(/<[a-z][^>]*\sdata-state\s*=\s*["']([^"']+)["']/gi)].flatMap(m => m[1].split(/\s+/)));
   for (const s of states) if (!have.has(s)) out.push(['state', `missing data-state="${s}"`]);
+  // 3b. Landing pages (#149): a blank colour box as the picture, an admin-style table and state cards glued to the page end read as unfinished.
+  if (kind === 'landing') {
+    const IMG = /\b(?:img|image|photo|thumb\w*|pic(?:ture)?|visual|media|illust\w*|figure)\b/i;
+    for (const [tag, name, attrs] of doc.matchAll(/<(div|span|figure|i)\b([^>]*)>\s*<\/\1>/gi)) {
+      const label = attrs.match(/\s(?:class|id)\s*=\s*["']([^"']*)["']/gi)?.join(' ') ?? '';
+      if ((/^figure$/i.test(name) || IMG.test(label.replace(/[-_]/g, ' '))) && !/\srole\s*=\s*["']?img\b/i.test(attrs))
+        out.push(['empty-image', `${tag.slice(0, 60)} is an empty box (draw it with CSS/SVG and role="img" aria-label, or a sample-photo frame)`]);
+    }
+    for (const [tag] of doc.matchAll(/<table\b[^>]*>/gi)) out.push(['landing-table', `${tag.replace(/^[\s\S]*?\sid\s*=\s*["']?([^"'\s>]+)[\s\S]*$/i, '#$1')} in a landing page looks like an admin screen (use cards or feature rows)`]);
+    // shortcut: the panel is found by counting its own tag name, so a panel nested in the same tag name confuses it; parse the DOM when that happens.
+    for (const m of doc.matchAll(/<[a-z][^>]*\sdata-state\s*=\s*["']([^"']+)["']/gi)) {
+      if (m[1].split(/\s+/).every(s => s === 'default')) continue;
+      const before = doc.slice(0, m.index), open = [...before.matchAll(/<([a-z][\w-]*)\b[^>]*\sdata-state-panel\b[^>]*>/gi)].pop();
+      const seg = open ? before.slice(open.index) : '', count = re => (seg.match(re) ?? []).length;
+      const inPanel = open && count(new RegExp(`<${open[1]}\\b`, 'gi')) > count(new RegExp(`</${open[1]}>`, 'gi'));
+      if (!inPanel || /<main\b(?![\s\S]*<\/main>)/i.test(before)) out.push(['state-panel', `data-state="${m[1]}" is not in a separate data-state-panel outside <main> (keep state cards apart from the page body)`]);
+    }
+  }
   // 4. Doctype first, or the page renders in quirks mode.
   if (!/^\s*<!doctype html>/i.test(doc)) out.push(['doctype', 'first line must be <!doctype html>']);
   // 5. Viewport meta, or phone-width captures fall back to a 980px layout.
@@ -87,7 +109,8 @@ if (process.argv[1] && realpathSync(fileURLToPath(import.meta.url)) === realpath
   let bad = 0, n = 0;
   for (const f of args.flatMap(files)) {
     n++;
-    const probs = check(readFileSync(f, 'utf8'), states);
+    const warns = [], probs = check(readFileSync(f, 'utf8'), states, warns);
+    for (const [rule, detail] of warns) console.log(`${f}: warn: ${rule}: ${detail}`);
     for (const [rule, detail] of probs) console.log(`${f}: ${rule}: ${detail}`);
     if (probs.length) bad++;
   }

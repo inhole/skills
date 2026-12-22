@@ -45,6 +45,19 @@ assert.deepEqual(form.map(p => p[0] + ' ' + p[1].split(' ')[0]), ['placeholder-l
 assert.match(form[2][1], /search field needs aria-label/);
 assert.deepEqual(check('<!doctype html><meta name="viewport"><style>:root{--a:1px}</style><main data-state="default empty error"><form role="search"><input placeholder="검색"></form></main>').map(p => p[1].split('(')[1]), ['a search field needs aria-label="…" or a <label>)']);
 
+// landing (#149): empty image box, data table, state cards glued into <main> each caught; SVG, a CSS drawing with role="img" and a separate state panel pass
+const LP = (body, after = '') => `<!doctype html><html data-kind="landing"><meta name="viewport"><style>:root{--a:1px}</style><main data-state="default">${body}</main>${after}</html>`;
+const panel = '<section data-state-panel aria-label="상태"><div data-state="empty">없음</div><div data-state="error">실패</div></section>';
+assert.deepEqual(check(LP('<div class="hero-visual"><svg viewBox="0 0 4 3"></svg></div><div class="photo" role="img" aria-label="공부방 그림"></div><div class="spacer"></div>', panel)), []);
+assert.deepEqual(rules(check(LP('<div class="hero-img"></div><figure></figure><span class="thumb_a"> </span><table id="t"></table>', panel))), ['empty-image', 'empty-image', 'empty-image', 'landing-table']);
+assert.deepEqual(rules(check(LP('<p>본문</p><div data-state="empty error">상태</div>'))), ['state-panel']);
+assert.deepEqual(rules(check(LP('<section data-state-panel><div data-state="empty error">상태</div></section>'))), ['state-panel']); // a panel inside <main> is still glued to the body
+assert.deepEqual(check(fx('good.html')).filter(p => /^(?:empty-image|landing-table|state-panel)$/.test(p[0])), []); // not a landing: nothing of these
+// original (#146): a copy of an existing design with 9 sizes warns on type-scale instead of failing; other rules still fail
+const orig = fx('bad-tokens.html').replace('<html lang="ko">', '<html lang="ko" data-kind="original">'), warns = [];
+assert.deepEqual(rules(check(orig, undefined, warns)), ['token-undefined', 'vh', 'vh']);
+assert.deepEqual(rules(warns), ['type-scale']);
+
 // CLI: exit codes and summary line
 const cli = (...a) => spawnSync('node', [join(HERE, 'check.mjs'), ...a], { encoding: 'utf8' });
 assert.equal(cli(join(HERE, 'fixtures', 'good.html')).status, 0);
@@ -55,13 +68,20 @@ assert.equal(cli().status, 2);
 assert.equal(cli(join(HERE, 'fixtures', 'nope.html')).status, 2);
 assert.equal(cli(join(HERE, 'fixtures'), '--states').status, 2);
 assert.equal(cli(join(HERE, 'fixtures', 'bad-state.html'), '--states', 'default', ).status, 1);
+const tmp = mkdtempSync(join(tmpdir(), 'dm-check-')), of = join(tmp, 'orig.html');
+writeFileSync(of, fx('good.html').replace(/<html\b/, '<html data-kind="original"').replace('</style>', 'h1{font-size:31px}h2{font-size:29px}h3{font-size:27px}h4{font-size:25px}h5{font-size:23px}h6{font-size:21px}p{font-size:19px}</style>'));
+const oc = cli(of);
+assert.equal(oc.status, 0, oc.stdout); assert.match(oc.stdout, /: warn: type-scale: /);
+writeFileSync(of, readFileSync(of, 'utf8').replace(' data-kind="original"', ''));
+assert.equal(cli(of).status, 1); // the same page without the marker fails
+rmSync(tmp, { recursive: true, force: true });
 
 // eval-score: machine layer without a browser catches the four check items (skipped in a snapshot without evals/)
 const EXPECTED = join(HERE, '..', 'evals', 'expected.json'), hasEvals = existsSync(EXPECTED);
 if (hasEvals) {
   const ev = spawnSync('node', [join(HERE, 'eval-score.mjs'), '--no-capture'], { encoding: 'utf8' });
   assert.equal(ev.status, 1);
-  assert.match(ev.stdout, /machine layer: 4\/8, false positives on clean.html 0/);
+  assert.match(ev.stdout, /machine layer: 7\/11, false positives on clean.html 0/);
   assert.equal(spawnSync('node', [join(HERE, 'eval-score.mjs'), '--no-capture', '--gate', 'contrast,form'], { encoding: 'utf8' }).status, 2);
 }
 // agent-layer assertions on a tiny run folder
@@ -146,5 +166,6 @@ assert.ok(!/http\.server\s+\d{2,5}\b/.test(variants) && /s\.bind\(\("127\.0\.0\.
 assert.ok(/curl -s "http:\/\/127\.0\.0\.1:\$P\/A\.html" \| sed -n 2p/.test(variants), '§3 checks with curl that the server shows this folder');
 assert.ok(/w390\.png`는 안마다 직접 본다/.test(variants) && /check-shot\.mjs" [^\n]*--bands/.test(variants), '§3 looks at w390 and checks repeated bands');
 assert.ok(/가운데 좁은 단[^\n]*메모에/.test(variants), '§4 says what to do with an intended centred-column margin');
+assert.ok(/data-kind="landing"/.test(variants) && /data-kind="original"/.test(variants) && /완성 사이트처럼 보이나/.test(variants), '§1 marks landing and original copies, §3 judges a landing as a finished site (#146, #149)');
 
 console.log('selftest ok');
