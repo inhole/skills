@@ -110,7 +110,7 @@ assert.ok(!checkAccount(join(tmp, 'account-none.json'), '').ok, 'first round wit
 const accCli = spawnSync('node', [join(HERE, 'account.mjs'), acc, '시험 사용자 B'], { encoding: 'utf8' });
 assert.ok(accCli.status === 1 && /계정 바뀜/.test(accCli.stdout), accCli.stdout + accCli.stderr);
 
-// Doc rules from feedback issues #139–#142 and #124 stay written where the reader looks.
+// Doc rules from feedback issues #139–#142, #145 and #124 stay written where the reader looks.
 const doc = f => readFileSync(join(HERE, '..', f), 'utf8');
 for (const [f, re, what] of [
   ['SKILL.md', /ego-browser nodejs < round\.js/, '#139 long round script on stdin'],
@@ -123,6 +123,10 @@ for (const [f, re, what] of [
   ['references/long-capture.md', /format: "jpeg"/, '#140 dialog capture via CDP jpeg'],
   ['references/long-capture.md', /한 라운드에 너무 많이 찍지 않는다/, '#124 split long rounds'],
   ['references/dynamic-content.md', /넘김을 멈춘다/, '#142 stop auto-advance before the shot'],
+  ['SKILL.md', /터치 좌표도 마우스처럼 배율로 나눠 보낸다/, '#145 touch coordinates divided by zoom'],
+  ['references/interaction-pitfalls.md', /c\.x \/ ZOOM[\s\S]*window\.__hit/, '#145 touch tap checks the received event target'],
+  ['references/zoom-profile.md', /실패 사례: 로그인 관리자 페이지에서 축소 배치됐다/, '#124 fix 0 failed on logged-in admin page'],
+  ['references/zoom-profile.md', /관리자 화면\(넓은 표·로그인 화면\)은 대처 2부터 한다/, '#124 admin screens start at fix 2'],
 ]) assert.match(doc(f), re, `${f}: ${what}`);
 
 if (process.argv.includes('--ego')) {

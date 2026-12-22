@@ -30,3 +30,16 @@
   await page.cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: pt });
   await page.cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   ```
+  - **배율 프로필에서는 좌표를 배율로 나눠 보내고, 받은 사건의 `target`으로 확인한다.** 80% 프로필에서 요소 가운데 좌표를 그대로 보내자 페이지의 포인터 사건 좌표가 0.8배로 들어가 막대 대신 그 위 금액 글을 끌었고 오류는 없었다(2026-12-21 보고 기준). `elementFromPoint(x, y)`는 보낸 좌표가 아니라 페이지 좌표로 답하므로 어긋남을 못 잡는다. `ZOOM`은 대상 사이트에서 에뮬레이션 전에 한 번 잰 `devicePixelRatio`(`zoom-profile.md` 「먼저 잰다」), 배율 100%면 1이다.
+    ```js
+    const SEL = ".bar";                                            // 누를 요소
+    const c = await page.evaluate((sel) => {
+      const r = document.querySelector(sel).getBoundingClientRect();
+      document.addEventListener("pointerdown", (e) => { window.__hit = e.target.closest(sel) ? "ok" : e.target.outerHTML.slice(0, 80); }, { once: true, capture: true });
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    }, SEL);
+    const pt = [{ x: c.x / ZOOM, y: c.y / ZOOM }];
+    await page.cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: pt });
+    await page.cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    const hit = await page.evaluate(() => window.__hit);           // "ok"가 아니면 엉뚱한 요소: 멈추고 좌표를 다시 잰다
+    ```
