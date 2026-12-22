@@ -20,6 +20,7 @@
 // --viewport-only shoots only the visible window, not the full page: use it when --setup opened a dialog (a scroll-locked page
 // shot full-length draws the fixed header again one window lower).
 // Writes <dir>/w<width>.png (full page unless --viewport-only, deviceScaleFactor 1 so 1 image px = 1 CSS px) and <dir>/metrics.json.
+// App shell (body fixed, an inner box scrolls): the window is grown by what that box hides for the full shot; metrics.json `innerScroll`.
 // Hooks (--setup, --before-goto) export default async (page, { url, viewport }) => {}; `page` is an ego-browser Page, not Playwright.
 // Exit 3 = ego-browser missing or not reachable: the caller skips the screen step and says so.
 // Per-site browser zoom in the ego profile is cancelled per capture (note line); exit 4 = it could not be, screenshots are not at the asked width.
@@ -135,8 +136,32 @@ try {
     await settle();
     // Per-site browser zoom in the ego profile scales CSS px: override at width×z with scale 1/z so layout = vp.width and 1 image px = 1 CSS px.
     const zoom = await page.evaluate(() => devicePixelRatio);
+    const metrics = h => ({ width: Math.round(vp.width * zoom), height: Math.round(h * zoom), deviceScaleFactor: 1 / zoom, mobile: vp.mobile });
+    // App shell (#147): the document does not scroll but a tall inner box (main with overflow-y:auto) does, so a document-size shot is one
+    // window tall. Grow the window by what that box hides (16384 px at most) for the shot; the caller puts the height back.
+    // stillHidden > 0 = the box has a fixed height and did not grow: the shot misses that much (scroll it with --setup and shoot again).
+    const growInner = async () => {
+      const found = await page.evaluate(() => {
+        if (document.documentElement.scrollHeight > innerHeight + 1) return null;
+        let best = null;
+        for (const el of document.body.querySelectorAll('*')) {
+          const hidden = el.scrollHeight - el.clientHeight;
+          if (hidden > 1 && el.clientHeight >= innerHeight / 2 && /auto|scroll/.test(getComputedStyle(el).overflowY) && hidden > (best?.hidden ?? 0)) best = { el, hidden };
+        }
+        if (!best) return null;
+        const e = best.el; e.dataset.uiuxInner = '';
+        return { selector: e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + [...e.classList].slice(0, 2).map(c => '.' + c).join(''), scrollHeight: e.scrollHeight, clientHeight: e.clientHeight, hidden: best.hidden };
+      });
+      if (!found) return null;
+      found.windowHeight = Math.min(vp.height + found.hidden, 16384);
+      await page.cdp('Emulation.setDeviceMetricsOverride', metrics(found.windowHeight));
+      await page.waitForTimeout(300);
+      found.stillHidden = await page.evaluate(() => { const e = document.querySelector('[data-uiux-inner]'); delete e.dataset.uiuxInner; return Math.max(0, e.scrollHeight - e.clientHeight); });
+      if (found.stillHidden > 1) console.log('note: [' + vp.width + '] inner scroller ' + found.selector + ' still hides ' + found.stillHidden + 'px after growing the window: the full-page shot misses it');
+      return found;
+    };
     if (Math.abs(zoom - 1) > 0.01) {
-      await page.cdp('Emulation.setDeviceMetricsOverride', { width: Math.round(vp.width * zoom), height: Math.round(vp.height * zoom), deviceScaleFactor: 1 / zoom, mobile: vp.mobile });
+      await page.cdp('Emulation.setDeviceMetricsOverride', metrics(vp.height));
       await page.goto(C.url, { waitUntil: 'load', timeout: 30000 });
       await settle();
     }
@@ -218,11 +243,13 @@ try {
     if (C.hideFixed) await page.evaluate(() => { for (const el of document.querySelectorAll('body *')) if (/fixed|sticky/.test(getComputedStyle(el).position)) { el.style.setProperty('visibility', 'hidden', 'important'); el.dataset.uiuxHidden = ''; } });
     // Raw CDP, not page.screenshot: fullPage under a device-metrics override times out in Ego Lite (2026-12-18), and with browser zoom
     // page.screenshot scales by the 1/zoom device scale (image px ≠ CSS px). CDP draws 1:1 at scale 1 but sizes the clip ×1/zoom, so pass doc × zoom.
+    const innerScroll = C.viewportOnly ? null : await growInner();
     const doc = await page.evaluate(() => ({ w: document.documentElement.scrollWidth, h: document.documentElement.scrollHeight }));
     const req = C.viewportOnly ? { format: 'png' } : { format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width: Math.round(doc.w * zoom), height: Math.round(doc.h * zoom), scale: 1 } };
     // About every other capture under emulation times out once (no frame in 15 s); the next try draws.
     const { data } = await page.cdp('Page.captureScreenshot', req).catch(() => page.cdp('Page.bringToFront').then(() => page.cdp('Page.captureScreenshot', req)));
     fs.writeFileSync(C.out + '/' + shot, Buffer.from(data, 'base64'));
+    if (innerScroll) await page.cdp('Emulation.setDeviceMetricsOverride', metrics(vp.height));
     if (C.hideFixed) await page.evaluate(() => { for (const el of document.querySelectorAll('[data-uiux-hidden]')) { el.style.removeProperty('visibility'); delete el.dataset.uiuxHidden; } });
     // Keyboard walk on desktop widths, after the shot (focus can open menus): Tab from the top, one measure.js 'focus' look per press (focus.mjs turns it into findings).
     let focusSteps = null;
@@ -291,12 +318,14 @@ try {
           await page.waitForTimeout(C.waitMs);
           const look = await page.evaluate('(' + C.measure + ')([], "failure", ' + JSON.stringify(f.kind) + ')');
           rec.shot = 'fail-' + (n + 1) + '-w' + vp.width + '.png';
+          const grown = await growInner();
           const d2 = await page.evaluate(() => ({ w: document.documentElement.scrollWidth, h: document.documentElement.scrollHeight }));
           const r2 = { format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width: Math.round(d2.w * zoom), height: Math.round(d2.h * zoom), scale: 1 } };
           // A page that did not change after load gives no new frame and the shot waits ~10 s; bringing the tab forward draws one.
           await page.cdp('Page.bringToFront').catch(() => {});
           const { data: png } = await page.cdp('Page.captureScreenshot', r2).catch(() => page.cdp('Page.bringToFront').then(() => page.cdp('Page.captureScreenshot', r2)));
           fs.writeFileSync(C.out + '/' + rec.shot, Buffer.from(png, 'base64'));
+          if (grown) await page.cdp('Emulation.setDeviceMetricsOverride', metrics(vp.height));
           rec.issues = look.issues;
           if (look.retry) {
             const before = rec.intercepts;
@@ -314,7 +343,7 @@ try {
         failure.push(rec);
       }
     }
-    result.viewports.push({ ...vp, shot, finalUrl, ...(moved ? { redirectedFrom: C.url } : {}), browserZoom: zoom, console: consoleLog, network, aborted, chromeIssues, ...m, ...(focusSteps ? { focusSteps } : {}), ...(textZoom ? { textZoom } : {}), ...(textSpacing ? { textSpacing } : {}), ...(failure ? { failure } : {}), unchecked });
+    result.viewports.push({ ...vp, shot, finalUrl, ...(moved ? { redirectedFrom: C.url } : {}), browserZoom: zoom, console: consoleLog, network, aborted, chromeIssues, ...m, ...(focusSteps ? { focusSteps } : {}), ...(textZoom ? { textZoom } : {}), ...(textSpacing ? { textSpacing } : {}), ...(failure ? { failure } : {}), ...(innerScroll ? { innerScroll } : {}), unchecked });
   }
   await page.cdp('Emulation.clearDeviceMetricsOverride').catch(() => {});
   await task.finish({ keep: [] });

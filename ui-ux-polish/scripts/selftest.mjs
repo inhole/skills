@@ -309,6 +309,9 @@ const ac = new AbortController(); fetch('/slow', { signal: ac.signal }).catch(()
       const f = JSON.parse(readFileSync(join(tmp, path, 'metrics.json'), 'utf8')).viewports[0].focus;
       assert.ok(check(f), `${path}: ` + JSON.stringify(f));
     }
+    // #147: app shell (only the inner box scrolls): the full shot is grown to that box's length, not one window tall
+    const sv = JSON.parse(readFileSync(join(tmp, 'shell', 'metrics.json'), 'utf8')).viewports[0], sp = readFileSync(join(tmp, 'shell', 'w1440.png'));
+    assert.ok(sv.innerScroll?.hidden > 0 && sv.innerScroll.stillHidden <= 1 && sp.readUInt32BE(20) >= 900 + sv.innerScroll.hidden - 2, 'app shell full shot: ' + JSON.stringify(sv.innerScroll) + ' png h ' + sp.readUInt32BE(20));
     // Form fields, and the --reflow passes: overflow only at 320, a label cut only by text-only 200%, a box cut only by text spacing, layout shift.
     const fs = await run(['--out', join(tmp, 'fs'), '--viewports', '1440x900', '--wait', '0'], url + 'fixtures/form-signup.html');
     assert.equal(fs.status, 0, fs.stdout + fs.stderr);
