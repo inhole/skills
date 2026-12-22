@@ -1,7 +1,7 @@
 """생성 HTML 검사(모든 kind 공통). 표준 라이브러리만.
 
 check(text, size): 외부 리소스·<script src>·8MB 오류, 전화·이메일 경고. compare build.py가 그대로 쓴다.
-contract(text): 아티팩트 틀 계약(<title>, :root 토큰, 가드된 다크 모드와 [data-theme="dark"]). render.py --check가 더한다.
+contract(text): 아티팩트 틀 계약(<title>, claude:search 메타, :root 토큰, 가드된 다크 모드와 [data-theme="dark"]). render.py --check가 더한다.
 """
 import os, re
 
@@ -44,11 +44,27 @@ def report(path):
     return 1 if errors else 0
 
 
+def search_text(parts, limit=600):
+    """claude:search 메타 내용(게시 서버가 새 페이지에 요구, #150): 글 조각을 문장으로 이어 600자 미만, 넘으면 문장 단위로 자른다."""
+    out = ""
+    for x in parts:
+        x = re.sub(r"`|\*\*", "", str(x or "")).strip()
+        if not x:
+            continue
+        x = x if x[-1] in ".!?。" else x + "."
+        if len(out) + len(x) + 1 >= limit:
+            break
+        out = f"{out} {x}".strip()
+    return out or "보고서."
+
+
 def contract(text):
     """틀 계약 오류 목록."""
     errors = []
     if not re.search(r"<title>[^<]+</title>", text):
         errors.append("<title> 없음")
+    if not re.search(r'<title>[^<]*</title>\s*<meta name="claude:search" content="[^"]+">', text):
+        errors.append("<title> 바로 뒤 claude:search 메타 없음")
     if not re.search(r":root\s*\{[^}]*--[\w-]+\s*:", text):
         errors.append(":root 색 토큰 없음")
     if not re.search(r"prefers-color-scheme:\s*dark\)\s*\{\s*:root:not\(\[data-theme=\"light\"\]\)", text):
