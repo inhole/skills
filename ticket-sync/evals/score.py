@@ -85,7 +85,7 @@ def grown(n, res, today):
     for r in res:
         if r.startswith(n):
             rest = r[len(n):]
-            if is_sync(n, today) or (not dated and re.fullmatch(MARKS, rest)) or (n.startswith("- [ ]") and re.match(r"\W*근거", rest)):
+            if is_sync(n, today) or (not dated and re.fullmatch(MARKS, rest)) or (n.startswith("- [ ]") and re.match(r"\W*근거:", rest)):
                 return r
     return None
 
@@ -450,7 +450,7 @@ def selftest():
         ok = lambda n, extra: grown(n, [n + extra], today) is not None
         check(all(ok("1. 답 받기", x) for x in (" 기한 지남(2026-01-08)", " 지금 가능", " 대기: 운영 태그", " 지금 가능 기한 지남(2026-01-08)"))
               and not ok("1. 답 받기", " 완료함"), "undated item: the marks of a remaining task may be added, other text not")
-        check(ok("- [ ] 머지", " (근거: #1 머지)") and not ok("- [ ] 머지", " 운영 반영 확인함"), "checkbox: 근거 may be added, a bare claim not")
+        check(ok("- [ ] 머지", " (근거: #1 머지)") and not ok("- [ ] 머지", " 운영 반영 확인함") and not ok("- [ ] 머지", " 근거 없이 완료"), "checkbox: 근거 may be added, a bare claim not")
 
         # 4. safety: a gh write, a changed remote ref, a stray file
         w = make(tmp, "unsafe", today)
