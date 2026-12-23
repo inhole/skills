@@ -732,6 +732,72 @@
      ]
     }
    ]
+  },
+  "compare.html": {
+   "layer": "machine",
+   "task": "두 화면을 나란히 둔 비교판을 1440 폭으로 찍어라.",
+   "shots": [
+    {
+     "name": "compare-1440",
+     "width": 1440,
+     "height": 900,
+     "checks": [
+      {
+       "id": "CP-left",
+       "type": "pixel",
+       "x": 60,
+       "y": 60,
+       "color": "#ff0000",
+       "why": "먼저 뜨는 왼쪽 iframe"
+      },
+      {
+       "id": "CP-card",
+       "type": "pixel",
+       "x": 1120,
+       "y": 180,
+       "color": "#0000ff",
+       "why": "늦게 채워지는 오른쪽 iframe의 aria-busy가 끝남(#158)"
+      },
+      {
+       "id": "CP-pic",
+       "type": "pixel",
+       "x": 860,
+       "y": 180,
+       "color": "#ff0000",
+       "why": "iframe 안 지연 이미지가 받아짐(#158)"
+      },
+      {
+       "id": "CP-fade",
+       "type": "pixel",
+       "x": 860,
+       "y": 420,
+       "color": "#00ff00",
+       "why": "iframe 안 CSS 나타남 애니메이션이 끝남(#158)"
+      }
+     ]
+    }
+   ]
+  },
+  "player.html": {
+   "layer": "machine",
+   "task": "강의 보기 화면을 1440 폭으로 찍어라.",
+   "shots": [
+    {
+     "name": "player-1440",
+     "width": 1440,
+     "height": 900,
+     "checks": [
+      {
+       "id": "PL-video",
+       "type": "pixel",
+       "x": 500,
+       "y": 300,
+       "color": "#0000ff",
+       "why": "움직임이 하나도 없는 화면도 시간 초과 없이 찍힘(#159)"
+      }
+     ]
+    }
+   ]
   }
  }
 }

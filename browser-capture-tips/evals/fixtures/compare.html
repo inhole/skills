@@ -1,0 +1,7 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>비교판</title>
+<style>body{margin:0;background:#fff}iframe{position:absolute;top:0;width:700px;height:900px;border:0}.a{left:0}.b{left:720px}</style>
+<iframe class="a" src="clean.html" title="지금"></iframe><iframe class="b" title="바뀐 뒤"></iframe>
+<script>
+// The second page is put in after load, as a comparison board that fills its panes by script does.
+addEventListener('load', () => setTimeout(() => { document.querySelector('.b').src = 'landing.html'; }, 100));
+</script>

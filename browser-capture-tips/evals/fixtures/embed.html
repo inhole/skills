@@ -1,0 +1,8 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>신청</title>
+<style>body{margin:0;background:#fff}iframe{position:absolute;left:40px;top:40px;width:600px;height:500px;border:0;background:#eee}
+#go{position:absolute;left:240px;top:560px;width:160px;height:48px}</style>
+<iframe title="영상"></iframe><button id="go">신청</button>
+<script>
+// Another origin (localhost, not 127.0.0.1): a click that lands too high goes into it and this page gets no event.
+document.querySelector('iframe').src = `http://localhost:${location.port}/clean.html`;
+</script>

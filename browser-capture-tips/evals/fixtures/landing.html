@@ -1,0 +1,13 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>소개</title>
+<style>body{margin:0;font:16px/1.4 sans-serif;background:#fff;color:#222}
+.bar{height:40px;background:#223}main{min-height:600px}.hero{position:absolute;left:40px;top:80px}
+.card{position:absolute;left:300px;top:80px;width:200px;height:200px;background:#0000ff}
+.fade{position:absolute;left:40px;top:320px;width:200px;height:200px;background:#00ff00;animation:in 2.5s both}@keyframes in{from{opacity:0}to{opacity:1}}</style>
+<div class="bar"></div><main aria-busy="true"></main>
+<script>
+// A heavy landing page: the body is drawn by script after load, its picture comes later still, and one block fades in.
+addEventListener('load', () => setTimeout(() => {
+  const m = document.querySelector('main'); m.removeAttribute('aria-busy');
+  m.innerHTML = '<img class="hero" loading="lazy" src="/slow/red.svg" width="200" height="200" alt=""><div class="card"></div><div class="fade"></div>';
+}, 600));
+</script>

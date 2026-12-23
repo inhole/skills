@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 // Checks a capture after it is taken (SKILL.md "찍은 뒤 확인"). Needs ImageMagick 7 (`magick`); no other dependency.
-// Usage: node check-shot.mjs <png...> [--width 1440] [--zoom 0.9 --height 900] [--bands 844] [--same <png>] [--json]
+// Usage: node check-shot.mjs <png...> [--width 1440] [--zoom 0.9 --height 900] [--bands 844] [--same <png>] [--frames "x,y,w,h x,y,w,h"] [--json]
 //   --width   the asked width: the picture must be this wide (a full-page shot 15px narrower, the scrollbar, is noted, not failed)
 //   --zoom    browser zoom of the profile when the shot was zoom-corrected (references/zoom-profile.md): checks for a tiled picture;
 //             the picture width is then not judged (it comes out wider), check innerWidth instead
 //   --height  the height h given to fit(w, h) before multiplying by the zoom (default: picture height)
 //   --bands   phone long capture: the window height; the first band repeated below it means fullPage repeated the first screen
+//   --frames  where the iframes are in the picture (ready.js `frames[].rect`): a frame of one flat colour was shot before it was drawn (NG);
+//             mostly white or empty below is for you to look at. Not with --zoom (the picture is not at CSS px scale)
 //   --same    a second shot taken the same way: identical means the page had stopped moving
 // Prints one line per check (ok, 확인 = look yourself, NG) and exits 1 when any line is NG. Passing does not replace opening the picture to see the target is all in.
 import { spawnSync } from 'node:child_process';
@@ -65,6 +67,15 @@ export function check(png, o = {}) {
   if (long > 2576) add(true, 'open', `긴 변 ${long}px: 줄여 보이므로 잘라서 연다 (magick <png> -crop ${d.width}x2000 +repage part-%02d.png)${long > 8000 ? ', 통째로는 열지 않는다(8000px 넘음)' : ''}${long > 16384 ? '. 16384px 넘는 캡처는 반복·깨짐이 날 수 있어 나눠 찍기' : ''}`, true);
   if (o.zoom) { const t = tiled(png, o); add(!t.across && !t.down, 'tile', t.across || t.down ? `타일 그림 (${[t.across && '가로', t.down && '세로'].filter(Boolean).join('·')}): 왼쪽 위 한 칸만 잘라 키우기` : '타일 아님'); }
   if (o.bands) { const r = repeats(png, o.bands); add(!r, 'repeat', r ? `첫 ${o.bands}px 조각이 반복됨: fullPage 대신 창 높이를 문서 높이로 맞춰 다시` : '반복 조각 없음'); }
+  for (const f of o.frames ?? []) {
+    // Only the part inside the picture; a frame wholly outside it is not in this shot.
+    const x = Math.max(0, f[0]), y = Math.max(0, f[1]), w = Math.min(d.width, f[0] + f[2]) - x, h = Math.min(d.height, f[1] + f[3]) - y;
+    if (w <= 0 || h <= 0) continue;
+    const area = crop(png, w, h, x, y), at = `iframe ${w}×${h}+${x}+${y}`;
+    if (Number(magick(area, '-alpha', 'off', '-format', '%[fx:standard_deviation]', 'info:')) === 0) { add(false, 'frame', `${at}: 한 가지 색뿐, 덜 그려진 채 찍힘. 준비 확인 뒤 다시 찍기`); continue; }
+    const fw = whiteRatio(area), b = contentBox(area), thin = fw > 0.9 || (b.y + b.height < h * 0.6 && h > 200);
+    add(true, 'frame', `${at}: 흰 비율 ${fw.toFixed(3)}${thin ? ', 빈 곳이 많음: 그 iframe 주소를 따로 열어 견주고, 다르면 준비 확인 뒤 다시 찍기' : ''}`, thin);
+  }
   if (o.same) { const n = diff(png, o.same); add(n === 0, 'still', n === 0 ? '두 장이 같음: 멈춘 화면' : `두 장이 ${n}px 다름: 아직 움직임(끝내 안 멈추면 「멈추지 않음」으로 보고)`); }
   return lines;
 }
@@ -73,11 +84,13 @@ const isCli = process.argv[1] && realpathSync(process.argv[1]) === realpathSync(
 if (isCli) {
   const a = process.argv.slice(2), opt = n => { const i = a.indexOf(n); return i < 0 ? undefined : a[i + 1]; };
   const num = n => (opt(n) === undefined ? undefined : Number(opt(n)));
+  const frames = opt('--frames')?.split(' ').filter(Boolean).map(r => r.split(',').map(Number));
+  if (frames?.some(r => r.length !== 4 || !r.every(Number.isFinite)) || (frames && opt('--zoom'))) { console.error('check-shot: --frames takes "x,y,w,h x,y,w,h" and not --zoom'); process.exit(2); }
   const files = a.filter((x, i) => !x.startsWith('--') && !(i > 0 && a[i - 1].startsWith('--') && a[i - 1] !== '--json'));
-  if (!files.length) { console.error('usage: node check-shot.mjs <png...> [--width 1440] [--zoom 0.9 --height 900] [--bands 844] [--same <png>] [--json]'); process.exit(2); }
+  if (!files.length) { console.error('usage: node check-shot.mjs <png...> [--width 1440] [--zoom 0.9 --height 900] [--bands 844] [--same <png>] [--frames "x,y,w,h …"] [--json]'); process.exit(2); }
   let bad = 0; const all = {};
   for (const f of files) {
-    try { all[f] = check(f, { width: num('--width'), zoom: num('--zoom'), height: num('--height'), bands: num('--bands'), same: opt('--same') }); }
+    try { all[f] = check(f, { width: num('--width'), zoom: num('--zoom'), height: num('--height'), bands: num('--bands'), same: opt('--same'), frames }); }
     catch (e) { console.error(`check-shot: ${e.message.split('\n')[0]}`); process.exit(2); }
     bad += all[f].filter(l => !l.ok).length;
   }

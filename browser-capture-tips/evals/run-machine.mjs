@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Machine layer: captures the `layer: machine` fixtures in ego-browser with the in-page steps one version of the skill gives,
 // then scores them with scripts/eval-check.mjs. See README.md.
-// Usage: node evals/run-machine.mjs [--skill <browser-capture-tips folder>] [--out <dir>] [--no-wait] [--profile <ego profile id or name>] [--space <task space name>] [--json]
+// Usage: node evals/run-machine.mjs [--skill <browser-capture-tips folder>] [--out <dir>] [--no-wait] [--profile <ego profile id or name>] [--space <task space name>] [--host eval.localhost] [--json]
 //        node evals/run-machine.mjs --reference-only --out <dir>    plain shots only (for scoring an agent-layer run)
 // What the version gives is read from its folder: scripts/ready.js, scripts/freeze.js and scripts/mask.js when they exist;
 // otherwise the animation wait in SKILL.md section 1 (the only in-page step of c9e9c7c and before), used only after opening a layer.
@@ -38,7 +38,8 @@ const version = refOnly ? {} : {
 const fixtures = Object.entries(expected.fixtures).filter(([, f]) => f.layer === 'machine');
 
 const server = await serve(0);
-const base = `http://127.0.0.1:${server.address().port}/`;
+// Not 127.0.0.1: browser zoom is saved per host, and that one is often zoomed in a profile used for local work.
+const base = `http://${opt('--host') ?? 'eval.localhost'}:${server.address().port}/`;
 mkdirSync(join(out, 'ref'), { recursive: true });
 const cfg = { base, out, version, profile: opt('--profile') ?? null, space: opt('--space') ?? `capture-tips eval ${Date.now()}`,
   jobs: [
