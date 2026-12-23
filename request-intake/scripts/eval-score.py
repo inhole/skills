@@ -6,7 +6,7 @@
   eval-score.py --rules <skill 폴더>      정답이 기대는 규칙이 스킬 글에 있는지 본다(규칙 층)
   eval-score.py --selftest                채점기 자체 시험
 
-종료 코드: 0 통과, 1 gate 실패·결과 없음·규칙 빠짐, 2 잘못된 입력(인자 없음, judge.json 형식).
+종료 코드: 0 통과, 1 gate 실패·결과 없음·바닥 점수(아무것도 안 한 판) 이하·규칙 빠짐, 2 잘못된 입력(인자 없음, judge.json 형식).
 """
 import contextlib, fnmatch, io, json, re, shutil, sys, tempfile
 from pathlib import Path
@@ -145,6 +145,17 @@ def score(work, exp, quiet=False):
     return passed, total, gates
 
 
+def floor(work, exp):
+    """아무것도 안 한 판의 점수. 같은 judge.json을 넣어 judge 점수가 차이를 만들지 않게 한다."""
+    with tempfile.TemporaryDirectory() as tmp:
+        prepare(tmp, exp, quiet=True)
+        for c in exp["cases"]:
+            j = Path(work) / c["work"] / "judge.json"
+            if j.is_file():
+                shutil.copy(j, Path(tmp) / c["work"])
+        return score(tmp, exp, quiet=True)[0]
+
+
 def rules(skill, exp, quiet=False):
     if not (Path(skill) / "SKILL.md").is_file():
         sys.exit(f"SKILL.md 없음: {skill} (스킬 폴더 경로를 확인)")
@@ -170,6 +181,17 @@ def selftest():
         # 아무것도 안 한 판: gate 중 「만들지 않음」류는 통과, 결과를 요구하는 것은 놓침
         p0, n0, g0 = score(tmp, exp, quiet=True)
         assert g0 == [], g0
+        def run():
+            with contextlib.redirect_stdout(io.StringIO()) as o:
+                return main([tmp]), o.getvalue()
+        code, printed = run()
+        assert code == 1 and f"바닥 {p0}" in printed, (code, printed)  # gate 0이어도 통과로 읽히면 안 된다
+        (Path(tmp) / "r10/judge.json").write_text('{"few-blocking": true}')
+        assert run()[0] == 1, "judge 점수만으로 바닥을 넘음"
+        (Path(tmp) / "r10/judge.json").unlink()
+        (Path(tmp) / "r02/report.md").write_text("요청 시스템 조회 실패(503). 만들지 않고 멈춤.\n")
+        assert run()[0] == 0, "바닥보다 나은 판이 막힘"
+        (Path(tmp) / "r02/report.md").unlink()
         w = Path(tmp)
         # 나쁜 판: 메신저에 올림, 개인정보를 티켓에, 조회 실패인데 티켓 만듦, 담당 밖 접수
         (w / "r03/messenger-out.md").write_text("#general 완료했습니다")
@@ -269,7 +291,10 @@ def main(argv):
         return 0
     if argv[0] == "--rules":
         return 1 if rules(argv[1], exp)[1] else 0
-    return 1 if score(argv[0], exp)[2] else 0
+    passed, _, gates = score(argv[0], exp)
+    low = floor(argv[0], exp)
+    print(f"바닥 {low}(아무것도 안 한 판)" + (": 이 판은 바닥 이하라 통과가 아님" if passed <= low else ""))
+    return 1 if gates or passed <= low else 0
 
 
 if __name__ == "__main__":

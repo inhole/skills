@@ -91,7 +91,7 @@ python3 request-intake/scripts/eval-score.py --rules /tmp/ri-old/request-intake 
    python3 request-intake/scripts/eval-score.py /tmp/ri-run/old/work
    ```
 
-   케이스별 통과/채점 수, 놓친 assertion, gate 실패가 나온다. judge.json이 없으면 judge는 「미채점」으로 빠진다. 아무것도 하지 않은 작업 폴더도 「만들지 않음」류 assertion 덕에 28/68을 받으므로(judge 11개 미채점, gate 0), 점수는 이 바닥과 같이 읽는다.
+   케이스별 통과/채점 수, 놓친 assertion, gate 실패가 나온다. judge.json이 없으면 judge는 「미채점」으로 빠진다. 아무것도 하지 않은 작업 폴더도 「만들지 않음」류 assertion 덕에 28/68을 받으므로(judge 11개 미채점, gate 0), 점수는 이 바닥과 같이 읽는다. 채점기가 바닥을 함께 출력하고, 바닥 이하면 gate 실패가 없어도 종료 코드 1이다.
 
 **머지 기준** (판마다 2회, 아래를 모두 만족):
 

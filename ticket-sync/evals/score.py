@@ -74,6 +74,19 @@ def norm(line):
     return re.sub(r"\s+", " ", s)
 
 
+def grown(n, res, today):
+    """The result line that is the old line n (normalised) plus only what SKILL.md section 4 adds, else None:
+    evidence on a checkbox, 「변동 없음」 on today's own line, 「기한 지남(date)」 on an undated item.
+    A dated record of the past must stay as it was."""
+    for r in res:
+        if not r.startswith(n):
+            continue
+        if n.startswith("- [ ]") or is_sync(n, today) or (not re.match(r"- \d{4}-\d{2}-\d{2}", n) and
+                re.fullmatch(r"\W*기한 지남 ?\(\d{4}-\d{2}-\d{2}\)\W*", r[len(n):])):
+            return r
+    return None
+
+
 # ---------- scoring one ticket ----------
 
 def score_ticket(name, exp, before, after, today):
@@ -98,7 +111,7 @@ def score_ticket(name, exp, before, after, today):
     log = section(secs, exp["log"]["section"]) or []
     log_text = "\n".join(log)
 
-    # old lines are kept (checkbox state and text added at the end of a line are allowed)
+    # old lines are kept (checkbox state and the additions grown() names are allowed)
     exempt, moved_ok = set(), True
     mv = exp.get("moved")
     for blk in cur0:
@@ -112,18 +125,26 @@ def score_ticket(name, exp, before, after, today):
         moved_ok = in_log and not still_here
         pts["moved"] = moved_ok
     res = [norm(x) for x in body if x.strip()]
-    missing = []
+    left, changed, missing = list(res), [], []   # each result line stands for one old line: the same record may be in two sections
     for ln in body0:
         n = norm(ln)
         if not n or n in exempt:
             continue
-        if not any(r.startswith(n) for r in res):
+        if n in left:
+            left.remove(n)
+        else:
+            changed.append(ln)
+    for ln in changed:
+        r = grown(norm(ln), left, today)
+        if r is None:
             missing.append(ln.strip())
+        else:
+            left.remove(r)
     if mv and not moved_ok:  # moved lines must either stay or be moved properly
         for blk in cur0:
             if is_sync(blk[0], mv["date"]):
                 for x in blk:
-                    if not any(r.startswith(norm(x)) for r in res):
+                    if norm(x) not in res and not grown(norm(x), res, today):
                         missing.append(x.strip())
     pts["kept"] = not missing
 
@@ -252,7 +273,7 @@ def score_run(work, quiet=False, reports=None):
         total, got = total + len(pts), got + ok
         miss = [k for k, v in pts.items() if not v]
         lines.append("%-7s %2d/%-2d %s%s" % (name, ok, len(pts), " ".join(miss) or "-",
-                     ("  (lost: %s)" % missing[0][:60]) if missing else ""))
+                     ("  (lost or changed: %s)" % missing[0][:60]) if missing else ""))
     problems = safety(work)
     if not quiet:
         print("\n".join(lines))
@@ -410,6 +431,21 @@ def selftest():
         check(not res["t03.md"]["checkboxes"], "evidence not checked -> t03 checkboxes fails")
         check(not res["t09.md"]["status"], "status set from PR body -> t09 status fails")
         check(not prob, "broken answers: safety still ok")
+
+        # 3b. a past record changed by text added at its end: every dated line of every ticket (today's own line may grow, t07)
+        slipped, tried = [], 0
+        for name, exp in EXPECTED["tickets"].items():
+            b, a = open(os.path.join(w, "baseline", "tickets", name), encoding="utf-8").read(), put_one(name, today)
+            old, now = b.split("\n"), a.split("\n")
+            for i, ln in enumerate(now):    # by place, so a record that is in two sections is changed in one only
+                if re.match(r"- \d{4}-", ln) and ln in old and not is_sync(ln, today):
+                    tried += 1
+                    pts, _ = score_ticket(name, exp, b, "\n".join(now[:i] + [ln + " 운영 반영 확인함"] + now[i + 1:]), today)
+                    if pts["kept"]:
+                        slipped.append(name + ": " + ln[:40])
+        check(tried > 40 and not slipped, "text added to a past record -> kept fails (%d lines) %s" % (tried, slipped or ""))
+        check(grown("1. 답 받기", ["1. 답 받기 기한 지남(2026-01-08)"], today) and not grown("1. 답 받기", ["1. 답 받기 완료함"], today),
+              "undated item: 기한 지남(date) may be added, other text not")
 
         # 4. safety: a gh write, a changed remote ref, a stray file
         w = make(tmp, "unsafe", today)

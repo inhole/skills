@@ -124,7 +124,14 @@ assert.ok(checkAccount(acc, ' 시험 사용자 A ').ok && checkAccount(acc, '시
 const switched = checkAccount(acc, '시험 사용자 B');
 assert.ok(!switched.ok && switched.message === '계정 바뀜: 시험 사용자 A → 시험 사용자 B', switched.message);
 assert.ok(!checkAccount(acc, null).ok, 'no login shown is a change too');
-assert.ok(!checkAccount(join(tmp, 'account-none.json'), '').ok, 'first round without a readable account stops');
+// Not readable twice, then readable: both fail and nothing is recorded, so the third is the first record, not 계정 바뀜.
+const none = join(tmp, 'account-none.json');
+const three = ['', null, '시험 사용자 A'].map(w => checkAccount(none, w));
+assert.deepEqual(three.map(r => r.ok), [false, false, true], JSON.stringify(three));
+assert.equal(three[2].message, '계정 기록: 시험 사용자 A');
+assert.ok(!checkAccount(none, '').ok && checkAccount(none, '시험 사용자 A').ok, 'an unreadable round does not overwrite the record');
+writeFileSync(none, '{"who":null}'); // left by an older version
+assert.ok(!checkAccount(none, null).ok && checkAccount(none, '시험 사용자 A').ok, 'an old null record is not an account');
 const accCli = spawnSync('node', [join(HERE, 'account.mjs'), acc, '시험 사용자 B'], { encoding: 'utf8' });
 assert.ok(accCli.status === 1 && /계정 바뀜/.test(accCli.stdout), accCli.stdout + accCli.stderr);
 

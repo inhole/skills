@@ -71,7 +71,7 @@ import json, sys
 d = json.load(open(sys.argv[1])); d["boards"].pop(1); json.dump(d, open(sys.argv[2], "w"), ensure_ascii=False)
 PY
 python3 "$HERE/render.py" canvas "$OUT/data2.json" --canvas-out "$OUT/cv" > "$OUT/render3.log"
-grep -q "^지울 것(게시 files에 null): project/B-S02.dc.html$" "$OUT/render3.log" || { cat "$OUT/render3.log"; exit 1; }
+grep -q "^지울 것(MCP는 remove 목록, claude.ai 도구는 files에 null): project/B-S02.dc.html$" "$OUT/render3.log" || { cat "$OUT/render3.log"; exit 1; }
 for t in "### Claude Code: claude-artifacts MCP로 게시" create_from_type upload_asset publish_files base_version; do  # 게시 안내가 claude.ai 문법만 남지 않게(#63)
   grep -qF "$t" "$HERE/kinds/canvas/reference.md" || { echo "reference.md에 MCP 게시 안내 없음: $t"; exit 1; }
 done
