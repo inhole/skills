@@ -11,7 +11,7 @@ const SEVERITY = { H: '높음', M: '중간', L: '낮음' };
 const ID = '([HML]\\d+(?:-\\d+)?)', ITEM = '(?:[-*+]\\s+|\\d+[.)]\\s+)?(?:\\[[ xX]\\]\\s+)?';
 const UNREAD = new RegExp(`^(?:(?:#{3,6}\\s+(?:\\*\\*)?|${ITEM}\\*\\*)${ID}(?=[.:)\\s*]|$)|${ITEM}${ID}(?=[.:)])|\\|(?:.*\\|)?\\s*(?:\\*\\*)?${ID}(?:\\*\\*)?\\s*\\|)`);
 // 지적이 0개일 때 「발견」에 있어도 되는 줄은 틀의 소제목과 「없음」 문장(「높음·중간 없음.」 「새로 올릴 지적은 없습니다.」)뿐이다.
-const GROUP = /^#{3,6}\s+(?:(?:높음|중간|낮음)|(?:(?:지금 )?운영에 있거나|켜기 전|머지 전).*것(?:\s*\([^)]*\))?)$/;
+const GROUP = /^#{3,6}\s+(?:(?:높음|중간|낮음)|(?:(?:지금 )?운영에 있거나.*나가는|(?:켜기|머지) 전.*고칠) 것(?:\s*\([^)]*\))?)$/;
 const NONE = /^(?:(?:이번(?: 검토)?(?:에서|에)?|새로|새|추가로|확인된|발견된|찾은|올릴|고칠|지적할|해당|지적|발견|문제|결함|것|높음|중간|낮음)(?:은|는|이|가|도|과|와)?[\s·,:/]*)*없(?:음|다|습니다|었다|었습니다)\.?$/;
 const isNone = t => t.replace(/\*\*/g, '').replace(/^(?:[-*+]|\d+[.)])\s+/, '').split(/(?<=\.)\s+/).every(x => NONE.test(x));
 
@@ -23,11 +23,11 @@ export function checkReport(md) {
 
   // 「발견」 절 안의 지적(「바뀐 것」 소절 제외). 지적 = 체크박스 줄 + 아래 들여쓴 줄. 「## 발견: 높음」처럼 절이 여럿이어도 모두 본다.
   const findings = [], unread = [];
-  let boxes = 0, seen = false, inside = false, none = false, loose = false, sev = null, skip = false, later = false;
+  let boxes = 0, inside = false, none = false, loose = false, sev = null, skip = false, later = false;
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i], t = l.trim();
     if (/^## /.test(l)) {
-      inside = /발견/.test(l) && !/앞선|바뀐/.test(l); seen ||= inside;
+      inside = /발견/.test(l) && !/^## (?:앞선|바뀐)/.test(l);
       sev = l.match(/높음|중간|낮음/)?.[0] ?? null; skip = false; later = /켜기 전|머지 전/.test(l);
       continue;
     }
@@ -35,7 +35,7 @@ export function checkReport(md) {
     const box = /^- \[[ xX]\] /.test(l), id = !box && t.match(UNREAD)?.slice(1).find(Boolean);
     if (id && /^### /.test(l)) skip = false;
     if (!id && /^#{3,4} /.test(l)) {
-      skip = /바뀐 것/.test(l);
+      skip = /^#+ 바뀐 것(?![가-힣])|바뀐 것(?:\s*\(.*\))?\s*$/.test(l);
       if (/^### /.test(l)) later = /켜기 전|머지 전/.test(l);
       const m = l.match(/높음|중간|낮음/); if (m) sev = m[0]; else if (/^### /.test(l)) sev = null;
     }
@@ -53,7 +53,7 @@ export function checkReport(md) {
   // 지적으로 못 읽으면 칸 검사를 건너뛰므로 통과시키지 않는다: 형식이 다른 번호 줄, 「없음」이라고 쓰지 않은 0개.
   const lost = [...new Set(unread)].filter(id => !findings.some(f => f.id === id));
   if (lost.length) problems.push(`발견: 지적으로 못 읽은 번호 ${lost.join(', ')}(「- [ ] **H1. 제목**」 형식으로)`);
-  if (seen && !findings.length && !lost.length && !boxes && (!none || loose)) problems.push('발견: 읽은 지적 0개(지적은 「- [ ] **H1. 제목**」 형식으로, 정말 없으면 「없음」만 쓰고 설명은 「확인했고 문제없던 것」에)');
+  if (!findings.length && !lost.length && !boxes && (!none || loose)) problems.push('발견: 읽은 지적 0개(지적은 「- [ ] **H1. 제목**」 형식으로, 정말 없으면 「없음」만 쓰고 설명은 「확인했고 문제없던 것」에)');
   // 체크박스 줄인데 지적으로 못 센 줄(제목 형식이 틀림)은 칸 검사를 건너뛰므로 따로 알린다.
   if (boxes > findings.length) problems.push(`발견: 체크박스 ${boxes}줄 중 지적으로 센 것 ${findings.length}개(제목을 **H1. 제목** 형식으로)`);
   for (const f of findings) {
