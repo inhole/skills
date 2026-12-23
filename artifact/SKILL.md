@@ -65,7 +65,7 @@ python3 render.py --check <out.html>
 - 결과 한 파일 8MB 이하. 넘으면 이미지를 줄이거나 나눈다.
 - 제목은 2~4단어로 짧게, 설명은 요약에.
 - 틀(`core/shell.html`, report·compare 공통)과 색은 작업 중에 고치지 않는다. 틀을 바꾸는 일은 스킬 수정으로 따로 한다(7절).
-- 결과는 절대 경로와 크기로 보고한다. Artifact 게시는 결과 파일을 그대로 `file_path`로 넘긴다.
+- 결과는 절대 경로와 크기로 보고한다. Artifact 게시는 결과 파일을 그대로(`file_path`, `publish_files`면 `path`).
 
 ## 6. 로컬 확장
 

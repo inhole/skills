@@ -160,8 +160,8 @@ def write_canvas(folder, title, boards, files, imgs, notes=None):
         with open(os.path.join(proj, path), "w", encoding="utf-8") as f:
             f.write(text)
     stale = [p for p in imgs.old if p not in files]
-    if stale:  # 게시본은 files에서 빠진 파일을 그대로 두므로 null로 지워야 옛 판이 남지 않는다
-        print("지울 것(게시 files에 null): " + " ".join(f"project/{p}" for p in stale))
+    if stale:  # 게시본은 files에서 빠진 파일을 그대로 두므로 따로 지워야 옛 판이 남지 않는다
+        print("지울 것(MCP는 remove 목록, claude.ai 도구는 files에 null): " + " ".join(f"project/{p}" for p in stale))
     manifest = {v[0]: os.path.abspath(v[1]) for v in imgs.done.values()}
     with open(os.path.join(folder, "manifest.json"), "w", encoding="utf-8") as f:
         json.dump(manifest, f, ensure_ascii=False, indent=2)

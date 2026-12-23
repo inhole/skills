@@ -11,7 +11,7 @@ ego-browser 원본 스킬과 함께 읽는다. `<스킬>`은 이 폴더의 절�
 
 한 라운드(`ego-browser nodejs` 한 번)에 이어서 한다.
 
-- **계정 고정(라운드마다)**: 로그인 화면이면 시작 전에 프로필·계정을 정하고, 라운드마다 로그인 표시(머리의 이름·아이디)를 읽어 `scripts/account.mjs`로 첫 라운드 값과 맞춘다. 「계정 바뀜」이면 찍지 말고 멈춰 사용자에게 알린다(같은 프로필을 다른 사람이 함께 쓰면 라운드 사이에 계정이 바뀐다).
+- **계정 고정(라운드마다)**: 로그인 화면이면 시작 전에 프로필·계정을 정하고, 라운드마다 로그인 표시(머리의 이름·아이디)를 읽어 `scripts/account.mjs`로 첫 라운드 값과 맞춘다. 「계정 바뀜」·「계정 표시를 못 읽음」이면 찍지 말고 멈춰 사용자에게 알린다(같은 프로필을 다른 사람이 함께 쓰면 라운드 사이에 계정이 바뀐다).
   `const { checkAccount } = await import("file://<스킬>/scripts/account.mjs"); const a = checkAccount("/abs/<결과 폴더>/account.json", await page.evaluate(s => document.querySelector(s)?.innerText.trim() ?? null, "<계정 표시 선택자>")); if (!a.ok) throw new Error(a.message);`
 
 0. **탭 확인**: `document.visibilityState`가 `hidden`일 때만 `page.cdp("Page.bringToFront")` 하고, 그래도 `hidden`이면 「창이 가려짐」으로 보고하고 멈춘다(숨겨진 탭은 프레임을 그리지 않아 캡처가 멈춘다).

@@ -766,7 +766,7 @@ def selftest():
         cex = json.load(open(os.path.join(HERE, "kinds", "canvas", "example.json"), encoding="utf-8"))
         cex["boards"] = [b for b in cex["boards"] if b["id"] != "list-after"]
         r = run("canvas", j("cex.json", cex), "--canvas-out", cv)
-        assert r.returncode == 0 and "지울 것(게시 files에 null): project/B-list-after.dc.html" in r.stdout and "project/B-list.dc.html" in r.stdout, r.stdout
+        assert r.returncode == 0 and "지울 것(MCP는 remove 목록, claude.ai 도구는 files에 null): project/B-list-after.dc.html" in r.stdout and "project/B-list.dc.html" in r.stdout, r.stdout
         # id가 정리 뒤 겹치면(「a b」·「a-b」) 순번을 붙여 덮어쓰지 않는다
         mk = lambda i: {"id": i, "title": i, "kind": "mockup", "w": 300, "h": 200, "html": "<b>n</b>"}
         r = run("canvas", j("dup.json", {"title": "t", "boards": [mk("a b"), mk("a-b"), mk("A-B")]}), "--canvas-out", os.path.join(tmp, "dup"))
