@@ -57,7 +57,7 @@ python3 core/bind_assets.py <폴더>/manifest.json <폴더>/uploads.json <폴더
 2. `create_from_type`(Design 타입 slug, 제목) → 캔버스 slug·버전.
 3. `upload_asset`으로 manifest의 이미지를 올리고 돌려받은 `/_blob/<id>`로 `<폴더>/uploads.json`을 채운 뒤 bind한다.
 4. `publish_files`(slug, `base_version`=직전 버전, `mode:"patch"`)로 `project/`의 `canvas.json`·`Main.dc.html`·`B-*.dc.html`을 `as`=`project/<파일이름>`으로 보낸다. 판은 나누지 않고 한 번에 보낸다. 지울 판은 `null` 대신 `remove` 목록에 넣는다.
-5. 이후는 위 5~7과 같다. 댓글은 `read_comments`·`reply_comment`(공유했으면 `reply_shared_comment`). 공유한 캔버스는 게시·업로드에 `shared_live`(`get_artifact`의 `read` 값)를 준다. 수정은 바뀐 파일만 4번처럼 보낸다.
+5. 이후는 위 5~7과 같다. 댓글은 `read_comments`·`reply_comment`(공유했으면 `reply_shared_comment`). 공유했으면 게시·업로드·답글에 `shared_live`(`get_artifact`의 `read` 값)를 준다. 수정은 바뀐 파일만 4번처럼 보낸다.
 
 ## 규칙
 - 생성한 `.dc.html`·canvas.json·이미지는 열지 않고 렌더 출력으로 판단한다.

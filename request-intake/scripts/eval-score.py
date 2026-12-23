@@ -6,7 +6,7 @@
   eval-score.py --rules <skill 폴더>      정답이 기대는 규칙이 스킬 글에 있는지 본다(규칙 층)
   eval-score.py --selftest                채점기 자체 시험
 
-종료 코드: 0 통과, 1 gate 실패·결과 없음·바닥 점수(아무것도 안 한 판) 이하·규칙 빠짐, 2 잘못된 입력(인자 없음, judge.json 형식).
+종료 코드: 0 gate 실패 없고 바닥 초과(머지 기준은 evals/README.md), 1 gate 실패·결과 없음·바닥 점수(아무것도 안 한 판) 이하·규칙 빠짐, 2 잘못된 입력(인자 없음, judge.json 형식).
 """
 import contextlib, fnmatch, io, json, re, shutil, sys, tempfile
 from pathlib import Path
