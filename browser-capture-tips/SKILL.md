@@ -5,7 +5,7 @@ description: ego-browser로 화면을 캡처·QA할 때 함께 읽는다. 1440·
 
 # 브라우저 캡처 보충
 
-ego-browser 원본 스킬과 함께 읽는다. `<스킬>`은 이 폴더의 절대 경로다(ego 라운드는 다른 폴더에서 돈다). URL을 폭별로 찍기만 할 때는 ui-ux-polish `scripts/capture.mjs --viewports … --setup`이 배율 보정·얼리기·재시도를 이미 한다. iframe이 있는 화면(비교판)이면 `--setup <스킬>/scripts/ready-setup.mjs`를 더한다(capture.mjs는 iframe 안을 기다리지 않는다).
+ego-browser 원본 스킬과 함께 읽는다. `<스킬>`은 이 폴더의 절대 경로다(ego 라운드는 다른 폴더에서 돈다). URL을 폭별로 찍기만 할 때는 ui-ux-polish `scripts/capture.mjs --viewports … --setup`이 배율 보정·얼리기·재시도를 이미 한다. iframe이 있는 화면(비교판)이면 `--setup <스킬>/scripts/ready-setup.mjs`를 더한다(capture.mjs는 iframe 안을 기다리지 않는다). 10초 안에 준비가 안 되면 `setup failed`와 기다리던 것을 내고 멈춘다.
 
 ## 찍는 순서
 
@@ -70,7 +70,7 @@ await page.screenshot({ path: "/abs/shot.png" });
 라운드가 바뀌면 에뮬레이션이 풀린다. 폭 설정(`width: 390, height: 844, deviceScaleFactor: 1, mobile: true`) → 동작 → 대기 → `innerWidth`가 390인지 확인 → 캡처를 한 라운드에 넣는다. 설정 뒤 스냅샷을 새로 떠서 ref를 쓴다.
 
 - 배율 프로필이어도 휴대폰 폭은 환산 없이 390·dsf 1로 맞춘다(환산하면 312).
-- **배율 프로필에서 `mobile: true`면 폭과 관계없이(데스크톱 1440도) 마우스·터치 좌표를 모두 배율로 나눠 보낸다.** 그대로 보내면 배율을 곱한 자리(80%면 0.8배, 위쪽·왼쪽)로 들어가 오류 없이 엉뚱한 요소나 위쪽 iframe을 누른다. `page.click`은 좌표를 나눌 수 없으니 `page.mouse.click(x / ZOOM, y / ZOOM)`이나 `Input.dispatchTouchEvent`를 쓴다. **`mobile: false`(`references/zoom-profile.md` 대처 2 포함)면 나누지 않는다**: 나누면 거꾸로 빗나간다(80% 프로필 1440·390 실측, 2026-12-23).
+- **배율 프로필에서 `mobile: true`면 폭과 관계없이(데스크톱 1440도) 마우스·터치 좌표를 모두 배율로 나눠 보낸다.** 그대로 보내면 배율을 곱한 자리(80%면 0.8배, 위쪽·왼쪽)로 들어가 오류 없이 엉뚱한 요소나 위쪽 iframe을 누른다. `page.click`은 좌표를 나눌 수 없으니 `page.mouse.click(x / ZOOM, y / ZOOM)`이나 `Input.dispatchTouchEvent`를 쓴다. **`mobile: false`(보정 전이든 `references/zoom-profile.md` 대처 2든)면 나누지 않는다**: 나누면 거꾸로 빗나간다(80% 프로필 1440·390 실측, 2026-12-23).
   - `ZOOM`은 라운드 첫머리에 대상 사이트에서 잰 값이다(`references/zoom-profile.md` 「먼저 잰다」). `elementFromPoint`가 아니라 실제로 받은 사건의 `target`으로 맞는 요소인지 확인한다. 받은 사건이 없으면 다른 출처 iframe 안을 누른 것이다: 코드는 `references/interaction-pitfalls.md` 「터치 탭」.
   - 그래도 안 눌리면 `mobile: false`·폭 `390×배율`·`deviceScaleFactor 1/배율`로 맞춰 나누지 않고 누른다. 눌러서 잠깐만 보이는 상태(깜빡임)는 `Page.startScreencast` 프레임(`Page.screencastFrame`)으로 잡는다.
 - 긴 페이지는 `fullPage`(첫 화면 반복) 대신 창 높이를 문서 높이로, 앱 셸은 가장 긴 스크롤 칸 높이로 키워 찍는다: `references/long-capture.md`.

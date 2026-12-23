@@ -6,7 +6,7 @@ const READY = readFileSync(new URL('./ready.js', import.meta.url), 'utf8');
 export default async page => {
   await page.evaluate(`window.__captureReady = ${READY}`);
   await page.waitForFunction(() => window.__captureReady().ready, undefined, { timeout: 10000 }).catch(() => {});
-  const { waiting, frames } = await page.evaluate(() => window.__captureReady());
-  if (waiting.length) console.log(`ready: not ready after 10s: ${waiting.join(', ')}`);
-  return { waiting, frames };
+  const { waiting } = await page.evaluate(() => window.__captureReady());
+  // capture.mjs does not show a hook's output, so only an error reaches the reader (setup failed, with the message and a shot).
+  if (waiting.length) throw new Error(`not ready after 10s: ${waiting.join(', ')}`);
 };

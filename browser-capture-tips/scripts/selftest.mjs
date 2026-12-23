@@ -12,6 +12,7 @@ import { check, near, repeats, rgb, tiled } from './check-shot.mjs';
 import { grade, reportCheck, score } from './eval-check.mjs';
 import { blockFont, serve } from '../evals/serve.mjs';
 import { checkAccount } from './account.mjs';
+import readySetup from './ready-setup.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url)), EVALS = join(HERE, '..', 'evals');
 const tmp = mkdtempSync(join(tmpdir(), 'capture-tips-'));
@@ -59,6 +60,12 @@ assert.deepEqual(bad(check(board, { frames: [[0, 0, 700, 900], [0, 900, 700, 900
 const part = mk('part.png', board, '-fill', '#223', '-draw', 'rectangle 720,0 1419,40');
 const pl = check(part, { frames: [[0, 0, 700, 900], [720, 0, 700, 900]] });
 assert.ok(!bad(pl).length && warns(pl).filter(i => i === 'frame').length === 1, 'only its header drawn: look yourself');
+const bordered = mk('bordered.png', board, '-fill', '#f5f5f5', '-stroke', '#ccc', '-strokewidth', '2', '-draw', 'roundrectangle 721,1 1418,898 12,12');
+assert.deepEqual(bad(check(bordered, { frames: [[720, 0, 700, 900]] })), ['frame'], 'an empty frame with a border, rounded corners and a grey ground is NG too');
+// ready-setup.mjs: what is still waiting must come out as an error (capture.mjs shows nothing else of a hook).
+const fake = waiting => ({ evaluate: async f => (typeof f === 'string' ? undefined : { waiting }), waitForFunction: async () => { if (waiting.length) throw new Error('timeout'); } });
+await readySetup(fake([]));
+await assert.rejects(readySetup(fake(['frame iframe.b: loading'])), /not ready after 10s: frame iframe\.b: loading/);
 const frCli = (...a) => spawnSync('node', [join(HERE, 'check-shot.mjs'), board, ...a], { encoding: 'utf8' });
 assert.ok(/NG frame/.test(frCli('--frames', '0,0,700,900 720,0,700,900').stdout));
 assert.equal(frCli('--frames', '0,0,700').status, 2, 'a malformed rect is refused, not skipped');
@@ -176,10 +183,11 @@ console.log('RESULT ' + JSON.stringify(a));`);
   }
   // #160 (and #145): at 1440 with mobile true a pointer sent to the button's own coordinates lands at ×zoom, in the iframe above it.
   // 127.0.0.1 because zoom is saved per host; without zoom the two cases are the same and the rule is not exercised (said below).
-  const click = await ego(`const task = await taskSpace(${JSON.stringify(space + ' click')}${pid ? `, { profileId: ${JSON.stringify(pid)} }` : ''}); const page = task.page('p1');
+  const click = await ego(`const want = ${JSON.stringify(pid)}, profileId = want && (await profiles()).find(p => p.id === want || p.name === want)?.id;
+const task = await taskSpace(${JSON.stringify(space + ' click')}, profileId ? { profileId } : undefined); const page = task.page('p1');
 const url = ${JSON.stringify(url.replace('account', 'embed'))}, hits = {};
 await page.cdp('Emulation.clearDeviceMetricsOverride'); await page.goto(url);
-const ZOOM = await page.evaluate(() => devicePixelRatio) , size = { width: 1440, height: 900, deviceScaleFactor: 1, mobile: true };
+const ZOOM = await page.evaluate(() => devicePixelRatio), size = { width: 1440, height: 900, deviceScaleFactor: 1, mobile: true };
 const fix2 = { width: Math.round(1440 * ZOOM), height: Math.round(900 * ZOOM), deviceScaleFactor: 1 / ZOOM, mobile: false };
 for (const [name, m, k] of [['mobile', size, ZOOM], ['mobileRaw', size, 1], ['fix2', fix2, 1]]) {
   await page.cdp('Emulation.setDeviceMetricsOverride', m); await page.goto(url);
@@ -190,11 +198,12 @@ for (const [name, m, k] of [['mobile', size, ZOOM], ['mobileRaw', size, 1], ['fi
 }
 await task.finish({ keep: [] });
 console.log('RESULT ' + JSON.stringify({ zoom: ZOOM, ...hits }));`);
-  if (click) {
+  if (r1) {
+    assert.ok(click, 'click round gave no result');
     const c = JSON.parse(click), zoomed = Math.abs(c.zoom - 1) > 0.01;
     assert.ok(c.mobile === 'go' && c.fix2 === 'go' && (!zoomed || c.mobileRaw !== 'go'), `click target: ${click}`);
     console.log(`selftest: ego click target: button hit at zoom ${c.zoom.toFixed(2)}${zoomed ? ', undivided missed it' : ' (no zoom: the divide rule was not exercised)'}`);
-  } else console.log('selftest: ego click target skipped (no result)');
+  }
   srv.close();
   const pass = ['--profile', '--space'].flatMap(n => { const i = process.argv.indexOf(n); return i < 0 ? [] : [n, process.argv[i + 1]]; });
   const r = spawnSync('node', [join(EVALS, 'run-machine.mjs'), '--json', '--out', join(tmp, 'machine'), ...pass], { encoding: 'utf8', timeout: 300000 });

@@ -72,7 +72,9 @@ export function check(png, o = {}) {
     const x = Math.max(0, f[0]), y = Math.max(0, f[1]), w = Math.min(d.width, f[0] + f[2]) - x, h = Math.min(d.height, f[1] + f[3]) - y;
     if (w <= 0 || h <= 0) continue;
     const area = crop(png, w, h, x, y), at = `iframe ${w}×${h}+${x}+${y}`;
-    if (Number(magick(area, '-alpha', 'off', '-format', '%[fx:standard_deviation]', 'info:')) === 0) { add(false, 'frame', `${at}: 한 가지 색뿐, 덜 그려진 채 찍힘. 준비 확인 뒤 다시 찍기`); continue; }
+    // The flat test looks 16px inside: a border, rounded corners or a rounded coordinate must not make an empty frame look drawn.
+    const m = Math.min(16, Math.floor(w / 4), Math.floor(h / 4)), inner = crop(png, w - 2 * m, h - 2 * m, x + m, y + m);
+    if (Number(magick(inner, '-alpha', 'off', '-format', '%[fx:standard_deviation]', 'info:')) === 0) { add(false, 'frame', `${at}: 한 가지 색뿐, 덜 그려진 채 찍힘. 준비 확인 뒤 다시 찍기`); continue; }
     const fw = whiteRatio(area), b = contentBox(area), thin = fw > 0.9 || (b.y + b.height < h * 0.6 && h > 200);
     add(true, 'frame', `${at}: 흰 비율 ${fw.toFixed(3)}${thin ? ', 빈 곳이 많음: 그 iframe 주소를 따로 열어 견주고, 다르면 준비 확인 뒤 다시 찍기' : ''}`, thin);
   }

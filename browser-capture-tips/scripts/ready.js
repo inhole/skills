@@ -41,6 +41,7 @@
       else if (o === 0) { if (!zero.has(el)) zero.set(el, performance.now()); if (performance.now() - zero.get(el) < 200) wait('opacity 0 ' + name(el)); }
     }
     // 5. Frames. The page's load event does not cover a frame filled later: an empty blank document is still on its way.
+    // shortcut: a frame moving from one page to another looks ready until the new page arrives; wait for that page yourself.
     for (const f of doc.querySelectorAll('iframe,frame')) {
       const r = f.getBoundingClientRect(), v = doc.defaultView;
       if (r.width <= 1 || r.height <= 1 || v.getComputedStyle(f).visibility === 'hidden') continue;

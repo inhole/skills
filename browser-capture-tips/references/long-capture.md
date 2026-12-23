@@ -11,7 +11,7 @@
   await page.screenshot({ path: "/abs/phone-full.png" });   // fullPage 쓰지 않음
   ```
   높이를 바꾸면 `100vh` 요소가 늘어날 수 있으니 그림을 열어 확인한다(`SKILL.md` 4절). 증상과 이 우회는 2026-12-17 스킬 피드백 보고 기준이다.
-- **창 높이를 키우기 전에 준비 확인을 한 번 하면 된다.** `ready.js`가 `loading="lazy"` 이미지를 `eager`로 바꿔 창 밖 이미지까지 미리 받는다(2026-12-20 Ego Lite 실측: 창 밖 지연 이미지가 바꾼 뒤 1.5초에 받아짐, evals `gallery-once`). 스크롤할 때 스크립트가 넣는 이미지(IntersectionObserver, `data-src`)는 못 잡으니, 키운 뒤 빈 칸이 보이면 `ready()`를 한 번 더 돌린다.
+- **창 높이를 키우기 전에 준비 확인을 한 번 하면 된다.** `ready.js`가 `loading="lazy"` 이미지를 `eager`로 바꿔 창 밖 이미지까지 미리 받는다(2026-12-20 Ego Lite 실측: 창 밖 지연 이미지가 바꾼 뒤 1.5초에 받아짐, evals `gallery-once`). 스크롤할 때 스크립트가 넣는 이미지(IntersectionObserver, `data-src`)는 못 잡으니, 키운 뒤 빈 칸이 보이면 `ready()`를 한 번 더 돌린다. 창 아래에 iframe이 있으면 키운 뒤 늘 한 번 더 돌린다(창 밖 iframe의 로딩 표시·애니메이션은 창에 들어와야 본다).
 - **긴 그림은 잘라서 연다.** 찍는 쪽 한계와 여는 쪽 한계가 다르다.
   - 여는 쪽(2026-12-20 Read 실측: 1440×6000이 618×2576으로 보였다): Claude는 긴 변이 2576px(옛 모델 1568px)을 넘는 그림을 줄여서 본다. 1440×6000 캡처는 약 618×2576으로 줄어 14px 글자가 6px이 된다. API는 한 변이 8000px 넘는 그림을 거부한다(chrome-devtools-mcp 이슈 #879가 이 오류다). 그래서 긴 그림은 `magick shot.png -crop 1440x2000 +repage part-%02d.png`로 잘라 조각을 열고, 8000px 넘는 그림은 통째로 열지 않는다. `check-shot.mjs`가 「확인 open」으로 알린다.
   - 찍는 쪽: 장치 px 16384가 한계다(Chromium 텍스처 한계). 2026-12-20 Ego Lite 실측: 1440×16000은 찍혔고, 1440×20000은 `screenshot`·CDP `captureBeyondViewport` 모두 「Unable to capture screenshot」 오류였다(반복·깨진 그림이 아니라 오류). 문서가 16384px을 넘으면 구간을 나눠 찍고 이어 붙이며, 보고에 구간 수를 적는다. 창 스크롤 페이지는 높이를 구간 크기로 맞추고 `scrollTo`로 옮긴다. 마지막 구간은 최대 스크롤에서 멈춰 앞 구간과 겹치므로, 실제 `scrollY`를 읽어 겹친 위를 잘라 잇는다(아래. 2026-12-20 실측: 17000px 문서가 10000 + 7000으로 1440×17000, 색 띠 경계가 맞음. 겹침을 자르지 않으면 20000px이 됐다). 앱 셸은 안쪽 칸의 `scrollTop`으로 옮긴다(`scrollTo`는 안쪽 칸을 움직이지 않아 같은 구간이 반복된다, 실측 전).
@@ -72,7 +72,7 @@
       d.style.cssText = "position:fixed;left:0;top:0;width:1px;height:1px;background:#000;pointer-events:none";
       document.body.append(d);
       d.animate([{ opacity: 0.004 }, { opacity: 0.008 }], { duration: 200, iterations: Infinity });   // freeze.js에 멈추지 않는다
-    }, on);
+    }, on).catch(() => {});
     const shoot = async (req) => {
       for (let i = 0; i < 3; i++) {
         try {
