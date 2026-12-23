@@ -168,6 +168,15 @@ footer{color:var(--muted);font-size:12px;text-align:center;margin-top:32px}
 }
 /* 실제 휴대폰에서는 폭 단추가 쓸모없어 숨기고, 목차도 없으면 막대째 숨긴다. 「휴대폰」 보기 중에는 PC로 돌아갈 수 있게 남긴다 */
 @media (max-width:560px){body:not(.phone) .widths,body:not(.phone) .toolbar:not(:has(.toc)){display:none}}
+/* 넓은 창: 같은 목차를 본문(1200) 왼쪽에 늘 펼쳐 둔다. 1420 = 목차 칸 220 + 본문 1200. 그보다 좁으면 막대 단추로 연다 */
+@media screen and (min-width:1420px){
+  body:has(.toc){--left:max(220px,calc(50% - 600px))}
+  body:has(.toc):not(.phone) .page{margin-left:var(--left)}
+  body:has(.toc) .toolbar{padding-right:max(16px,calc(100% - var(--left) - 1184px))}
+  .toc-btn{display:none!important}
+  .toc-list{display:block;inset:72px calc(100% - var(--left)) auto auto;width:min(280px,calc(var(--left) - 16px));max-height:calc(100dvh - 88px);overscroll-behavior:auto;padding:0;background:none;border:0;border-radius:0;box-shadow:none}
+  .toc-list a{gap:6px;padding:7px 8px;font-size:14px}
+}
 @media print{
   .toolbar,.toc,.tabs{display:none}body{background:#fff;font-size:12pt}.page{max-width:none;padding:0}
   .panel[hidden]{display:block}.panel+.panel{margin-top:16px} /* 탭 문서도 모든 항목을 인쇄 */

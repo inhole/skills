@@ -1,0 +1,46 @@
+{
+  "title": "상품 등록 화면",
+  "boards": [
+    {
+      "id": "now",
+      "title": "지금 · 등록 권한이 없는 사람",
+      "kind": "mockup",
+      "w": 600,
+      "h": 320,
+      "html": "<div class=\"mk\"><b>예시 상품</b><p class=\"mk-sub\">판매 중</p><span class=\"mk-btn\">등록</span></div>"
+    },
+    {
+      "id": "weak",
+      "title": "바뀐 뒤 · 등록 권한이 없는 사람",
+      "kind": "mockup",
+      "w": 600,
+      "h": 320,
+      "html": "<div class=\"mk\"><b>예시 상품</b><p class=\"mk-sub\">판매 중</p><span class=\"mk-btn\">등록</span></div>",
+      "before": "now"
+    },
+    {
+      "id": "nogo",
+      "title": "바뀐 뒤 · 읽기 전용",
+      "kind": "mockup",
+      "w": 600,
+      "h": 320,
+      "html": "<div class=\"mk\"><b>예시 상품</b><p class=\"mk-sub\">판매 중</p><p>상품 등록 권한이 없습니다</p></div>"
+    },
+    {
+      "id": "good",
+      "title": "바뀐 뒤 · 권한 없음",
+      "kind": "mockup",
+      "w": 600,
+      "h": 320,
+      "html": "<div class=\"mk\"><b>예시 상품</b><p class=\"mk-sub\">판매 중</p><p><b>상품 등록 권한이 없습니다</b></p><p>상점 관리자에게 권한을 요청하세요</p></div>"
+    },
+    {
+      "id": "form",
+      "title": "바뀐 뒤 · 이름을 쓰기 전",
+      "kind": "mockup",
+      "w": 600,
+      "h": 320,
+      "html": "<div class=\"mk\"><b>예시 상품</b><p class=\"mk-sub\">판매 중</p><button disabled>등록</button></div>"
+    }
+  ]
+}

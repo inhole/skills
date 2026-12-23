@@ -18,7 +18,7 @@ from core.check import check, contract, search_text  # noqa: E402
 from core.validate import validate  # noqa: E402
 from core.check import LINK_OK  # noqa: E402
 from core.canvas import c, check_canvas, dc_page, placeholder, prepare, warn_blank, write_canvas  # noqa: E402
-from core.content import content_warnings  # noqa: E402
+from core.content import canvas_warnings, content_warnings  # noqa: E402
 
 KINDS = ("report", "compare", "canvas")
 e = lambda s: html.escape(str(s if s is not None else ""), quote=True)
@@ -190,7 +190,7 @@ def guide_warnings(data):
 
 
 def render_report(data, base):
-    """순서: 첫 화면(제목·한 줄 결론·숫자·요점) → 정해 줄 것 → 절 → 맨 아래 접힌 참고(meta·refs). 목차(절 4개 이상)는 위 막대에 넣는다."""
+    """순서: 첫 화면(제목·한 줄 결론·숫자·요점) → 정해 줄 것 → 절 → 맨 아래 접힌 참고(meta·refs). 목차(절 4개 이상)는 위 막대에 넣고, 넓은 창에서는 틀이 본문 왼쪽에 펼친다."""
     hero = f'<h1>{e(data["title"])}</h1>'
     if data.get("lead"):
         hero += f'<p class="lead">{inline(data["lead"])}</p>'
@@ -434,6 +434,8 @@ def canvas_cli(data, path, rest):
             print("데이터 오류:", x)
         print(f"렌더하지 않음: {path} 오류 {len(errs)}개")
         return 2
+    for w in canvas_warnings(data):
+        print("경고:", w)
     for i in thin_after(data):
         print(f"경고: 판 {i} 「바뀐 뒤」가 뼈대뿐(데이터 행 10개 미만 목업). 실제 구현 로컬 캡처(가짜 데이터 10행 이상, 빈·불러오는 중·연동 없음, 1440·좁은 폭)로 바꾸고 decisions와 하나씩 대조하세요")
     for b in data["boards"]:

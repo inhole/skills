@@ -26,8 +26,8 @@
 | 고칠 묶음·추천 | `summary.lines` |
 
 ## 폴더·배치
-- 폴더: `project/canvas.json`, `project/Main.dc.html`(요약), `project/B-<id>.dc.html`(판마다, id만이라 판을 끼우거나 빼도 다른 판 이름은 그대로. id가 정리 뒤 겹치면 `B<N>-<id>`), `assets/*.jpg`, `manifest.json`(파일이름 → 로컬 경로).
+- 폴더: `project/canvas.json`, `project/Main.dc.html`(요약), `project/B-<id>.dc.html`(판마다, id만이라 판을 끼우거나 빼도 다른 판 이름은 그대로. id가 정리 뒤 겹치면 `B<N>-<id>`), `assets/<이름>-<내용 해시>.jpg`, `manifest.json`(파일이름 → 로컬 경로).
 - 배치는 자동: Main (0,0), 요약 메모는 Main 오른쪽에 3개씩, 판은 2열 격자(줄 사이 120px), 판 메모는 판 오른쪽 40px에 세로로. 겹치면 종료 1.
 - 판 형식: Design 타입 지침은 판을 스크립트로 만들지 말라고 하지만, 이 생성기는 지침의 판 형식 그대로(support.js 줄, `x-dc`·`helmet`, 고정 w×h 루트, `$preview` 스크립트) 손으로 고칠 수 있는 정적 HTML을 쓴다. 게시 뒤 작은 수정은 판 파일을 직접 고쳐도 된다.
-- 이미지 자리표시: 이미지는 `src="__ASSET__<파일이름>__"` 자리표시로 들어간다. 다시 렌더하면 자리표시가 되살아나므로 같은 `uploads.json`으로 bind를 다시 한다. 출력의 「새로 올릴 것」은 `<폴더>/uploads.json`에 없는 이미지만 센다.
+- 이미지 자리표시: 이미지는 `src="__ASSET__<파일이름>__"` 자리표시로 들어간다. 다시 렌더하면 자리표시가 되살아나므로 같은 `uploads.json`으로 bind를 다시 한다. 출력의 「새로 올릴 것」은 `<폴더>/uploads.json`에 없는 이미지만 센다. 파일 이름에 내용 해시가 붙어 같은 이름으로 다시 찍은 그림도 새로 올릴 것으로 나온다(`uploads.json`의 옛 줄은 그대로 둬도 된다).
 - 다시 렌더해 빠진 판이 있으면 `지울 것(게시 files에 null): project/…`가 나온다. 다음 게시에 그 경로를 `null`로 넘긴다(게시본은 빠진 파일을 남긴다). 바로 전 렌더와만 비교하므로 여러 번 렌더했으면 게시본 파일 목록(`list scope:"files"`)에 있고 `project/`에 없는 판을 `null`로.

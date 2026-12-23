@@ -52,6 +52,14 @@
     "report-marks-jpeg.json": {"kind": "report", "exit": 0, "defects": [], "note": "marks를 JPEG에 줌(canvas reference가 JPEG로 줄이라고 함). 렌더돼야 한다(종료 0)"},
     "report-marks-gif.json": {"kind": "report", "exit": 2, "defects": [
       {"id": "M1", "rule": "스키마", "path": "sections[0].blocks[0].marks", "note": "크기를 못 읽는 형식(GIF)에 marks → 렌더 전 데이터 오류(종료 2)"}
-    ]}
+    ]},
+    "guide-marks-mixed.json": {"kind": "report", "exit": 0, "defects": [
+      {"id": "G1", "rule": "캡처 번호", "path": "sections", "note": "따라 하기 안내 캡처 3장 중 2장에만 번호 표시(#163)"}
+    ]},
+    "guide-marks-same.json": {"kind": "report", "exit": 0, "defects": [], "note": "캡처 3장 모두 번호 표시(경고 나면 헛경고)"},
+    "canvas-blocked.json": {"kind": "canvas", "exit": 0, "defects": [
+      {"id": "B1", "rule": "막힌 화면", "path": "boards[1]", "note": "권한이 없는데 안내 없이 쓰기 버튼만 있음(#162)"},
+      {"id": "B2", "rule": "막힌 화면", "path": "boards[2]", "note": "막혔다고만 하고 갈 곳이 없음(#162)"}
+    ], "note": "「지금」 판(boards[0], 다른 판의 before), 막힌 것과 갈 곳이 다 있는 판(boards[3]), 칸을 덜 채워 꺼진 버튼(boards[4])은 정상"}
   }
 }

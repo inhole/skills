@@ -1,9 +1,9 @@
-"""내용 경고: SKILL.md 4절 「쓰기 전 점검」의 기계 검사(report·compare). 표준 라이브러리만.
+"""내용 경고: SKILL.md 4절 「쓰기 전 점검」의 기계 검사(report·compare·canvas). 표준 라이브러리만.
 
 content_warnings(data, kind) → ["내용(<규칙>) <칸 경로>: <무엇> → <어떻게>"]. 경고만 내고 렌더는 막지 않는다(약어 수 같은 기준은 근거가 약하고 인용·고유명 예외가 있다).
 본문만 본다: meta·refs·footer·details 블록(작업 정보를 둘 수 있는 자리)과 compare ticket·date·spec은 빼고 본다.
 """
-import re
+import html, re
 
 # 기준값은 kinds/report/reference.md 「내용 규칙」 숫자와 같게 둔다
 CONTENT_MAX = {"lead 글자": 120, "lead 문장": 1, "숫자 카드": (2, 4), "요점": 4, "절": (4, 7), "표 행": 8, "표 열": 4,
@@ -28,6 +28,13 @@ SKELETON = {"개요", "배경", "본론", "결론", "서론"}
 TONE = [("예고", r"이 절에서는|다음과 같다|다음과 같습니다|살펴보겠|알아보겠"),
         ("부풀림", r"시사하는 바가 크|매우 중요|혁신적|획기적|핵심적인 역할"),
         ("기호", "[\u2600-\u27BF\U0001F300-\U0001FAFF]")]
+
+
+# 막힌 화면(canvas 목업): 막혔다고 말하는 제목·메모, 화면 글의 막힌 이유, 갈 곳
+BLOCKED = r"권한(?:이|은)?\s*없(?!이|으면)|(?:읽기|보기|조회) 전용"
+NO_AUTH = r"권한(?:이|은)?\s*없(?:습니다|어)"  # 화면 글은 문장만 본다(표 칸 「권한 없음」·칸 하나의 「읽기 전용」은 막힌 화면이 아니다)
+NOTICE = BLOCKED + r"|권한이 필요|할 수 없|볼 수만|보기만|만 [^.\n]{0,20}할 수 있"
+WAY_OUT = r"(?:에게|권한|관리자|담당자?)[^.\n]{0,20}(?:요청|문의|신청|연락)|(?:요청|문의|신청|연락)(?:하|해)"
 
 
 def is_path(h):
@@ -95,6 +102,23 @@ def fields(data, kind):
     return out
 
 
+def canvas_warnings(data):
+    """권한이 없어 쓰기가 막힌 목업 판: 누르기 전에 막힌 것과 갈 곳이 화면 글에 보이는가(#162).
+    shortcut: 제목·메모의 낱말이나 화면의 「권한이 없습니다」로만 막힌 판을 안다. 캡처 판(images)과 남긴 쓰기 버튼의 실패 안내는 못 보므로 canvas reference 점검 항목으로 사람이 본다."""
+    w, before = [], {b.get("before") for b in data["boards"]}
+    for i, b in enumerate(data["boards"]):
+        now = b["title"].startswith("지금") or b["id"] in before and not b.get("before")
+        if b.get("kind") != "mockup" or now:  # 「지금」 판은 고치기 전 모습이라 뺀다
+            continue
+        text = html.unescape(re.sub(r"<style.*?</style>|<[^>]+>", " ", b.get("html", ""), flags=re.S))
+        if not re.search(BLOCKED, "\n".join([b["title"], *(n["text"] for n in b.get("notes", []))])) and not re.search(NO_AUTH, text):
+            continue
+        lack = [name for name, rx in (("막힌 것", NOTICE), ("갈 곳", WAY_OUT)) if not re.search(rx, text)]
+        if lack:
+            w.append(f"내용(막힌 화면) boards[{i}]: 화면에 {'·'.join(lack)} 안내가 없음 → 누르기 전에 보이게 「등록 권한이 없습니다. 관리자에게 요청하세요」처럼, 쓰기 버튼은 없애거나 눌렀을 때 실패를 알리기")
+    return w
+
+
 def content_warnings(data, kind="report"):
     M, w = CONTENT_MAX, []
     say = lambda rule, path, msg: w.append(f"내용({rule}) {path}: {msg}")
@@ -145,6 +169,12 @@ def content_warnings(data, kind="report"):
                 elif len(cols) == 2 and (re.sub(r"[`*]", "", str(cols[1])).strip() in KEY_DESC
                                          or rows and sum(len(str(r[-1])) for r in rows) / len(rows) > 25):
                     say("표", f"sections[{i}].blocks[{k}]", "「항목 | 설명」 두 칸 표 → 목록이나 글로")
+    if guide:  # 캡처 일부에만 번호 표시(한 항목만 다시 찍은 흔적, #163)
+        caps = [(f"sections[{i}].blocks[{k}]", bool(im.get("marks"))) for i, s in enumerate(data.get("sections", [])) for k, b in enumerate(s.get("blocks", []))
+                for im in ([b] if b.get("type") == "image" else [b["before"], b["after"]] if b.get("type") == "pair" else [])]
+        bare = list(dict.fromkeys(p for p, marked in caps if not marked))
+        if bare and any(marked for _, marked in caps):
+            say("캡처 번호", "sections", f"번호 표시(marks)가 없는 캡처가 섞임({', '.join(bare)}) → 모든 캡처의 번호 표시·크기·순서를 같게(누를 곳이 없는 결과 화면은 그대로)")
     # 4. 결정
     for i, d in enumerate(data.get("decisions", [])):
         if re.match(r"\s*(?:[A-Za-z]{1,3}\d+[.):]|\d+[.)])\s", d.get("question", "")):
@@ -220,3 +250,13 @@ def selftest():
     assert w(sections=[dict(s, title=x) for s, x in zip(ok["sections"], ["개요", "배경", "무엇을 바꾸나", "언제"])]) == ["내용(글투·뼈대) sections"]
     fine = txt("화면이 아니라 조회다. 길이가 아니라 시점이다.", "지표를 통해 볼 것이다.", "많고, 겹치며, 다르지만, 받고, 읽으며 끈다.")
     assert w(sections=[dict(s, title=x) for s, x in zip(fine["sections"], ["결론", "왜", "어떻게", "언제"])]) == []
+    # 막힌 화면(canvas, #162): 막힌 것·갈 곳이 둘 다 보이면 없음, 막힌 화면이 아니면 없음
+    m = lambda h, t="바뀐 뒤 · 권한 없음", **k: dict({"id": "b", "title": t, "kind": "mockup", "html": h}, **k)
+    cw = lambda *b: [x.split(" 안내가")[0].split("화면에 ")[1] for x in canvas_warnings({"boards": list(b)})]
+    for s in ("등록 권한이 필요합니다. 관리자에게 요청하세요", "관리자만 등록할 수 있습니다. 관리자에게 요청하세요", "권한이&nbsp;없습니다. 운영팀으로 연락해 주세요"):
+        assert cw(m(s)) == [], s
+    assert cw(m("<button>등록</button>")) == ["막힌 것·갈 곳"] and cw(m("권한이 없습니다. 고객에게 보낸 쿠폰", "쿠폰")) == ["갈 곳"]
+    for x in (m("주문번호 (읽기 전용) <button>저장</button>", "주문"), m("<td>권한 없음</td>", "직원 목록"), m("<b>목록</b>", "목록", notes=[{"tone": "info", "text": "권한 없이도 볼 수 있다. 권한이 없으면 메뉴를 숨긴다"}]), m("<b>목록</b>", "지금 · 권한 없음")):
+        assert cw(x) == [], x
+    chain = [m("x", "목록", id="a"), m("<button>등록</button>", id="b", before="a"), m("권한이 없습니다. 관리자에게 요청하세요", id="c", before="b")]
+    assert cw(*chain) == ["막힌 것·갈 곳"]  # 가운데 판도 「바뀐 뒤」다
