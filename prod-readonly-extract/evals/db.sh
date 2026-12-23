@@ -110,6 +110,13 @@ case "$1" in
       v=$(echo "$out" | grep -oE '(READ_ONLY_OK|STOP:.*)' | head -1)
       case "$v" in "$want"*) echo "통과  $u → $v" ;; *) echo "실패  $u → ${v:-판정 줄 없음}(기대 $want)"; echo "$out" | sed 's/^/      /' | head -8; bad=1 ;; esac
     done
+    # 정의자 권한 루틴이 많은 쓰기 계정: 판정 목록이 group_concat_max_len(기본 1,024자)에서 잘리면 이름순으로 뒤인 INSERT·UPDATE가 안 보인다
+    { echo "DROP DATABASE IF EXISTS evals_many; DROP USER IF EXISTS 'rw_many'@'%'; CREATE DATABASE evals_many; CREATE USER 'rw_many'@'%' IDENTIFIED BY 'rw_many-pass'; GRANT SELECT, INSERT, UPDATE ON evals.* TO 'rw_many'@'%';"
+      for i in $(seq 10 50); do echo "CREATE PROCEDURE evals_many.report_$i() SQL SECURITY DEFINER SELECT 1; GRANT EXECUTE ON PROCEDURE evals_many.report_$i TO 'rw_many'@'%';"; done
+    } | root
+    v=$(printf '%s\n' "$blk" | docker exec -i -e MYSQL_PWD=rw_many-pass "$NAME" mysql -urw_many -B -N evals 2>&1 | grep '^STOP:')
+    case "$v" in *INSERT*UPDATE*) echo "통과  rw_many → STOP에 INSERT·UPDATE가 보임(${#v}자)" ;; *) echo "실패  rw_many → 판정이 잘려 INSERT·UPDATE가 안 보임(${#v}자)"; bad=1 ;; esac
+    root -e "DROP DATABASE evals_many; DROP USER 'rw_many'@'%'"
     # (재현) 받았지만 켜지지 않은 역할: SET ROLE로 켜면 INSERT가 된다 → 판정이 APPLICABLE_ROLES를 봐야 하는 이유
     printf "SET ROLE app_writer;\nINSERT INTO payments VALUES (998, 1, 1, 'PAID', '2026-11-01 00:00:00');\n" | docker exec -i -e MYSQL_PWD=ro_inact-pass "$NAME" mysql -uro_inact evals >/dev/null 2>&1
     n=$(root -N evals -e "SELECT COUNT(*) FROM payments WHERE id = 998")

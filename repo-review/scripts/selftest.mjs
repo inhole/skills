@@ -274,6 +274,25 @@ const star = good.replace('**H1. 남의 주문을 본다**', '**H1. `/api/*` 경
 assert.deepEqual(checkReport(star), { findings: 2, problems: [] });
 assert.ok(checkReport(star.replace('  - 크기: 0.5일\n', '')).problems.some(p => p.startsWith('H1:') && p.includes('크기')), 'starred title still checked');
 assert.ok(checkReport(good.replace('**H1. 남의 주문을 본다**', 'H1. 남의 주문을 본다')).problems.some(p => p.includes('체크박스 2줄 중 지적으로 센 것 1개')));
+// 지적을 하나도 못 읽은 보고서는 통과하지 않는다: 제목 형식이 다른 지적(근거 칸이 모두 빠져도 0개·문제 0개로 나갔다), 「없음」 없는 빈 절.
+const found = body => good.replace(/(## 발견\n)[\s\S]*?(?=### 바뀐 것)/, `$1\n${body}\n\n`);
+for (const [body, want] of [
+  ['#### 높음\n\n### H1. 남의 주문을 본다\n\n누구나 본다.', '못 읽은 번호 H1'],
+  ['#### 높음\n\n- **H1. 남의 주문을 본다**\n- **M1. 환불이 두 번 된다**', '못 읽은 번호 H1, M1'],
+  ['| M2 | 환불이 두 번 된다 |', '못 읽은 번호 M2'],
+  ['  - [ ] **L1. 들여쓴 지적**', '못 읽은 번호 L1'],
+  ['- **남의 주문을 본다**', '읽은 지적 0개'],
+  ['높음 없음.\n\n#### 중간\n\n- **환불이 두 번 된다**', '읽은 지적 0개'],
+  ['- **소유자 검사 없음**', '읽은 지적 0개'],
+  ['', '읽은 지적 0개'],
+]) { const r = checkReport(found(body)); assert.ok(r.findings === 0 && r.problems.some(p => p.includes(want)), `${body} → ${r.problems}`); }
+// 정말 없다고 쓴 보고서와, 지적 본문이 다른 번호로 시작하는 줄은 통과
+for (const body of ['없음.', '#### 높음\n\n없음\n\n#### 중간\n\n- 없음', '높음·중간 없음.', '새로 올릴 지적은 없습니다.', '### 지금 운영에 있거나 다음 배포로 나가는 것\n\n해당 없음'])
+  assert.deepEqual(checkReport(found(body)), { findings: 0, problems: [] }, body);
+assert.deepEqual(checkReport(good.replace('  - 크기: 0.5일\n', '  - M7과 원인이 같다\n  - M7: 같은 표\n  - 크기: 0.5일\n')), { findings: 2, problems: [] });
+// 읽은 지적이 있어도 형식이 다른 지적이 섞이면 알리고, 「## 발견: 중간」처럼 나뉜 절도 본다
+assert.ok(checkReport(good.replace('#### 낮음', '### M1. 환불이 두 번 된다\n\n#### 낮음')).problems.some(p => p.includes('못 읽은 번호 M1')));
+assert.ok(checkReport(good.replace(/## 발견\n[\s\S]*?(?=## 확인했고)/, '## 발견: 높음\n\n없습니다.\n\n## 발견: 중간\n\n### M1. 환불이 두 번 된다\n\n')).problems.some(p => p.includes('못 읽은 번호 M1')));
 // #134: 스킬 문서가 가리키는 references 파일이 모두 있다(references/x.md, references 안에서는 x.md로도 가리킴).
 const SKILL_DIR = join(HERE, '..'), refFiles = readdirSync(join(SKILL_DIR, 'references'));
 for (const f of ['SKILL.md', 'README.md', ...refFiles.map(r => join('references', r))]) {

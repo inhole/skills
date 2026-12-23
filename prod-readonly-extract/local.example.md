@@ -14,6 +14,7 @@
 - 허용 권한(3절 접속 확인의 허용 목록에 더할 것): 없음. 더한다면 예: `ROLE app_read`(`SHOW GRANTS FOR CURRENT_USER() USING app_read`로 SELECT만인 것을 확인한 역할)
 - DB 저장 시간대: UTC, 요청 시간대: KST
 - 문자셋: 읽기 파일 첫 줄에 늘 `SET NAMES utf8mb4`
+- 출력 머리글: 있음(`-B`). 조회 경로가 `-N`이면 「없음」으로 적고 3절의 `-N` 나누기를 쓴다
 
 ## 조회 부담
 
