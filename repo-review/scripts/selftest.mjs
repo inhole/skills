@@ -285,11 +285,17 @@ for (const [body, want] of [
   ['높음 없음.\n\n#### 중간\n\n- **환불이 두 번 된다**', '읽은 지적 0개'],
   ['- **소유자 검사 없음**', '읽은 지적 0개'],
   ['', '읽은 지적 0개'],
+  ['#### 높음\n\n없음\n\n#### 중간\n\n| 중간 | M1 | 환불이 두 번 된다 |', '못 읽은 번호 M1'],
+  ['높음 없음.\n\n#### 중간\n\n지적 M1: 환불이 두 번 된다. src/x.ts:3', '읽은 지적 0개'],
+  ['높음 없음.\n\n### 다음 배포에서 환불이 두 번 된다\n\nsrc/x.ts:3', '읽은 지적 0개'],
+  ['높음 없음.\n\n##### 운영 DB 비밀번호가 로그에 남는다', '읽은 지적 0개'],
+  ['- **결제 결과 확인에 문제 없음 처리가 섞여 환불이 빠진다**', '읽은 지적 0개'],
 ]) { const r = checkReport(found(body)); assert.ok(r.findings === 0 && r.problems.some(p => p.includes(want)), `${body} → ${r.problems}`); }
 // 정말 없다고 쓴 보고서와, 지적 본문이 다른 번호로 시작하는 줄은 통과
-for (const body of ['없음.', '#### 높음\n\n없음\n\n#### 중간\n\n- 없음', '높음·중간 없음.', '새로 올릴 지적은 없습니다.', '### 지금 운영에 있거나 다음 배포로 나가는 것\n\n해당 없음'])
+for (const body of ['없음.', '#### 높음\n\n없음\n\n#### 중간\n\n- 없음', '높음·중간 없음.', '높음은 없습니다. 중간도 없습니다.', '### 켜기 전·머지 전에 고칠 것 (스위치 뒤·미머지)\n\n없음', '새로 올릴 지적은 없습니다.', '### 지금 운영에 있거나 다음 배포로 나가는 것\n\n해당 없음'])
   assert.deepEqual(checkReport(found(body)), { findings: 0, problems: [] }, body);
 assert.deepEqual(checkReport(good.replace('  - 크기: 0.5일\n', '  - M7과 원인이 같다\n  - M7: 같은 표\n  - 크기: 0.5일\n')), { findings: 2, problems: [] });
+assert.deepEqual(checkReport(good.replace('#### 낮음', 'L2 캐시는 보지 않았다.\n\n#### 낮음').replace('## 확인했고', '## 앞선 검토의 발견\n\n- **H7. 옛 지적**\n\n## 확인했고')), { findings: 2, problems: [] });
 // 읽은 지적이 있어도 형식이 다른 지적이 섞이면 알리고, 「## 발견: 중간」처럼 나뉜 절도 본다
 assert.ok(checkReport(good.replace('#### 낮음', '### M1. 환불이 두 번 된다\n\n#### 낮음')).problems.some(p => p.includes('못 읽은 번호 M1')));
 assert.ok(checkReport(good.replace(/## 발견\n[\s\S]*?(?=## 확인했고)/, '## 발견: 높음\n\n없습니다.\n\n## 발견: 중간\n\n### M1. 환불이 두 번 된다\n\n')).problems.some(p => p.includes('못 읽은 번호 M1')));

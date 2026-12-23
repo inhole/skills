@@ -122,7 +122,7 @@ ROLLBACK;
 - `mysql`·`psql`의 오류 출력을 `2>/dev/null`로 버리지 않는다. 오류가 사라지면 빈 파일·잘린 파일이 성공처럼 보인다.
 - 건수는 명단과 같은 단위로 센다(사람당 한 줄이면 `COUNT(DISTINCT 회원 키)`). 그래야 5절 `--expect`가 뜻이 있다.
 - MySQL 출력은 결과 두 개가 이어진다. `head -2 all.tsv > meta.tsv`(기준 시각·건수), `tail -n +3 all.tsv > list.tsv`(명단). `-B`는 값 안 줄바꿈·탭·`\`를 `\n`·`\t`·`\\`로 바꿔 한 행이 한 줄이 되므로 이렇게 나눌 수 있다(`--raw`는 쓰지 않는다: 줄바꿈이 행을 쪼갠다). PostgreSQL `\copy`는 READ ONLY 안에서도 된다(`COPY … TO`).
-- 조회 경로가 머리글 없이 출력하면(`-N`, `local.md`에 적는다) 첫 줄만 meta다: `head -1 all.tsv > meta.tsv`, `{ printf '이름\t금액\n'; tail -n +2 all.tsv; } > list.tsv`(머리글은 `SELECT` 열 순서대로 직접 쓴다). 위처럼 두 줄을 떼면 첫 회원이 `meta.tsv`로 들어가 화면에 찍히고 명단에서 빠진다.
+- 조회 경로가 머리글 없이 출력하면(`-N`, `local.md`에 적는다) 첫 줄만 meta다: `head -1 all.tsv > meta.tsv`, `{ printf '%s\t%s\n' '이름' '금액'; tail -n +2 all.tsv; } > list.tsv`(머리글은 `SELECT` 열 순서대로 직접 쓴다). 위처럼 두 줄을 떼면 첫 회원이 `meta.tsv`로 들어가 화면에 찍히고 명단에서 빠진다.
 - 실행 전 읽기 파일을 한 번 훑는다: `grep -inE '^\s*(commit|insert|update|delete|replace|alter|drop|create|truncate|grant|set\s+(session\s+)?transaction\s+read\s+write)\b' read.sql`이 0건이어야 한다. 우회가 쉬운 보조 장치라 접속 확인(권한)을 대신하지 않는다.
 - 시간 제한에 걸리면(MySQL 3024, PostgreSQL `canceling statement due to statement timeout`) 제한을 늘리지 말고 기간·조건을 쪼개거나 한가한 시간에 다시 돌린다. 이 동작은 MySQL 8.4 컨테이너에서 1초 제한으로 무거운 SELECT가 3024·종료 코드 1로 멈추는 것을 확인했다.
 - 큰 표는 먼저 `EXPLAIN`을 본다(`ANALYZE` 없이: `EXPLAIN ANALYZE`는 문장을 실제로 실행한다). 예상 행(`rows`)이 100만을 넘거나 큰 표 전체 훑기(MySQL `type = ALL`, PostgreSQL `Seq Scan`)면 기간을 쪼갠다. 기준 값은 `local.md`가 바꿀 수 있다.
