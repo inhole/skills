@@ -12,6 +12,7 @@ import { check, near, repeats, rgb, tiled } from './check-shot.mjs';
 import { grade, reportCheck, score } from './eval-check.mjs';
 import { blockFont, serve } from '../evals/serve.mjs';
 import { checkAccount } from './account.mjs';
+import readySetup from './ready-setup.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url)), EVALS = join(HERE, '..', 'evals');
 const tmp = mkdtempSync(join(tmpdir(), 'capture-tips-'));
@@ -51,6 +52,23 @@ assert.equal(repeats(mk('flat.png', '-size', '390x1688', 'xc:#eeeeee'), 844), fa
 assert.deepEqual(bad(check(rep, { width: 390, bands: 844 })), ['repeat']);
 assert.deepEqual(bad(check(normal, { same: normal })), []);
 assert.deepEqual(bad(check(normal, { same: tile })), ['still']);
+// #158: a comparison board whose right iframe was shot before it was drawn passes every other check; --frames catches it.
+const board = mk('board.png', '-size', '1440x900', 'xc:white', '-fill', '#204080', '-draw', 'rectangle 0,0 699,899', '-fill', '#f0c040', '-draw', 'rectangle 40,40 600,700');
+assert.deepEqual(bad(check(board, { width: 1440 })), [], 'the picture alone looks fine');
+assert.deepEqual(bad(check(board, { width: 1440, frames: [[0, 0, 700, 900], [720, 0, 700, 900]] })), ['frame'], 'the blank right iframe is NG');
+assert.deepEqual(bad(check(board, { frames: [[0, 0, 700, 900], [0, 900, 700, 900]] })), [], 'a frame below the picture is not judged');
+const part = mk('part.png', board, '-fill', '#223', '-draw', 'rectangle 720,0 1419,40');
+const pl = check(part, { frames: [[0, 0, 700, 900], [720, 0, 700, 900]] });
+assert.ok(!bad(pl).length && warns(pl).filter(i => i === 'frame').length === 1, 'only its header drawn: look yourself');
+const bordered = mk('bordered.png', board, '-fill', '#f5f5f5', '-stroke', '#ccc', '-strokewidth', '2', '-draw', 'roundrectangle 721,1 1418,898 12,12');
+assert.deepEqual(bad(check(bordered, { frames: [[720, 0, 700, 900]] })), ['frame'], 'an empty frame with a border, rounded corners and a grey ground is NG too');
+// ready-setup.mjs: what is still waiting must come out as an error (capture.mjs shows nothing else of a hook).
+const fake = waiting => ({ evaluate: async f => (typeof f === 'string' ? undefined : { waiting }), waitForFunction: async () => { if (waiting.length) throw new Error('timeout'); } });
+await readySetup(fake([]));
+await assert.rejects(readySetup(fake(['frame iframe.b: loading'])), /not ready after 10s: frame iframe\.b: loading/);
+const frCli = (...a) => spawnSync('node', [join(HERE, 'check-shot.mjs'), board, ...a], { encoding: 'utf8' });
+assert.ok(/NG frame/.test(frCli('--frames', '0,0,700,900 720,0,700,900').stdout));
+assert.equal(frCli('--frames', '0,0,700').status, 2, 'a malformed rect is refused, not skipped');
 const red = mk('red.png', '-size', '100x100', 'xc:white', '-fill', '#ff0000', '-draw', 'rectangle 10,10 50,50');
 assert.ok(near(rgb(red, 20, 20), '#ff0000') && !near(rgb(red, 80, 80), '#ff0000'));
 assert.ok(near([253, 0, 19], '#ff0000') && near([35, 253, 53], '#00ff00') && !near([97, 118, 251], '#0000ff'), 'display-profile shift passes, a half-faded colour does not');
@@ -110,7 +128,7 @@ assert.ok(!checkAccount(join(tmp, 'account-none.json'), '').ok, 'first round wit
 const accCli = spawnSync('node', [join(HERE, 'account.mjs'), acc, '시험 사용자 B'], { encoding: 'utf8' });
 assert.ok(accCli.status === 1 && /계정 바뀜/.test(accCli.stdout), accCli.stdout + accCli.stderr);
 
-// Doc rules from feedback issues #139–#142, #145 and #124 stay written where the reader looks.
+// Doc rules from feedback issues #139–#142, #145, #158–#160 and #124 stay written where the reader looks.
 const doc = f => readFileSync(join(HERE, '..', f), 'utf8');
 for (const [f, re, what] of [
   ['SKILL.md', /ego-browser nodejs < round\.js/, '#139 long round script on stdin'],
@@ -123,7 +141,14 @@ for (const [f, re, what] of [
   ['references/long-capture.md', /format: "jpeg"/, '#140 dialog capture via CDP jpeg'],
   ['references/long-capture.md', /한 라운드에 너무 많이 찍지 않는다/, '#124 split long rounds'],
   ['references/dynamic-content.md', /넘김을 멈춘다/, '#142 stop auto-advance before the shot'],
-  ['SKILL.md', /터치 좌표도 마우스처럼 배율로 나눠 보낸다/, '#145 touch coordinates divided by zoom'],
+  ['SKILL.md', /`mobile: true`면 폭과 관계없이\(데스크톱 1440도\) 마우스·터치 좌표를 모두 배율로 나눠 보낸다/, '#145 #160 one rule: mobile true, any width, divided by zoom'],
+  ['SKILL.md', /`mobile: false`\([^)]*\)면 나누지 않는다/, '#160 mobile false is not divided'],
+  ['SKILL.md', /실제로 받은 사건의 `target`으로 맞는 요소인지 확인한다/, '#160 checks the received event target'],
+  ['SKILL.md', /같은 출처 iframe 안도 똑같이 보고/, '#158 ready check inside iframes'],
+  ['SKILL.md', /--setup <스킬>\/scripts\/ready-setup\.mjs/, '#158 capture.mjs with the iframe-aware ready check'],
+  ['references/long-capture.md', /움직임이 없는 화면에서 시간 초과면 움직임을 만들어 다시 찍는다/, '#159 still page: bring to front, then shoot with motion'],
+  ['references/long-capture.md', /await tick\(true\)/, '#159 the retry wrapper turns motion on'],
+  ['references/long-capture.md', /caffeinate -u -t 60/, '#159 wake a display that is asleep'],
   ['references/interaction-pitfalls.md', /c\.x \/ ZOOM[\s\S]*window\.__hit/, '#145 touch tap checks the received event target'],
   ['references/zoom-profile.md', /실패 사례: 로그인 관리자 페이지에서 축소 배치됐다/, '#124 fix 0 failed on logged-in admin page'],
   ['references/zoom-profile.md', /관리자 화면\(넓은 표·로그인 화면\)은 대처 2부터 한다/, '#124 admin screens start at fix 2'],
@@ -134,26 +159,50 @@ if (process.argv.includes('--ego')) {
   // before the second, another person "logs in" in the same profile (the stored user changes). The second round must say 계정 바뀜.
   const srv = await serve(0), url = `http://127.0.0.1:${srv.address().port}/account.html`, state = join(tmp, 'ego-account.json');
   const egoCmd = process.env.CAPTURE_TIPS_EGO || 'ego-browser', space = `capture-tips account ${Date.now()}`;
-  const round = (other, last) => new Promise(done => {
-    const code = `const task = await taskSpace(${JSON.stringify(space)}); const page = task.page('p1');
+  const prof = process.argv.indexOf('--profile'), pid = prof < 0 ? null : process.argv[prof + 1];
+  const ego = code => new Promise(done => {
+    let out = '', child;
+    try { child = spawn(egoCmd, ['nodejs'], { stdio: ['pipe', 'pipe', 'pipe'] }); } catch { return done(null); }
+    child.stdout.on('data', d => { out += d; }); child.stderr.on('data', d => { out += d; });
+    child.on('error', () => done(null)); child.on('close', () => done(out.match(/RESULT (\{.*\})/)?.[1] ?? null));
+    child.stdin.end(code);
+  });
+  const round = (other, last) => ego(`const task = await taskSpace(${JSON.stringify(space)}); const page = task.page('p1');
 const { checkAccount } = await import(${JSON.stringify(new URL('./account.mjs', import.meta.url).href)});
 await page.goto(${JSON.stringify(url)});
 ${other ? "await page.evaluate(() => localStorage.setItem('eval-user', '시험 사용자 B')); await page.reload();" : ''}
 const a = checkAccount(${JSON.stringify(state)}, await page.evaluate(() => document.querySelector('#who')?.innerText.trim() ?? null));
 ${last ? "await page.evaluate(() => localStorage.removeItem('eval-user')); await task.finish({ keep: [] });" : ''}
-console.log('ACCOUNT ' + JSON.stringify(a));`;
-    let out = '', child;
-    try { child = spawn(egoCmd, ['nodejs'], { stdio: ['pipe', 'pipe', 'pipe'] }); } catch { return done(null); }
-    child.stdout.on('data', d => { out += d; }); child.stderr.on('data', d => { out += d; });
-    child.on('error', () => done(null)); child.on('close', () => done(out.match(/ACCOUNT (\{.*\})/)?.[1] ?? null));
-    child.stdin.end(code);
-  });
+console.log('RESULT ' + JSON.stringify(a));`);
   const r1 = await round(false, false);
   if (!r1) console.log('selftest: ego account rounds skipped (ego-browser not reachable)');
   else {
     const r2 = JSON.parse(await round(true, true) ?? 'null');
     assert.ok(JSON.parse(r1).ok && r2 && !r2.ok && r2.message === '계정 바뀜: 시험 사용자 A → 시험 사용자 B', `account rounds: ${r1} / ${JSON.stringify(r2)}`);
     console.log('selftest: ego account rounds: 계정 바뀜 caught');
+  }
+  // #160 (and #145): at 1440 with mobile true a pointer sent to the button's own coordinates lands at ×zoom, in the iframe above it.
+  // 127.0.0.1 because zoom is saved per host; without zoom the two cases are the same and the rule is not exercised (said below).
+  const click = await ego(`const want = ${JSON.stringify(pid)}, profileId = want && (await profiles()).find(p => p.id === want || p.name === want)?.id;
+const task = await taskSpace(${JSON.stringify(space + ' click')}, profileId ? { profileId } : undefined); const page = task.page('p1');
+const url = ${JSON.stringify(url.replace('account', 'embed'))}, hits = {};
+await page.cdp('Emulation.clearDeviceMetricsOverride'); await page.goto(url);
+const ZOOM = await page.evaluate(() => devicePixelRatio), size = { width: 1440, height: 900, deviceScaleFactor: 1, mobile: true };
+const fix2 = { width: Math.round(1440 * ZOOM), height: Math.round(900 * ZOOM), deviceScaleFactor: 1 / ZOOM, mobile: false };
+for (const [name, m, k] of [['mobile', size, ZOOM], ['mobileRaw', size, 1], ['fix2', fix2, 1]]) {
+  await page.cdp('Emulation.setDeviceMetricsOverride', m); await page.goto(url);
+  const c = await page.evaluate(() => { document.addEventListener('pointerdown', e => { window.__hit = e.target.id || e.target.tagName; }, { capture: true });
+    const r = document.querySelector('#go').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+  await page.mouse.click(c.x / k, c.y / k, { label: 'press the button' });
+  hits[name] = await page.evaluate(() => window.__hit ?? 'none');
+}
+await task.finish({ keep: [] });
+console.log('RESULT ' + JSON.stringify({ zoom: ZOOM, ...hits }));`);
+  if (r1) {
+    assert.ok(click, 'click round gave no result');
+    const c = JSON.parse(click), zoomed = Math.abs(c.zoom - 1) > 0.01;
+    assert.ok(c.mobile === 'go' && c.fix2 === 'go' && (!zoomed || c.mobileRaw !== 'go'), `click target: ${click}`);
+    console.log(`selftest: ego click target: button hit at zoom ${c.zoom.toFixed(2)}${zoomed ? ', undivided missed it' : ' (no zoom: the divide rule was not exercised)'}`);
   }
   srv.close();
   const pass = ['--profile', '--space'].flatMap(n => { const i = process.argv.indexOf(n); return i < 0 ? [] : [n, process.argv[i + 1]]; });
