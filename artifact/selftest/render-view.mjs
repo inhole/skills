@@ -2,7 +2,7 @@
 // 렌더 화면 시험: report·compare 결과를 실제 브라우저 폭(390·1440)에서 연다. 스킬을 고칠 때만 돈다(compare가 설치한 Playwright 재사용).
 // 사용: node selftest/render-view.mjs [--skill <다른 판의 스킬 폴더>]   결과 HTML은 selftest/out/view. 실패가 있으면 종료 1.
 // 보는 것: 가로 넘침 0(「휴대폰」 전환 뒤 포함), compare 탭 ←/→/Home/End, 인쇄하면 모든 항목,
-// 목차(열기·Esc·바깥 누르기·키보드·지금 절 표시·절 제목 안 가림·인쇄 숨김), 폭 단추는 좁은 화면에서만 숨고 「휴대폰」 보기에서는 남음.
+// 목차(좁은 창: 열기·Esc·바깥 누르기·키보드·지금 절 표시·절 제목 안 가림·인쇄 숨김. 넓은 창: 긴 절 제목 6개로 늘 보이는 세로 목차·본문과 안 겹침·지금 절), 폭 단추는 좁은 화면에서만 숨고 「휴대폰」 보기에서는 남음.
 import { chromium } from 'playwright';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -27,6 +27,12 @@ const wide = {
     { title: '접힌 것', blocks: [{ type: 'details', title: '더 보기', text: long }] },
   ],
 };
+const longToc = {
+  title: '긴 절 제목', lead: '절 제목이 길어도 목차가 늘 보인다.',
+  sections: ['주문 목록이 느린 이유는 같은 조회를 주문 수만큼 되풀이하기 때문이다', '한 번에 읽도록 바꾸면 기다리는 시간이 3초에서 1초로 준다', '바꾸는 동안에도 주문은 계속 받을 수 있다',
+    '환불 화면은 이번에 바꾸지 않고 다음 달에 따로 본다', '반영한 뒤 하루 동안 오류가 늘지 않는지 지켜본다', '문제가 생기면 10분 안에 이전 화면으로 되돌린다']
+    .map(title => ({ title, blocks: [{ type: 'text', text: Array(12).fill('본문 문단입니다. 스크롤이 생길 만큼 길게 둡니다.').join('\n\n') }] })),
+};
 const mk = n => ({ id: String(n), severity: '변경', title: `항목 ${n}`, why: '이유', tobe: { html: `<div class="mk">바뀐 뒤 ${n}</div>` } });
 const cmp = { title: '비교', decisions: [{ id: 'D1', question: '어느 쪽으로 할까', options: ['가', '나'], recommend: '가' }], items: [1, 2, 3, 4].map(mk) };
 const render = (kind, src, name) => {
@@ -35,10 +41,12 @@ const render = (kind, src, name) => {
   return out;
 };
 writeFileSync(join(OUT, 'wide.json'), JSON.stringify(wide));
+writeFileSync(join(OUT, 'toc.json'), JSON.stringify(longToc));
 writeFileSync(join(OUT, 'cmp.json'), JSON.stringify(cmp));
 const docs = {
   example: render('report', join(HERE, '..', 'kinds', 'report', 'example.json'), 'example.html'), // 문서는 이 판 것, 틀만 --skill 것
   wide: render('report', join(OUT, 'wide.json'), 'wide.html'),
+  toc: render('report', join(OUT, 'toc.json'), 'toc.html'),
   compare: render('compare', join(OUT, 'cmp.json'), 'cmp.html'),
 };
 
@@ -54,7 +62,7 @@ try {
       const [doc, inner] = await over();
       ok(doc <= 0 && inner <= 0, `${name} ${width}: 가로 넘침 문서 ${doc}px · 본문 ${inner}px`);
       const bar = () => page.evaluate(() => ['.widths', '.toolbar', '.toc-btn'].map(s => !!document.querySelector(s)?.checkVisibility()).join());
-      const toc = name !== 'compare'; // example·wide는 절 4개 이상
+      const toc = name !== 'compare'; // example·wide·toc는 절 4개 이상
       if (width === 390) {
         ok(await bar() === `false,${toc},${toc}`, `${name} 390: 폭 단추·막대·목차 단추 보임 ${await bar()} (기대 false,${toc},${toc})`);
         continue;
@@ -68,6 +76,37 @@ try {
       await page.click('.toolbar [data-w=pc]');
       ok(await page.evaluate(() => document.querySelector('.page').offsetWidth) === 1200, `${name}: PC로 돌아온 본문 폭이 1200이 아님`);
     }
+    if (width === 1440) for (const w of [1420, 1440, 1920]) { // 긴 제목 절 6개: 세로 목차가 늘 보이고 본문 1200과 안 겹친다(#164)
+      await page.setViewportSize({ width: w, height: 900 });
+      await page.goto(pathToFileURL(docs.toc).href);
+      const side = () => page.evaluate(() => {
+        const l = document.querySelector('#toc-list'), r = l.getBoundingClientRect(), p = document.querySelector('.page').getBoundingClientRect(), a = [...l.querySelectorAll('a')];
+        return {
+          shown: l.checkVisibility() && a.every(x => { const b = x.getBoundingClientRect(); return b.top >= r.top && b.bottom <= Math.min(r.bottom, innerHeight); }),
+          gap: p.left - r.right, left: r.left, body: p.width, over: document.scrollingElement.scrollWidth - innerWidth, cur: a.findIndex(x => x.hasAttribute('aria-current')),
+          button: document.querySelector('.toc-btn').checkVisibility(),
+        };
+      });
+      const good = (s, cur) => s.shown && s.gap >= 0 && s.left >= 0 && s.body === 1200 && s.over <= 0 && !s.button && s.cur === cur;
+      let s = await side();
+      ok(good(s, -1), `toc ${w}: 처음 세로 목차 ${JSON.stringify(s)}`);
+      await page.mouse.move(100, 200); // 목차 위에서 휠을 굴려도 본문이 내려간다
+      await page.mouse.wheel(0, 600);
+      await page.waitForFunction(() => scrollY > 0, undefined, { timeout: 2000 }).catch(() => ok(false, `toc ${w}: 목차 위에서 휠을 굴리면 본문이 안 내려감`));
+      await page.evaluate(() => document.querySelector('#s4').scrollIntoView());
+      await page.waitForTimeout(100);
+      s = await side();
+      ok(good(s, 3), `toc ${w}: 스크롤 뒤 세로 목차 ${JSON.stringify(s)} (기대 지금 절 3)`);
+      if (!s.shown) continue;
+      await page.click('.toc a[href="#s2"]', { timeout: 3000 });
+      await page.waitForTimeout(100);
+      s = await side();
+      ok(good(s, 1), `toc ${w}: 세로 목차에서 고른 뒤 ${JSON.stringify(s)} (기대 지금 절 1)`);
+      await page.emulateMedia({ media: 'print' });
+      ok(await page.evaluate(() => !document.querySelector('#toc-list').checkVisibility() && getComputedStyle(document.querySelector('.page')).marginLeft === '0px'), `toc ${w}: 인쇄에 세로 목차나 왼쪽 빈칸이 남음`);
+      await page.emulateMedia({ media: 'screen' });
+    }
+    await page.setViewportSize({ width: width === 1440 ? 1280 : width, height: width === 390 ? 844 : 900 }); // 아래는 여닫는 목차(창 폭 1420 미만)
     // 목차로 옮긴 절 제목이 위 고정 막대 밑에 숨지 않는다(WCAG 2.4.11)
     await page.goto(pathToFileURL(docs.example).href);
     const tocState = () => page.evaluate(() => {
@@ -82,7 +121,7 @@ try {
     await page.keyboard.press('Escape');
     ok(!(await tocState()).open, `example ${width}: Esc로 목차가 안 닫힘`);
     await page.click('.toc-btn');
-    await page.mouse.click(width - 10, 700);
+    await page.mouse.click(page.viewportSize().width - 10, 700);
     ok(!(await tocState()).open, `example ${width}: 바깥을 눌러도 목차가 안 닫힘`);
     await page.focus('.toc-btn');
     for (const key of ['Enter', 'Tab', 'Enter']) await page.keyboard.press(key);

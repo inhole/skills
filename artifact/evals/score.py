@@ -49,7 +49,7 @@ def score(defects, found):
 def run(skill, name, kind, tmp):
     path = os.path.join(HERE, "fixtures", name)
     render = [sys.executable, os.path.join(skill, "render.py")]
-    cmd = render + (["compare", "--screens", path] if kind == "screens" else [kind, path, "-o", os.path.join(tmp, name + ".html")])
+    cmd = render + (["compare", "--screens", path] if kind == "screens" else [kind, path, "--canvas-out" if kind == "canvas" else "-o", os.path.join(tmp, name + ".html")])
     r = subprocess.run(cmd, capture_output=True, text=True)
     return r.stdout + r.stderr + f"\n종료 {r.returncode}\n"
 

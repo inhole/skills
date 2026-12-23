@@ -6,7 +6,7 @@
 
 | 층 | 무엇을 보나 | 얼마나 | 언제 |
 |---|---|---|---|
-| 기계 층 | 결함 34개(종료 코드 2개 포함)를 심은 data.json 11장(`fixtures/`)을 렌더해 경고·데이터 오류·종료 코드가 정답(`expected.json`)과 맞는지 | 몇 초 | `render.py`·`core/`·`kinds/*/schema.json`·`build.py`를 고친 PR마다 |
+| 기계 층 | 결함 40개(종료 코드 5개 포함)를 심은 data.json 14장(`fixtures/`)을 렌더해 경고·데이터 오류·종료 코드가 정답(`expected.json`)과 맞는지 | 몇 초 | `render.py`·`core/`·`kinds/*/schema.json`·`build.py`를 고친 PR마다 |
 | 에이전트 층 | 사람이 받은 그대로의 자료(`inputs/*.md` 4개)로 에이전트가 data.json을 쓰게 하고, 정답(`inputs/answers.json`)·의미 보존·독자 시험으로 채점. 스킬 없음·옛 판·새 판을 같은 표로 | 판마다 수십 분 | `SKILL.md`·`kinds/*/reference.md`를 크게 고친 PR |
 | 트리거 시험 | 요청 16개(`triggers.json`)를 3회씩 보내 첫 Skill 호출이 이 스킬인지 | 판마다 10~20분, 약 6달러 | `SKILL.md` 설명을 고친 PR |
 

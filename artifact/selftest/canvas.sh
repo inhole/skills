@@ -53,6 +53,18 @@ u = json.load(open(sys.argv[1])); [u.pop(k) for k in list(u)[:2]]; json.dump(u, 
 PY
 python3 "$HERE/render.py" canvas "$OUT/data.json" --canvas-out "$OUT/cv" --batch 10 > "$OUT/render2.log"
 grep -q "새로 올릴 것 2개" "$OUT/render2.log" && grep -q "^게시 3: " "$OUT/render2.log" && ! grep -q "^게시 4" "$OUT/render2.log" || { cat "$OUT/render2.log"; exit 1; }
+# 같은 이름으로 다시 찍은 그림(내용만 바뀜)은 새로 올릴 것으로 세고, 올리기 전에는 bind가 멈춘다(#161)
+python3 - "$OUT" <<'PY'
+import json, os, sys
+out = sys.argv[1]; m = json.load(open(os.path.join(out, "cv", "manifest.json")))
+json.dump({k: f"/_blob/{i:032x}" for i, k in enumerate(m)}, open(os.path.join(out, "cv", "uploads.json"), "w"))
+b = json.load(open(os.path.join(out, "data.json")))["boards"]
+src, other = (os.path.join(out, b[i]["images"][0]["src"]) for i in (0, 1))
+open(src, "wb").write(open(other, "rb").read())
+PY
+python3 "$HERE/render.py" canvas "$OUT/data.json" --canvas-out "$OUT/cv" > "$OUT/render-retake.log"
+grep -q "이미지 26개(새로 올릴 것 1개)" "$OUT/render-retake.log" || { echo "다시 찍은 그림을 못 셈"; cat "$OUT/render-retake.log"; exit 1; }
+! python3 "$HERE/core/bind_assets.py" "$OUT/cv/manifest.json" "$OUT/cv/uploads.json" "$OUT/cv" > /dev/null 2>&1 || { echo "안 올린 그림이 있는데 bind가 통과함"; exit 1; }
 # 판 하나를 빼고 다시 렌더: 게시본에서 지울 옛 판 파일을 알린다
 python3 - "$OUT/data.json" "$OUT/data2.json" <<'PY'
 import json, sys

@@ -4,7 +4,7 @@
 이미지 축소·복사 Images, 폴더 준비 prepare, canvas.json·판·manifest 쓰기 write_canvas.
 Design 타입 판 형식이 바뀌면 이 파일 한 곳만 고친다.
 """
-import base64, datetime, html, json, os, re, shutil, subprocess, sys, tempfile
+import base64, datetime, hashlib, html, json, os, re, shutil, subprocess, sys, tempfile
 
 from core.check import LINK_OK
 
@@ -16,11 +16,8 @@ def c(s):
     return e(s).replace("{", "&#123;").replace("}", "&#125;")
 
 
-def resize(path, base, out):
+def resize(path, out):
     """sips로 가로 1200 이하·JPEG q70. (out, 너비, 높이)"""
-    path = path if os.path.isabs(path) else os.path.join(base, path)
-    if not os.path.isfile(path):
-        sys.exit(f"이미지 없음: {path}")
     size = lambda p: [int(x) for x in re.findall(r"pixel(?:Width|Height): (\d+)", subprocess.run(
         ["sips", "-g", "pixelWidth", "-g", "pixelHeight", p], capture_output=True, text=True, check=True).stdout)]
     cmd = ["sips", "-s", "format", "jpeg", "-s", "formatOptions", "70"]
@@ -75,7 +72,8 @@ def warn_blank(path, limit=0.25):
 
 
 class Images:
-    """원본 경로 → 줄인 jpg. 같은 원본은 한 번만 줄인다."""
+    """원본 경로 → 줄인 jpg. 같은 원본은 한 번만 줄인다.
+    파일 이름에 원본 내용 해시를 붙인다: 같은 이름으로 다시 찍으면 이름이 바뀌어 uploads.json에 없는 새 그림이 된다(#161)."""
 
     def __init__(self, base, folder, warn=False):
         # warn: 손으로 찍은 캡처(canvas kind)만 빈 캡처 검사. compare 자동 캡처는 요소를 스크롤해 찍고 짧은 화면의 여백이 오탐이라 뺀다
@@ -83,13 +81,18 @@ class Images:
 
     def get(self, src):
         if src not in self.done:
-            stem = re.sub(r"[^A-Za-z0-9_.-]", "-", os.path.splitext(os.path.basename(src))[0])
+            path = src if os.path.isabs(src) else os.path.join(self.base, src)
+            if not os.path.isfile(path):
+                sys.exit(f"이미지 없음: {path}")
+            with open(path, "rb") as f:
+                digest = hashlib.sha256(f.read()).hexdigest()[:8]
+            stem = re.sub(r"[^A-Za-z0-9_.-]", "-", os.path.splitext(os.path.basename(src))[0]) + "-" + digest
             name, n = stem + ".jpg", 2
             while name in {v[0] for v in self.done.values()}:
                 name, n = f"{stem}-{n}.jpg", n + 1
             if self.warn:
-                warn_blank(src if os.path.isabs(src) else os.path.join(self.base, src))
-            out, w, h = resize(src, self.base, os.path.join(self.folder, name))
+                warn_blank(path)
+            out, w, h = resize(path, os.path.join(self.folder, name))
             self.done[src] = (name, out, w, h)
         return self.done[src]
 
