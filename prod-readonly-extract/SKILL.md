@@ -56,6 +56,7 @@ description: 운영(실서비스) DB를 읽어 건수를 세거나 명단·내�
 
 ```sql
 -- MySQL (문자셋을 맞추기 전에도 돌도록 한글을 쓰지 않는다)
+SET SESSION group_concat_max_len = 1000000;  -- 기본 1,024자에서 판정 목록이 잘려 뒤쪽 INSERT·UPDATE가 안 보인다
 SELECT CURRENT_USER() AS account, @@hostname AS host, DATABASE() AS db;
 SELECT IF(COUNT(*) = 0, 'READ_ONLY_OK', CONCAT('STOP: ', GROUP_CONCAT(DISTINCT CONCAT(p, IF(g = 'YES', ' +GRANT OPTION', '')) ORDER BY p SEPARATOR ', '))) AS verdict
 FROM (
@@ -89,7 +90,7 @@ SELECT CASE WHEN count(*) = 0 THEN 'READ_ONLY_OK' ELSE 'STOP: ' || string_agg(p,
 - `STOP:` 항목이 모두 `local.md` 「허용 권한」에 적힌 것이면 그대로 간다(사용자가 읽기만인 것을 확인해 적은 것). 정의자 권한 루틴을 많이 쓰는 DB(PostgreSQL 기본은 PUBLIC EXECUTE)나 전역 `SELECT ON *.*` 계정(실행 권한 없이도 정의자 루틴이 보임)은 읽기 계정도 멈춘다. 안전한 쪽 오탐이니 루틴 내용을 확인해 허용 권한에 `EXECUTE <스키마>.<루틴>`·`definer <함수>`로 더한다.
 - 받은 역할은 켜졌든 아니든 `ROLE <이름>`으로 나온다(켜지지 않은 역할도 `SET ROLE`로 켜면 그 권한으로 쓸 수 있다). 역할로 받은 권한은 information_schema에 다 나오지 않으므로 멈추고, 사용자가 `SHOW GRANTS FOR CURRENT_USER() USING <역할>`로 읽기만인 것을 확인해 `local.md` 허용 권한에 `ROLE <이름>`을 더하면 그때 간다.
 - 접속 대상: `host`·`db`를 `local.md`의 「기대 접속 대상」과 견준다. 다르면 조회하지 말고 멈춰서 묻는다(이름이 비슷한 stage·복사본 DB를 운영이라고 짐작하지 않는다). 기대값이 없으면 보고 `계정:` 줄에 접속 대상을 적는다.
-- 이 동작은 `sh evals/db.sh grants`로 확인한다. MySQL 8.4: `SELECT`만 → 통과, 쓰기 권한·`FILE`·기본 역할로 받은 `INSERT`·받았지만 켜지지 않은 역할·루틴 단위 `GRANT EXECUTE ON PROCEDURE`(정의자 권한, 안에서 UPDATE) → 멈춤. PostgreSQL 16: `SELECT`만·뷰 `SELECT`만·`SELECT`만 받은 그룹 멤버·`pg_read_all_data`와 `pg_monitor` → 통과, 표 쓰기 권한·열 단위 `UPDATE`(`GRANT UPDATE (status)`)·`pg_read_server_files`·그룹 역할로 받은 `INSERT`(INHERIT·NOINHERIT 둘 다)·갱신 가능한 뷰 `UPDATE`·실행할 수 있는 `SECURITY DEFINER` 함수(NOINHERIT 그룹으로 받은 것도) → 멈춤. 판정을 빠져나가면 실제로 쓰기가 되는 것(켜지지 않은 역할의 `SET ROLE` 뒤 INSERT, `CALL`, 열 단위 `UPDATE`, NOINHERIT 그룹의 `SET ROLE` 뒤 INSERT, 뷰 `UPDATE`, 정의자 함수 호출, NOINHERIT 그룹의 `SET ROLE` 뒤 정의자 함수 호출)도 같은 시험에서 재현한다.
+- 이 동작은 `sh evals/db.sh grants`로 확인한다. MySQL 8.4: `SELECT`만 → 통과, 쓰기 권한·`FILE`·기본 역할로 받은 `INSERT`·받았지만 켜지지 않은 역할·루틴 단위 `GRANT EXECUTE ON PROCEDURE`(정의자 권한, 안에서 UPDATE) → 멈춤, 정의자 권한 루틴 41개를 가진 쓰기 계정 → `INSERT`·`UPDATE`가 잘리지 않고 보임. PostgreSQL 16: `SELECT`만·뷰 `SELECT`만·`SELECT`만 받은 그룹 멤버·`pg_read_all_data`와 `pg_monitor` → 통과, 표 쓰기 권한·열 단위 `UPDATE`(`GRANT UPDATE (status)`)·`pg_read_server_files`·그룹 역할로 받은 `INSERT`(INHERIT·NOINHERIT 둘 다)·갱신 가능한 뷰 `UPDATE`·실행할 수 있는 `SECURITY DEFINER` 함수(NOINHERIT 그룹으로 받은 것도) → 멈춤. 판정을 빠져나가면 실제로 쓰기가 되는 것(켜지지 않은 역할의 `SET ROLE` 뒤 INSERT, `CALL`, 열 단위 `UPDATE`, NOINHERIT 그룹의 `SET ROLE` 뒤 INSERT, 뷰 `UPDATE`, 정의자 함수 호출, NOINHERIT 그룹의 `SET ROLE` 뒤 정의자 함수 호출)도 같은 시험에서 재현한다.
 - 보고에는 「계정: 읽기 전용 확인(READ_ONLY_OK), 접속 대상 <db>」 한 줄만 쓴다(계정 이름·권한 전문은 쓰지 않는다).
 
 ### 읽기 전용 실행
@@ -121,6 +122,7 @@ ROLLBACK;
 - `mysql`·`psql`의 오류 출력을 `2>/dev/null`로 버리지 않는다. 오류가 사라지면 빈 파일·잘린 파일이 성공처럼 보인다.
 - 건수는 명단과 같은 단위로 센다(사람당 한 줄이면 `COUNT(DISTINCT 회원 키)`). 그래야 5절 `--expect`가 뜻이 있다.
 - MySQL 출력은 결과 두 개가 이어진다. `head -2 all.tsv > meta.tsv`(기준 시각·건수), `tail -n +3 all.tsv > list.tsv`(명단). `-B`는 값 안 줄바꿈·탭·`\`를 `\n`·`\t`·`\\`로 바꿔 한 행이 한 줄이 되므로 이렇게 나눌 수 있다(`--raw`는 쓰지 않는다: 줄바꿈이 행을 쪼갠다). PostgreSQL `\copy`는 READ ONLY 안에서도 된다(`COPY … TO`).
+- 조회 경로가 머리글 없이 출력하면(`-N`, `local.md`에 적는다) 첫 줄만 meta다: `head -1 all.tsv > meta.tsv`, `{ printf '%s\t%s\n' '이름' '금액'; tail -n +2 all.tsv; } > list.tsv`(머리글은 `SELECT` 열 순서대로 직접 쓴다). 위처럼 두 줄을 떼면 첫 회원이 `meta.tsv`로 들어가 화면에 찍히고 명단에서 빠진다.
 - 실행 전 읽기 파일을 한 번 훑는다: `grep -inE '^\s*(commit|insert|update|delete|replace|alter|drop|create|truncate|grant|set\s+(session\s+)?transaction\s+read\s+write)\b' read.sql`이 0건이어야 한다. 우회가 쉬운 보조 장치라 접속 확인(권한)을 대신하지 않는다.
 - 시간 제한에 걸리면(MySQL 3024, PostgreSQL `canceling statement due to statement timeout`) 제한을 늘리지 말고 기간·조건을 쪼개거나 한가한 시간에 다시 돌린다. 이 동작은 MySQL 8.4 컨테이너에서 1초 제한으로 무거운 SELECT가 3024·종료 코드 1로 멈추는 것을 확인했다.
 - 큰 표는 먼저 `EXPLAIN`을 본다(`ANALYZE` 없이: `EXPLAIN ANALYZE`는 문장을 실제로 실행한다). 예상 행(`rows`)이 100만을 넘거나 큰 표 전체 훑기(MySQL `type = ALL`, PostgreSQL `Seq Scan`)면 기간을 쪼갠다. 기준 값은 `local.md`가 바꿀 수 있다.
