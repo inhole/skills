@@ -30,7 +30,7 @@
   await page.cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: pt });
   await page.cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   ```
-  - **배율 프로필의 `mobile: true`에서는 폭(1440·390)과 관계없이 마우스·터치 좌표를 배율로 나눠 보내고, 받은 사건의 `target`으로 확인한다**(규칙은 `SKILL.md` 3절, `mobile: false`면 나누지 않는다). 80% 프로필에서 요소 가운데 좌표를 그대로 보내자 페이지의 포인터 사건 좌표가 0.8배로 들어가 막대 대신 그 위 금액 글을 끌었고 오류는 없었다(2026-12-21 보고 기준). `elementFromPoint(x, y)`는 보낸 좌표가 아니라 페이지 좌표로 답하므로 어긋남을 못 잡는다. `ZOOM`은 대상 사이트에서 에뮬레이션 전에 한 번 잰 `devicePixelRatio`(`zoom-profile.md` 「먼저 잰다」), 배율 100%면 1이다. 2026-12-23 실측(80% 프로필, 1440, 다른 출처 iframe 아래 단추): `mobile: true`에서 `page.click`·`mouse.click`·터치를 그대로 보내면 모두 위쪽 iframe에 들어가 페이지가 받은 사건이 없었고(`__hit` 없음), 나누면 단추에 맞았다. `mobile: false`(대처 2)는 그대로 보내야 맞고 나누면 빗나갔다.
+  - **배율 프로필의 `mobile: true`에서는 폭(1440·390)과 관계없이 마우스·터치 좌표를 배율로 나눠 보내고, 받은 사건의 `target`으로 확인한다**(규칙은 `SKILL.md` 3절, `mobile: false`면 나누지 않는다). 80% 프로필에서 요소 가운데 좌표를 그대로 보내자 페이지의 포인터 사건 좌표가 0.8배로 들어가 막대 대신 그 위 금액 글을 끌었고 오류는 없었다(2026-12-21 보고 기준). `elementFromPoint(x, y)`는 보낸 좌표가 아니라 페이지 좌표로 답하므로 어긋남을 못 잡는다. `ZOOM`은 대상 사이트에서 `deviceScaleFactor` 1로 맞추고 보정 전에 한 번 잰 `devicePixelRatio`(`zoom-profile.md` 「먼저 잰다」), 배율 100%면 1이다. 2026-12-23 실측(80% 프로필, 1440, 다른 출처 iframe 아래 단추): `mobile: true`에서 `page.click`·`mouse.click`·터치를 그대로 보내면 모두 위쪽 iframe에 들어가 페이지가 받은 사건이 없었고(`__hit` 없음), 나누면 단추에 맞았다. `mobile: false`(대처 2)는 그대로 보내야 맞고 나누면 빗나갔다.
     ```js
     const SEL = ".bar";                                            // 누를 요소
     const c = await page.evaluate((sel) => {
