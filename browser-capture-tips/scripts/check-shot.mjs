@@ -2,8 +2,9 @@
 // Checks a capture after it is taken (SKILL.md "찍은 뒤 확인"). Needs ImageMagick 7 (`magick`); no other dependency.
 // Usage: node check-shot.mjs <png...> [--width 1440] [--zoom 0.9 --height 900] [--bands 844] [--same <png>] [--frames "x,y,w,h x,y,w,h"] [--json]
 //   --width   the asked width: the picture must be this wide (a full-page shot 15px narrower, the scrollbar, is noted, not failed)
-//   --zoom    browser zoom of the profile when the shot was zoom-corrected (references/zoom-profile.md): checks for a tiled picture;
-//             the picture width is then not judged (it comes out wider), check innerWidth instead
+//             A tiled picture (the screen repeated across and down, seen in zoomed profiles) is always looked for, no zoom needed.
+//   --zoom    browser zoom of the profile when the picture came out wider than asked (references/zoom-profile.md); needs --width. Compares at that
+//             zoom's distance as well; the picture width is then not judged, check innerWidth instead
 //   --height  the height h given to fit(w, h) before multiplying by the zoom (default: picture height)
 //   --bands   long capture at any width: the window height before it was enlarged (900, phone 844); the top of the picture again further down
 //             (at that height or, in a zoomed profile, another) means the capture repeated instead of going on
@@ -46,9 +47,10 @@ export function tiled(png, { width, zoom, height }) {
 // A long capture can repeat its top further down: fullPage repeats the first window height, a zoomed profile repeats at another height
 // (window or document height × or ÷ the zoom), so every distance from half the window height is tried. Returns that distance, 0 = no repeat.
 // shortcut: not judged are a last piece under 80px or a tenth of the distance, a zoom of 50% or less, and a repeat that leaves out the top; widen when one is reported.
-export function repeats(png, band) {
-  const { width, height } = dims(png), W = width * 3;
-  const r = spawnSync('magick', [png, '-alpha', 'off', '-depth', '8', 'rgb:-'], { maxBuffer: Infinity });
+// `turned` looks across instead of down (the picture is turned on its diagonal first); `minEdges` is how many edges the piece must hold.
+export function repeats(png, band, { turned = false, minEdges = 8 } = {}) {
+  const d = dims(png), [width, height] = turned ? [d.height, d.width] : [d.width, d.height], W = width * 3;
+  const r = spawnSync('magick', [png, '-alpha', 'off', ...(turned ? ['-transpose'] : []), '-depth', '8', 'rgb:-'], { maxBuffer: Infinity });
   if (r.error || r.status !== 0) throw new Error(`magick rgb: ${r.error?.message ?? r.stderr}`);
   const px = r.stdout, exact = (i, j) => px.compare(px, j * W, (j + 1) * W, i * W, (i + 1) * W) === 0;
   const rows = (n, f) => { for (let i = 0; i < n; i++) if (!f(i)) return false; return true; };
@@ -61,9 +63,17 @@ export function repeats(png, band) {
     if (n < Math.max(80, p / 10)) break;
     // The piece must hold an edge (blank against blank proves nothing); that row goes first, almost every distance fails there. A few edges only
     // (a bar, a box) can match by chance unless it is the window height itself. Exact pixels: a pale gradient is within any tolerance of itself.
-    if (edges[0] < n && exact(edges[0], edges[0] + p) && (p === band || edges.filter(i => i < n).length >= 8) && rows(n, i => exact(i, i + p))) return p;
+    if (edges[0] < n && exact(edges[0], edges[0] + p) && (p === band || edges.filter(i => i < n).length >= minEdges) && rows(n, i => exact(i, i + p))) return p;
   }
   return 0;
+}
+
+// A tile whatever the zoom: the top left comes back both further right and further down. Both are asked for, so a list or a card grid passes
+// and two edges are enough (at a zoom of 90% the second piece is a thin strip, often a margin and one box).
+// shortcut: a zoom over about 91% (the second piece is under a tenth) or under 50% is not found; --zoom compares at the known distance instead.
+export function tiledAnyZoom(png) {
+  const { width, height } = dims(png), across = repeats(png, width, { turned: true, minEdges: 2 }), down = across && repeats(png, Math.min(800, height), { minEdges: 2 });
+  return down ? { across, down } : null;
 }
 
 export function check(png, o = {}) {
@@ -81,7 +91,8 @@ export function check(png, o = {}) {
   // Opening the picture: Claude shrinks a long side over 2576px (older models 1568) and the API refuses a side over 8000px.
   const long = Math.max(d.width, d.height);
   if (long > 2576) add(true, 'open', `긴 변 ${long}px: 줄여 보이므로 잘라서 연다 (magick <png> -crop ${d.width}x2000 +repage part-%02d.png)${long > 8000 ? ', 통째로는 열지 않는다(8000px 넘음)' : ''}${long > 16384 ? '. 16384px 넘는 캡처는 반복·깨짐이 날 수 있어 나눠 찍기' : ''}`, true);
-  if (o.zoom) { const t = tiled(png, o); add(!t.across && !t.down, 'tile', t.across || t.down ? `타일 그림 (${[t.across && '가로', t.down && '세로'].filter(Boolean).join('·')}): 왼쪽 위 한 칸만 잘라 키우기` : '타일 아님'); }
+  const any = tiledAnyZoom(png), t = o.zoom ? tiled(png, o) : {}, sides = [t.across && '가로', t.down && '세로'].filter(Boolean).join('·');
+  add(!any && !sides, 'tile', any ? `타일 그림 (맨 위 왼쪽이 오른쪽 ${any.across}px, 아래 ${any.down}px에서 되풀이): 다시 찍거나 왼쪽 위 ${any.across}×${any.down} 한 칸만 잘라 키우기` : sides ? `타일 그림 (${sides}): 왼쪽 위 한 칸만 잘라 키우기` : '타일 아님');
   if (o.bands) { const r = repeats(png, o.bands); add(!r, 'repeat', r ? `맨 위가 ${r}px 아래에서 반복됨: fullPage 대신 창 높이를 문서 높이로 맞춰 다시${r === o.bands ? '' : ' (창 높이와 다름: 배율 프로필이면 references/zoom-profile.md, 똑같은 카드·띠가 이어지는 화면이면 정상이니 그림을 열어 확인)'}` : '반복 조각 없음'); }
   for (const f of o.frames ?? []) {
     // Only the part inside the picture; a frame wholly outside it is not in this shot.
@@ -104,6 +115,9 @@ if (isCli) {
   const num = n => (opt(n) === undefined ? undefined : Number(opt(n)));
   const frames = opt('--frames')?.split(' ').filter(Boolean).map(r => r.split(',').map(Number));
   if (frames?.some(r => r.length !== 4 || !r.every(Number.isFinite)) || (frames && opt('--zoom'))) { console.error('check-shot: --frames takes "x,y,w,h x,y,w,h" and not --zoom'); process.exit(2); }
+  const wrong = ['--width', '--zoom', '--height', '--bands'].filter(n => a.includes(n) && !(num(n) > 0));
+  if (wrong.length) { console.error(`check-shot: ${wrong.join(', ')} needs a number above 0`); process.exit(2); }
+  if (a.includes('--zoom') && !a.includes('--width')) { console.error('check-shot: --zoom needs --width too (the asked width, e.g. --width 1440 --zoom 0.9 --height 900)'); process.exit(2); }
   const files = a.filter((x, i) => !x.startsWith('--') && !(i > 0 && a[i - 1].startsWith('--') && a[i - 1] !== '--json'));
   if (!files.length) { console.error('usage: node check-shot.mjs <png...> [--width 1440] [--zoom 0.9 --height 900] [--bands 844] [--same <png>] [--frames "x,y,w,h …"] [--json]'); process.exit(2); }
   let bad = 0; const all = {};

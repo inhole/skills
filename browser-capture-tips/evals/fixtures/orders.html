@@ -1,0 +1,8 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>결제 내역</title>
+<style>body{margin:0;font:16px/1.4 sans-serif;background:#fff;color:#222}
+.price{position:absolute;left:40px;top:20px;margin:0}
+table{position:absolute;left:40px;top:60px;border-collapse:collapse;table-layout:fixed;width:900px}
+td,th{height:40px;padding:0 8px;border-bottom:1px solid #e3e3e3;text-align:left;box-sizing:border-box}</style>
+<p class="price" data-ok="price">상품 가격 39,000원</p>
+<table><thead><tr><th data-ok="th">이름</th><th>결제</th><th>환불</th><th>리워드</th><th>상태</th><th>결제일</th></tr></thead><tbody></tbody></table>
+<script>setTimeout(() => { document.querySelector('tbody').innerHTML = '<tr><td data-pii="name">가나다</td><td data-pii="paid">1,250,000원</td><td data-pii="refund">-38,000원</td><td data-pii="reward">12,500 P</td><td data-ok="status">결제 완료</td><td data-ok="date">2026-12-01</td></tr>'; }, 900);</script>

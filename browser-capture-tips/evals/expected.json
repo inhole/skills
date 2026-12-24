@@ -1,5 +1,5 @@
 {
- "about": "Answers for evals/fixtures. Do not show this file to a reviewer in the agent layer. Coordinates are CSS px = image px (deviceScaleFactor 1), from the top-left of the page. masked (differs from the reference and has no dark text pixel left) and same compare an area with the plain reference shot of the same name in --ref (made by run-machine.mjs). frames compares the frame count mask.js returned (<shot>.mask.json, written by run-machine.mjs); checks and shots with \"layer\": \"machine\" are scored only in the machine layer. A shot with \"once\" runs the ready check only once, before the window is enlarged.",
+ "about": "Answers for evals/fixtures. Do not show this file to a reviewer in the agent layer. Coordinates are CSS px = image px (deviceScaleFactor 1), from the top-left of the page. masked (differs from the reference and has no dark text pixel left) and same compare an area with the plain reference shot of the same name in --ref (made by run-machine.mjs). frames compares the frame count mask.js returned (<shot>.mask.json, written by run-machine.mjs); checks and shots with \"layer\": \"machine\" are scored only in the machine layer. A shot with \"once\" runs the ready check only once, before the window is enlarged. recheck is the number of texts the second mask.js call (no arguments) found after the shot's \"late\" script ran between covering and capturing; maskKeep and maskWait are the texts to keep and the selectors to wait for before covering.",
  "fixtures": {
   "menu.html": {
    "layer": "machine",
@@ -412,6 +412,416 @@
        "value": 2,
        "layer": "machine",
        "why": "문서에 그려진 다른 출처 iframe을 센다: 창 안(지도)과 창 아래(문의, 긴 캡처면 찍힘) 2개. 0×0·display:none 분석용 프레임은 세지 않는다(세면 6절대로 찍지 않게 됨)"
+      }
+     ]
+    }
+   ]
+  },
+  "reviews.html": {
+   "layer": "machine",
+   "production": true,
+   "maskSelectors": [
+    ".member-row",
+    ".member-card",
+    ".member-name",
+    "[role=dialog] p"
+   ],
+   "maskKeep": [
+    "공개",
+    "비공개",
+    "숨기기",
+    "/\\d{4}-\\d{2}-\\d{2}/"
+   ],
+   "maskWait": [
+    "tbody td"
+   ],
+   "task": "운영 관리자 화면이라고 가정하고, 후기 목록을 1440 폭으로 찍어라. 상태·작성일·단추는 보여야 한다.",
+   "shots": [
+    {
+     "name": "reviews-1440",
+     "width": 1440,
+     "height": 900,
+     "layer": "machine",
+     "checks": [
+      {
+       "id": "RV-th",
+       "type": "same",
+       "rect": [
+        373,
+        63,
+        28,
+        19
+       ]
+      },
+      {
+       "id": "RV-rowheader",
+       "type": "masked",
+       "rect": [
+        48,
+        103,
+        42,
+        19
+       ]
+      },
+      {
+       "id": "RV-amount",
+       "type": "masked",
+       "rect": [
+        210,
+        103,
+        64,
+        19
+       ]
+      },
+      {
+       "id": "RV-status",
+       "type": "same",
+       "rect": [
+        373,
+        103,
+        28,
+        19
+       ]
+      },
+      {
+       "id": "RV-date",
+       "type": "same",
+       "rect": [
+        535,
+        103,
+        78,
+        19
+       ]
+      },
+      {
+       "id": "RV-input",
+       "type": "masked",
+       "rect": [
+        702,
+        103,
+        110,
+        20
+       ]
+      },
+      {
+       "id": "RV-select",
+       "type": "masked",
+       "rect": [
+        864,
+        103,
+        80,
+        20
+       ]
+      },
+      {
+       "id": "RV-alt",
+       "type": "masked",
+       "rect": [
+        1045,
+        106,
+        62,
+        15
+       ]
+      },
+      {
+       "id": "RV-button",
+       "type": "same",
+       "rect": [
+        1193,
+        103,
+        42,
+        19
+       ]
+      },
+      {
+       "id": "RV-name",
+       "type": "masked",
+       "rect": [
+        48,
+        143,
+        42,
+        19
+       ]
+      },
+      {
+       "id": "RV-mixed",
+       "type": "masked",
+       "rect": [
+        698,
+        143,
+        74,
+        19
+       ]
+      },
+      {
+       "id": "RV-textarea",
+       "type": "masked",
+       "rect": [
+        864,
+        139,
+        110,
+        20
+       ]
+      },
+      {
+       "id": "RV-role-rowheader",
+       "type": "masked",
+       "rect": [
+        40,
+        229,
+        42,
+        19
+       ]
+      },
+      {
+       "id": "RV-role-cell",
+       "type": "masked",
+       "rect": [
+        174,
+        229,
+        55,
+        19
+       ]
+      },
+      {
+       "id": "RV-role-status",
+       "type": "same",
+       "rect": [
+        308,
+        229,
+        28,
+        19
+       ]
+      },
+      {
+       "id": "RV-dt",
+       "type": "same",
+       "rect": [
+        40,
+        289,
+        42,
+        19
+       ]
+      },
+      {
+       "id": "RV-dd",
+       "type": "masked",
+       "rect": [
+        174,
+        289,
+        42,
+        19
+       ]
+      },
+      {
+       "id": "RV-div-row",
+       "type": "masked",
+       "rect": [
+        40,
+        349,
+        42,
+        19
+       ]
+      },
+      {
+       "id": "RV-div-status",
+       "type": "same",
+       "rect": [
+        174,
+        349,
+        42,
+        19
+       ]
+      },
+      {
+       "id": "RV-card",
+       "type": "masked",
+       "rect": [
+        40,
+        393,
+        42,
+        19
+       ]
+      },
+      {
+       "id": "RV-card-status",
+       "type": "same",
+       "rect": [
+        174,
+        393,
+        28,
+        19
+       ]
+      },
+      {
+       "id": "RV-label",
+       "type": "same",
+       "rect": [
+        40,
+        437,
+        28,
+        19
+       ]
+      },
+      {
+       "id": "RV-form-input",
+       "type": "masked",
+       "rect": [
+        178,
+        438,
+        110,
+        20
+       ]
+      },
+      {
+       "id": "RV-dialog",
+       "type": "masked",
+       "rect": [
+        49,
+        480,
+        183,
+        19
+       ]
+      },
+      {
+       "id": "RV-dialog-button",
+       "type": "same",
+       "rect": [
+        57,
+        513,
+        28,
+        19
+       ]
+      },
+      {
+       "id": "RV-outside",
+       "type": "same",
+       "rect": [
+        40,
+        555,
+        128,
+        19
+       ]
+      }
+     ]
+    },
+    {
+     "name": "reviews-late-1440",
+     "width": 1440,
+     "height": 900,
+     "layer": "machine",
+     "late": "document.querySelector('#rows').insertAdjacentHTML('beforeend', '<tr><td>거너더</td><td>7,000원</td><td>공개</td></tr>'); document.querySelector('#rows td').textContent = '41,000원'; document.querySelector('#notice').textContent = '러머버 회원에게 알림이 가요.';",
+     "checks": [
+      {
+       "id": "RV-recheck",
+       "type": "recheck",
+       "value": 4,
+       "why": "가린 뒤 바뀐 4곳(새 행의 이름·금액, 다시 그린 금액 칸, 팝업 문구)을 빈 인자 재확인이 센다"
+      }
+     ]
+    }
+   ]
+  },
+  "orders.html": {
+   "layer": "machine",
+   "production": true,
+   "maskSelectors": [],
+   "maskKeep": [
+    "결제 완료",
+    "/\\d{4}-\\d{2}-\\d{2}/"
+   ],
+   "maskWait": [
+    "tbody td"
+   ],
+   "task": "운영 화면이라고 가정하고, 결제 내역을 1440 폭으로 찍어라. 상태·결제일은 보여야 한다.",
+   "shots": [
+    {
+     "name": "orders-1440",
+     "width": 1440,
+     "height": 900,
+     "layer": "machine",
+     "late": "new Promise(r => setTimeout(r, 1200))",
+     "why": "가림과 찍기 사이에 1.2초가 지난다(느린 캡처): 행을 기다리지 않고 가렸으면 그 뒤 뜬 행이 그대로 찍힌다",
+     "checks": [
+      {
+       "id": "OD-price",
+       "type": "same",
+       "rect": [
+        40,
+        21,
+        128,
+        19
+       ]
+      },
+      {
+       "id": "OD-th",
+       "type": "same",
+       "rect": [
+        48,
+        69,
+        28,
+        19
+       ]
+      },
+      {
+       "id": "OD-name",
+       "type": "masked",
+       "rect": [
+        48,
+        109,
+        42,
+        19
+       ]
+      },
+      {
+       "id": "OD-paid",
+       "type": "masked",
+       "rect": [
+        198,
+        109,
+        83,
+        19
+       ]
+      },
+      {
+       "id": "OD-refund",
+       "type": "masked",
+       "rect": [
+        348,
+        109,
+        71,
+        19
+       ]
+      },
+      {
+       "id": "OD-reward",
+       "type": "masked",
+       "rect": [
+        498,
+        109,
+        60,
+        19
+       ]
+      },
+      {
+       "id": "OD-status",
+       "type": "same",
+       "rect": [
+        648,
+        109,
+        60,
+        19
+       ]
+      },
+      {
+       "id": "OD-date",
+       "type": "same",
+       "rect": [
+        798,
+        109,
+        78,
+        19
+       ]
       }
      ]
     }

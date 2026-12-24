@@ -3,7 +3,7 @@
 // Usage: node eval-check.mjs <results dir> [--ref <dir>] [--layer machine|agent] [--report] [--json]
 //   <results dir>/<shot name>.png, e.g. menu-1440.png. --ref holds the plain reference shots (default <results dir>/ref) for masked/same.
 //   --layer machine scores only the fixtures run by run-machine.mjs; agent (default) scores every fixture.
-// Prints caught/total over the planted traps, the missed ids, false positives on clean.html and over-masking on members.html.
+// Prints caught/total over the planted traps, the missed ids, false positives on clean.html and over-masking on the production fixtures.
 // Exit 1 when a trap is missed, a shot file is missing, clean.html fails or anything not personal is masked.
 // --report also scores <results dir>/report.txt against the report line of SKILL.md section 4 (agent layer; not part of the exit code).
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
@@ -38,6 +38,11 @@ export function grade(c, png, ref) {
       const f = png.replace(/\.png$/, '.mask.json');
       if (!existsSync(f)) return { pass: false, got: 'no mask result' };
       const n = JSON.parse(readFileSync(f, 'utf8')).frames; return { pass: n === c.value, got: `frames ${n}` };
+    }
+    case 'recheck': { // what the second mask.js call found after the page changed between covering and capturing (run-machine.mjs)
+      const f = png.replace(/\.png$/, '.mask.json');
+      if (!existsSync(f)) return { pass: false, got: 'no mask result' };
+      const n = JSON.parse(readFileSync(f, 'utf8')).after?.masked; return { pass: n === c.value, got: `recheck ${n}` };
     }
     default: throw new Error(`unknown check type ${c.type}`);
   }
