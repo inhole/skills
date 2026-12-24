@@ -33,6 +33,11 @@ const normal = mk('normal.png', '-size', '1440x900', 'gradient:#204080-#f0c040',
 assert.deepEqual(bad(check(normal, { width: 1440 })), []);
 assert.deepEqual(bad(check(normal, { width: 1600 })), ['width']);
 assert.deepEqual(bad(check(mk('blank.png', '-size', '1440x900', 'xc:white'), { width: 1440 })), ['blank']);
+// Zoom 80%: 1024 is laid out and drawn 1025 wide (767 rounded down 766). 1px is 확인, 2px stays NG.
+for (const [w, ng, warn] of [[1025, false, true], [1023, false, true], [1026, true, false], [1022, true, false]]) {
+  const r = check(mk(`w${w}.png`, normal, '-resize', `${w}x900!`), { width: 1024 });
+  assert.deepEqual([bad(r).includes('width'), warns(r).includes('width')], [ng, warn], `width ${w} for 1024`);
+}
 const top = check(mk('top.png', '-size', '1440x900', 'xc:white', '-fill', '#334', '-draw', 'rectangle 0,0 1439,160'), { width: 1440 });
 assert.ok(!bad(top).length && warns(top).includes('content'), 'only the top drawn: a warning (design whitespace is legitimate), not NG');
 // A sparse but real page (two markers, a few short lines on white, like evals clean-1440) is not blank.
@@ -44,6 +49,10 @@ const tile = mk('tile.png', '-size', '1600x1000', `tile:${cell}`);
 assert.deepEqual(tiled(tile, { width: 1440, zoom: 0.9, height: 900 }), { across: true, down: true });
 assert.deepEqual(bad(check(tile, { width: 1440, zoom: 0.9, height: 900 })), ['tile'], 'zoom-corrected: the documented arguments judge the tile, not the wider picture');
 assert.deepEqual(bad(check(normal, { width: 1440, zoom: 0.9, height: 900 })), []);
+for (const w of [819, 820]) { // 1024 at 80%: rounded down and up
+  const c = mk(`cell${w}.png`, cell, '-crop', `${w}x720+0+0`, '+repage');
+  assert.deepEqual(tiled(mk(`tile${w}.png`, '-size', '1280x900', `tile:${c}`), { width: 1024, zoom: 0.8, height: 900 }), { across: true, down: true }, `tile every ${w}`);
+}
 assert.deepEqual(tiled(normal, { width: 1440, zoom: 0.9, height: 900 }), { across: false, down: false });
 const band = mk('band.png', '-size', '390x844', 'gradient:#e6194b-#4363d8');
 const rep = mk('rep.png', '-size', '390x1688', `tile:${band}`);
@@ -187,7 +196,7 @@ for (const [f, re, what] of [
   ['references/zoom-profile.md', /값을 바꾸지 않는다/, 'zoom: 1/zoom is the right device scale'],
   ['SKILL.md', /`masked`·`left`·`missing`\([^)]*\)이 하나라도 있거나 오류\([^)]*\)가 나면 그림을 지우고/, 'mask: a lost or empty comparison also deletes the picture'],
   ['SKILL.md', /생년월일이 보이면 넣지 않는다\. `role` 없이 `div`로 만든 표는 표 밖이라/, 'mask: birth dates and div tables'],
-  ['SKILL.md', /대처 2로 맞춰 찍은 그림이 요청 폭보다 넓으면/, 'crop only a picture shot with the zoom fix'],
+  ['SKILL.md', /대처 2로 맞춰 찍은 그림이 요청 폭보다 2px 이상 넓으면/, 'crop only a picture shot with the zoom fix'],
   ['references/masking.md', /if \(after\.error \|\| after\.masked \|\| after\.left \|\| after\.missing\.length\) \{ fs\.rmSync/, 'mask: the code deletes the picture on any of the four'],
   ['SKILL.md', /await here\(\);[^\n]*\nawait page\.screenshot\([^\n]*\nawait here\(\);/, 'address checked before and right after the shot'],
   ['references/masking.md', /await here\(\);[^\n]*\nconst first[\s\S]*await page\.screenshot\([^\n]*\nawait here\(\);/, 'address checked before masking and right after the shot'],
@@ -197,6 +206,19 @@ for (const [f, re, what] of [
   ['references/interaction-pitfalls.md', /프로필 전체 지우기\([^)]*\)는 쓰지 않는다/, 'cookies: never the whole profile'],
   ['SKILL.md', /타일 그림은 배율을 몰라도 NG로 나온다/, 'tile check needs no zoom'],
 ]) assert.match(doc(f), re, `${f}: ${what}`);
+
+// zoom-profile.md fit: the width it sends, run from the document's own code. Never narrower than asked; 1440 and 390 as before (no float error).
+const fitWidth = doc('references/zoom-profile.md').match(/const fit = [\s\S]*?width: (Math\.ceil\(.*?\)), height:/)[1];
+const widthOf = new Function('w', 'ZOOM', `return ${fitWidth}`), floorOf = new Function('w', 'ZOOM', `return ${fitWidth.replace('ceil', 'floor')}`);
+for (const [zoom, want] of Object.entries({ 0.8: [312, 614, 615, 819, 820, 1152], 0.9: [351, 691, 692, 921, 922, 1296], 1.1: [429, 844, 845, 1126, 1127, 1584] })) {
+  for (const z of [Number(zoom), Math.fround(zoom)]) { // devicePixelRatio comes as a 32-bit float: 0.800000011920929
+    const asked = [390, 767, 768, 1023, 1024, 1440];
+    assert.deepEqual(asked.map(w => widthOf(w, z)), want, `fit widths at zoom ${z}`);
+    for (const w of [768, 1024]) assert.ok(widthOf(w, z) / zoom >= w, `min-width ${w} applies at zoom ${z}`);
+    for (const w of [767, 1023]) assert.ok(floorOf(w, z) / zoom <= w, `max-width ${w} applies at zoom ${z}, rounded down`);
+    for (const w of [390, 1440]) assert.equal(widthOf(w, z), Math.round(w * z), `${w} unchanged at zoom ${z}`);
+  }
+}
 
 if (process.argv.includes('--ego')) {
   // #143 on a real screen: two rounds (two ego-browser nodejs runs, script on stdin) on evals/fixtures/account.html;
@@ -230,9 +252,9 @@ console.log('RESULT ' + JSON.stringify(a));`);
   const click = await ego(`const want = ${JSON.stringify(pid)}, profileId = want && (await profiles()).find(p => p.id === want || p.name === want)?.id;
 const task = await taskSpace(${JSON.stringify(space + ' click')}, profileId ? { profileId } : undefined); const page = task.page('p1');
 const url = ${JSON.stringify(url.replace('account', 'embed'))}, hits = {};
-await page.cdp('Emulation.clearDeviceMetricsOverride'); await page.goto(url);
-const ZOOM = await page.evaluate(() => devicePixelRatio), size = { width: 1440, height: 900, deviceScaleFactor: 1, mobile: true };
-const fix2 = { width: Math.round(1440 * ZOOM), height: Math.round(900 * ZOOM), deviceScaleFactor: 1 / ZOOM, mobile: false };
+const size = { width: 1440, height: 900, deviceScaleFactor: 1, mobile: true }; // scale 1 before measuring: a Retina screen doubles devicePixelRatio
+await page.cdp('Emulation.setDeviceMetricsOverride', { ...size, mobile: false }); await page.goto(url);
+const ZOOM = await page.evaluate(() => devicePixelRatio), fit = w => ({ width: ((w, ZOOM) => ${fitWidth})(w, ZOOM), height: Math.round(900 * ZOOM), deviceScaleFactor: 1 / ZOOM, mobile: false }), fix2 = fit(1440);
 for (const [name, m, k] of [['mobile', size, ZOOM], ['mobileRaw', size, 1], ['fix2', fix2, 1]]) {
   await page.cdp('Emulation.setDeviceMetricsOverride', m); await page.goto(url);
   const c = await page.evaluate(() => { document.addEventListener('pointerdown', e => { window.__hit = e.target.id || e.target.tagName; }, { capture: true });
@@ -243,6 +265,8 @@ for (const [name, m, k] of [['mobile', size, ZOOM], ['mobileRaw', size, 1], ['fi
 // zoom-profile.md fix 2: with the device scale 1/zoom, CDP gives a picture of the asked size (page.screenshot a wider one, empty on the right).
 const png = Buffer.from((await page.cdp('Page.captureScreenshot', { format: 'png' })).data, 'base64');
 hits.size = png.readUInt32BE(16) + 'x' + png.readUInt32BE(20);
+hits.min = [];
+for (const w of [768, 1024]) { await page.cdp('Emulation.setDeviceMetricsOverride', fit(w)); hits.min.push(await page.evaluate(w => matchMedia('(min-width: ' + w + 'px)').matches, w)); }
 await task.finish({ keep: [] });
 console.log('RESULT ' + JSON.stringify({ zoom: ZOOM, ...hits }));`);
   if (r1) {
@@ -250,6 +274,7 @@ console.log('RESULT ' + JSON.stringify({ zoom: ZOOM, ...hits }));`);
     const c = JSON.parse(click), zoomed = Math.abs(c.zoom - 1) > 0.01;
     assert.ok(c.mobile === 'go' && c.fix2 === 'go' && (!zoomed || c.mobileRaw !== 'go'), `click target: ${click}`);
     assert.equal(c.size, '1440x900', `fix 2 through CDP at zoom ${c.zoom}`);
+    assert.deepEqual(c.min, [true, true], `min-width 768 and 1024 apply at zoom ${c.zoom}`);
     console.log(`selftest: ego click target: button hit at zoom ${c.zoom.toFixed(2)}${zoomed ? ', undivided missed it' : ' (no zoom: the divide rule was not exercised)'}`);
   }
   srv.close();

@@ -135,8 +135,9 @@ try {
     await page.goto(C.url, { waitUntil: 'load', timeout: 30000 });
     await settle();
     // Per-site browser zoom in the ego profile scales CSS px: override at width×z with scale 1/z so layout = vp.width and 1 image px = 1 CSS px.
+    // Width rounded up, after dropping float error (0.800000011920929): rounded to nearest, 1024 at 80% is laid out at 1023.75 and misses min-width:1024px.
     const zoom = await page.evaluate(() => devicePixelRatio);
-    const metrics = h => ({ width: Math.round(vp.width * zoom), height: Math.round(h * zoom), deviceScaleFactor: 1 / zoom, mobile: vp.mobile });
+    const metrics = h => ({ width: Math.ceil((vp.width * zoom).toFixed(2)), height: Math.round(h * zoom), deviceScaleFactor: 1 / zoom, mobile: vp.mobile });
     // App shell (#147): the document does not scroll but a tall inner box (main with overflow-y:auto) does, so a document-size shot is one
     // window tall. Grow the window by what that box hides (16384 px at most) for the shot; the caller puts the height back.
     // stillHidden > 0 = the box has a fixed height and did not grow: the shot misses that much (scroll it with --setup and shoot again).
@@ -387,9 +388,11 @@ for (const v of result.viewports) {
   console.log(`[${v.width}] ${v.shot} png ${png.readUInt32BE(16)}x${png.readUInt32BE(20)} doc ${v.docWidth}x${v.docHeight} vp ${v.layoutWidth} scale ${v.scale} | contrast fails ${v.contrast.length} (unknown bg ${v.contrastUnknown.length}) | small targets ${v.targets.length} (<44: ${v.targetsAdvisory}) | page h-scroll ${v.overflow.page} offenders ${v.overflow.offenders.length} | clipped ${v.clipped.length} | aria-disabled ${v.ariaDisabled.length} | broken img ${v.brokenImages.length} | console ${v.console.length} | align ${(v.align ?? []).length} | row+button ${(v.rowActions ?? []).length} | network ${v.network.length} (aborted ${v.aborted.length}) | form ${(v.formFields ?? []).length} | mouse-only ${(v.pointerOnly ?? []).length} | cls ${v.cls?.score ?? '-'} | focus ${v.focus ? `${v.focus.items.length} (${v.focus.steps} tabs, ${v.focus.reached})` : '-'}${v.textZoom ? ` | text 200% clipped ${v.textZoom.clipped.length} (px text ${v.textZoom.fixedPx.count})` : ''}${v.textSpacing ? ` | text-spacing clipped ${v.textSpacing.clipped.length}` : ''} | names ${(v.names ?? []).length} | chrome issues ${(v.chromeIssues ?? []).length}${v.failure ? ' | fail ' + v.failure.map(f => `${f.pattern}=${f.mode}: caught ${f.intercepts}, ${f.error ? 'CHECK FAILED' : f.issues.map(i => i.kind).join('+') || 'no issue'}`).join('; ') : ''} | unchecked ${(v.unchecked ?? []).map(u => u.check).join(',') || 0} | axe ${Array.isArray(v.axe) ? v.axe.length : 'skipped'} | marks ${v.marks.filter(x => x.box).length}/${v.marks.length}`);
 }
 const off = x => Math.abs(x - 1) > 0.01;
+// The width sent (metrics above) ÷ zoom, not innerWidth: that is a whole number, so 767 at 80% (really 767.5) still reads 767.
+const over = v => Math.ceil((v.width * v.browserZoom).toFixed(2)) / v.browserZoom - v.width > 0.01;
 for (const v of result.viewports.filter(v => off(v.browserZoom ?? 1) && !off(v.scale)))
-  console.log(`note: [${v.width}] browser zoom ${Math.round(v.browserZoom * 100)}% in the ego profile was cancelled for this capture`);
-for (const v of result.viewports.filter(v => Math.abs(v.layoutWidth - v.width) > 1 || off(v.scale))) // 1px: zoomed override widths are rounded
+  console.log(`note: [${v.width}] browser zoom ${Math.round(v.browserZoom * 100)}% in the ego profile was cancelled for this capture${over(v) ? `; laid out just over ${v.width}px, so max-width:${v.width}px rules do not apply (for those ask ${v.width - 1})` : ''}`);
+for (const v of result.viewports.filter(v => Math.abs(v.layoutWidth - v.width) > 1 || off(v.scale))) // 1px: zoomed override widths are rounded up
   console.log(`note: [${v.width}] layout width ${v.layoutWidth}, scale ${v.scale}: ${off(v.scale) ? 'browser zoom could not be cancelled' : 'no <meta name="viewport"> (phone widths fall back to 980)'}; image px = CSS px × scale`);
 for (const v of result.viewports.filter(v => v.redirectedFrom)) console.log(`note: [${v.width}] ${v.redirectedFrom} moved to ${v.finalUrl}; measured the page it landed on`);
 for (const v of result.viewports) for (const u of (v.unchecked ?? []).filter(u => u.check === 'fail')) console.log(`note: [${v.width}] --fail ${u.pattern}=${u.mode}: ${u.reason}`);

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Checks a capture after it is taken (SKILL.md "찍은 뒤 확인"). Needs ImageMagick 7 (`magick`); no other dependency.
 // Usage: node check-shot.mjs <png...> [--width 1440] [--zoom 0.9 --height 900] [--bands 844] [--same <png>] [--frames "x,y,w,h x,y,w,h"] [--json]
-//   --width   the asked width: the picture must be this wide (a full-page shot 15px narrower, the scrollbar, is noted, not failed)
+//   --width   the asked width: the picture must be this wide (a full-page shot 15px narrower, the scrollbar, is noted, not failed;
+//             1px off, a zoomed profile whose width×zoom is not whole, is 확인)
 //             A tiled picture (the screen repeated across and down, seen in zoomed profiles) is always looked for, no zoom needed.
 //   --zoom    browser zoom of the profile when the picture came out wider than asked (references/zoom-profile.md); needs --width. Compares at that
 //             zoom's distance as well; the picture width is then not judged, check innerWidth instead
@@ -38,9 +39,10 @@ export const whiteRatio = png => Number(magick(png, '-alpha', 'off', '-fuzz', '2
 // Box around everything that is not the background colour (taken from the corners).
 export const contentBox = png => { const [w, h, x, y] = magick(png, '-alpha', 'off', '-fuzz', '2%', '-trim', '-format', '%w %h %X %Y', 'info:').split(/\s+/).map(Number.parseFloat); return { x, y, width: w, height: h }; };
 // Zoom-corrected shots can repeat the screen every width×zoom across and height×zoom down (SKILL.md, zoom profile).
+// The width is rounded up, or down for a max-width edge (zoom-profile.md fit), so both distances are tried.
 export function tiled(png, { width, zoom, height }) {
-  const d = dims(png), X = Math.round(width * zoom), Y = Math.round((height ?? d.height) * zoom), out = { across: false, down: false };
-  if (X + 200 <= d.width) out.across = diff(crop(png, 200, 80, 0, 0), crop(png, 200, 80, X, 0)) === 0;
+  const d = dims(png), x = (width * zoom).toFixed(2), X = Math.floor(x), Y = Math.round((height ?? d.height) * zoom), out = { across: false, down: false };
+  out.across = [X, Math.ceil(x)].some(p => p + 200 <= d.width && diff(crop(png, 200, 80, 0, 0), crop(png, 200, 80, p, 0)) === 0);
   if (Y + 80 <= d.height) out.down = diff(crop(png, X, 80, 0, 0), crop(png, X, 80, 0, Y)) === 0;
   return out;
 }
@@ -84,6 +86,7 @@ export function check(png, o = {}) {
   const lines = [], add = (ok, item, text, warn = false) => lines.push({ ok, item, text, ...(warn ? { warn } : {}) });
   const d = dims(png), kb = statSync(png).size / 1024, white = whiteRatio(png), box = contentBox(png);
   if (o.width && o.zoom) add(true, 'width', `그림 ${d.width}×${d.height}: 배율 보정 그림은 폭이 넓게 나온다. 배치 폭은 innerWidth·scrollWidth로 확인`);
+  else if (o.width && Math.abs(d.width - o.width) === 1) add(true, 'width', `그림 ${d.width}×${d.height}, 요청 ${o.width}: 1px 차이. 배율 프로필이면 폭×배율이 정수가 아니어서 생긴다(찍은 화면에서 matchMedia로 원하는 규칙이 걸렸는지 확인), 배율 100%면 폭을 다시 맞춰 찍기`, true);
   else if (o.width) add(d.width === o.width || d.width === o.width - 15, 'width', `그림 ${d.width}×${d.height}, 요청 ${o.width}${d.width === o.width - 15 ? ' (세로 스크롤바만큼 좁음: 전체 페이지 캡처면 정상)' : ''}`);
   else add(true, 'width', `그림 ${d.width}×${d.height}`);
   // Blank = one flat colour, or fewer than 500 non-white pixels (a sparse but real page, e.g. 1440×900 with a few lines, has thousands).

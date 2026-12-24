@@ -78,12 +78,25 @@ let s = ''; process.stdin.on('data', d => s += d).on('end', () => {
   const C = JSON.parse(s.match(/const C = (\\{.*?\\});\\n/s)[1]), fs = require('node:fs');
   const png = Buffer.alloc(24); png.writeUInt32BE(1440, 16); png.writeUInt32BE(900, 20); fs.writeFileSync(C.out + '/w1440.png', png);
   const v = ${JSON.stringify(vp({ width: 1440, height: 900, shot: 'w1440.png', layoutWidth: 1440, aborted: [], marks: [] }))};
-  fs.writeFileSync(C.out + '/.capture-result.json', JSON.stringify({ viewports: [{ ...v, browserZoom: 0.9, scale: Number(process.env.FAKE_SCALE) }] }));
+  fs.writeFileSync(C.out + '/.capture-result.json', JSON.stringify({ viewports: [{ ...v, browserZoom: 0.9, scale: Number(process.env.FAKE_SCALE), ...JSON.parse(process.env.FAKE_VP ?? '{}') }] }));
 });
 `, { mode: 0o755 });
-const zoomRun = scale => spawnSync('node', [join(HERE, 'capture.mjs'), 'http://127.0.0.1:9/', '--out', join(tmp, 'zoom' + scale), '--viewports', '1440x900'], { encoding: 'utf8', env: { ...process.env, UI_UX_POLISH_EGO: fakeEgo, FAKE_SCALE: String(scale) } });
+const zoomRun = (scale, fake = {}) => spawnSync('node', [join(HERE, 'capture.mjs'), 'http://127.0.0.1:9/', '--out', join(tmp, 'zoom' + scale), '--viewports', '1440x900'], { encoding: 'utf8', env: { ...process.env, UI_UX_POLISH_EGO: fakeEgo, FAKE_SCALE: String(scale), FAKE_VP: JSON.stringify(fake) } });
 const zoomOk = zoomRun(1.00000002);
 assert.ok(zoomOk.status === 0 && /browser zoom 90% .* cancelled/.test(zoomOk.stdout) && !/could not/.test(zoomOk.stdout), zoomOk.stdout + zoomOk.stderr);
+// Laid out wider than asked = max-width rules at that width do not apply: said even when innerWidth reads as asked (767 at 80% is really 767.5).
+for (const [width, layoutWidth, said] of [[767, 767, true], [1023, 1024, true], [766, 766, true], [1440, 1440, false], [390, 390, false]]) {
+  const r = zoomRun(1, { width, layoutWidth, browserZoom: Math.fround(0.8) });
+  assert.ok(r.status === 0 && r.stdout.includes(`max-width:${width}px rules do not apply`) === said, `note for ${width} at 80%: ${r.stdout}`);
+}
+// The width capture.mjs sends at each zoom: min-width rules at the asked width apply, max-width ones when asked 1px less (screen-step.md); 1440 and 390 stay exact.
+const sent = new Function('vp', 'zoom', `return ${readFileSync(join(HERE, 'capture.mjs'), 'utf8').match(/const metrics = h => \(\{ width: (.*?), height:/)[1]}`);
+for (const [zoom, want] of Object.entries({ 0.8: [312, 614, 615, 819, 820, 1152], 0.9: [351, 691, 692, 921, 922, 1296], 1.1: [429, 844, 845, 1126, 1127, 1584] })) {
+  for (const z of [Number(zoom), Math.fround(zoom)]) { // devicePixelRatio comes as a 32-bit float
+    assert.deepEqual([390, 767, 768, 1023, 1024, 1440].map(width => sent({ width }, z)), want, `widths at zoom ${z}`);
+    for (const w of [767, 1023]) assert.ok(sent({ width: w - 1 }, z) / zoom <= w, `max-width ${w} at zoom ${z}`);
+  }
+}
 const zoomOn = zoomRun(0.9);
 assert.ok(zoomOn.status === 4 && /could not be cancelled/.test(zoomOn.stdout) && /⌘0/.test(zoomOn.stdout), zoomOn.stdout + zoomOn.stderr);
 

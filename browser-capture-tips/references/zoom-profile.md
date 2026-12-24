@@ -10,10 +10,17 @@
   - **라운드 첫머리에 한 번만 재서 변수로 쓴다.** 보정(대처 2)을 건 뒤 다시 재면 `devicePixelRatio`가 1로 나오고, 그 값으로 다시 맞추면 두 번째 화면부터 확대된 그림이 나온다. 화면마다 폭을 맞추는 함수(`fit()` 등)는 처음 잰 배율 변수를 받아 쓰고, 그 안에서 다시 재지 않는다.
     ```js
     await page.goto(URL);                                         // 대상 사이트 먼저
-    await page.cdp("Emulation.clearDeviceMetricsOverride");
+    // 에뮬레이션을 풀고 재면 Retina 화면에서 화면 배율 2가 곱해진다(80%가 1.6)
+    await page.cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
     const ZOOM = await page.evaluate(() => devicePixelRatio);     // 라운드에 한 번
-    const fit = (w, h) => page.cdp("Emulation.setDeviceMetricsOverride",
-      { width: Math.round(w * ZOOM), height: Math.round(h * ZOOM), deviceScaleFactor: 1 / ZOOM, mobile: false });
+    const fit = (w, h) => page.cdp("Emulation.setDeviceMetricsOverride",   // toFixed: 0.800000011920929 같은 오차를 없앤 뒤 올린다
+      { width: Math.ceil((w * ZOOM).toFixed(2)), height: Math.round(h * ZOOM), deviceScaleFactor: 1 / ZOOM, mobile: false });
+    ```
+  - **폭은 반올림하지 않고 올린다.** 폭×배율이 정수가 아니면 배치 폭에 소수가 남는다. 80%에서 1024를 반올림하면 `innerWidth`는 1024로 보여도 실제 폭은 1023.75라 1024 이상용 규칙이 안 걸린다. **80%에서 1024를 맞추면 실제 폭은 1025, 768을 맞추면 768.75가 된다**(그림은 1025·769 폭, 2026-12-24 실측). `check-shot.mjs --width 1024`는 이 1px을 「확인」으로 낸다.
+  - **`max-width` 쪽 경계(1023·767)를 찍을 때는 `fit`의 `Math.ceil`을 `Math.floor`로 바꾼다.** 올리면 1023.75·767.5가 되어 1023·767 이하용 규칙이 안 걸리고, 내리면 1022.5·766.25로 걸린다.
+  - **경계 폭은 찍기 전에 원하는 규칙이 걸렸는지 본다**(`innerWidth`는 반올림한 값이라 못 가린다).
+    ```js
+    if (!await page.evaluate(() => matchMedia("(min-width: 1024px)").matches)) throw new Error("1024 이상용 화면이 아님");   // 찍으려는 규칙으로 바꾼다
     ```
 - **대처 0(로그인 관리자 화면에서는 실패, 넓은 표 없는 로컬·단순 화면만):** 폭은 그대로 1440, `deviceScaleFactor` 1에 `mobile: true`를 준다. 휴대폰 에뮬레이션은 사이트 배율을 1로 덮어쓴다(Chromium `dev_tools_emulator.cc`의 `EnableMobileEmulation()`이 `SetZoomFactorOverride(1)`을 부른다).
   ```js
@@ -40,7 +47,7 @@
   - **모든 폭(1440 포함)에서 타일 그림을 확인한다.** 보정 뒤 CDP `Page.captureScreenshot`(`fromSurface`)이 화면을 (폭×배율) 간격으로 가로·세로 되풀이한 타일 그림을 냈다. 800·1024에서 먼저 보고됐고(2026-12-19), 90% 프로필 1440 폭에서 창 높이를 문서 높이로 키워 찍을 때도 같은 라운드의 화면 몇 개만 섞여 나왔다(2026-12-20 스킬 피드백 보고 기준). 찍을 때마다 확인한다: 가로는 왼쪽 영역과 (폭×배율) 지점 영역, 세로는 위 80행과 (높이×배율) 지점 80행을 비교해 같으면 타일 그림이다.
     ```sh
     Z=0.9; W=1440; H=$(sips -g pixelHeight shot.png | awk '/pixelHeight/{print $2}')   # H는 찍을 때 준 높이(그림 높이가 더 크면 그 값)
-    X=$(printf %.0f "$(echo "$W*$Z" | bc)"); Y=$(printf %.0f "$(echo "$H*$Z" | bc)")
+    X=$(awk "BEGIN{print int($W*$Z+0.99)}"); Y=$(printf %.0f "$(echo "$H*$Z" | bc)")   # 폭을 내려(Math.floor) 찍었으면 +0.99를 +0.01로
     magick shot.png -crop 200x80+0+0 +repage a.png; magick shot.png -crop 200x80+${X}+0 +repage b.png
     magick compare -metric AE a.png b.png null: 2>&1   # 0이면 가로 타일
     magick shot.png -crop ${X}x80+0+0 +repage c.png; magick shot.png -crop ${X}x80+0+${Y} +repage d.png
