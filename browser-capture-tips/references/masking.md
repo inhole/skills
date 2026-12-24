@@ -1,16 +1,18 @@
 # 개인정보 가림 세부
 
-`SKILL.md` 6절에서 이어진다. 운영·실데이터 화면을 찍을 때 `scripts/mask.js`를 쓰는 코드와 규칙이다. `fs`·`SK`는 `SKILL.md` 2절 코드의 것이다.
+`SKILL.md` 6절에서 이어진다. 운영·실데이터 화면을 찍을 때 `scripts/mask.js`를 쓰는 코드와 규칙이다. `fs`·`SK`·`here`(주소 확인)는 `SKILL.md` 2절 코드의 것이다.
 
 ```js
 const MASK = fs.readFileSync(`${SK}/mask.js`, "utf8");
 const SELECTORS = [".member-card", "[role=dialog] p"];                      // 표 밖에서 사람이 나오는 상자: 화면을 보고 정한다
 const KEEP = ["공개", "비공개", "숨기기", String.raw`/\d{4}-\d{2}-\d{2}/`];   // 표와 그 상자 안에 남길 문구: 상태·날짜·단추
 for (const s of ["tbody td", ...SELECTORS]) await page.waitForSelector(s, { timeout: 10000 });   // 늦게 오는 데이터를 기다린다. 화면에 표가 없으면 "tbody td"를 뺀다
+await here();   // 기대한 주소가 아니면 멈춘다
 const first = await page.evaluate(`(${MASK})(${JSON.stringify(SELECTORS)}, ${JSON.stringify(KEEP)})`);
 console.log(first);   // { masked, left, missing, frames }: masked가 화면에서 센 것보다 적으면 멈추고 화면을 본다
 if (first.left || first.missing.length) throw new Error(`못 가렸다: ${JSON.stringify(first)}`);
 await page.screenshot({ path: "/abs/shot.png" });   // 배율 100%가 아닌 프로필이면 CDP로 찍는다(zoom-profile.md 대처 2)
+await here();   // 찍은 직후 한 번 더: 다르면 그림을 지우고 멈춘다
 const after = await page.evaluate(`(${MASK})()`).catch(e => ({ error: e.message }));   // 같은 SELECTORS·KEEP으로 다시 본다(페이지에 기억해 둔다)
 if (after.error || after.masked || after.left || after.missing.length) { fs.rmSync("/abs/shot.png"); throw new Error(`찍을 때 가려져 있지 않았다: ${JSON.stringify(after)}`); }   // 지우고 다시 찍기
 ```

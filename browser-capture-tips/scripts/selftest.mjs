@@ -189,6 +189,12 @@ for (const [f, re, what] of [
   ['SKILL.md', /생년월일이 보이면 넣지 않는다\. `role` 없이 `div`로 만든 표는 표 밖이라/, 'mask: birth dates and div tables'],
   ['SKILL.md', /대처 2로 맞춰 찍은 그림이 요청 폭보다 넓으면/, 'crop only a picture shot with the zoom fix'],
   ['references/masking.md', /if \(after\.error \|\| after\.masked \|\| after\.left \|\| after\.missing\.length\) \{ fs\.rmSync/, 'mask: the code deletes the picture on any of the four'],
+  ['SKILL.md', /await here\(\);[^\n]*\nawait page\.screenshot\([^\n]*\nawait here\(\);/, 'address checked before and right after the shot'],
+  ['references/masking.md', /await here\(\);[^\n]*\nconst first[\s\S]*await page\.screenshot\([^\n]*\nawait here\(\);/, 'address checked before masking and right after the shot'],
+  ['references/long-capture.md', /두 번째도 실패하면 수치 재기\([^)]*\)와 찍기를 나눠 다시 찍고/, 'capture stalls: measure and shoot apart'],
+  ['references/interaction-pitfalls.md', /\*\*로컬 주소\(`localhost`, `127\.0\.0\.1`, `\*\.localhost`\)에서만 쓴다\.\*\*/, 'cookies: cleared on local addresses only'],
+  ['references/interaction-pitfalls.md', /throw new Error\(`로컬 주소가 아니라[^\n]*\n\s*await page\.cdp\("Storage\.clearDataForOrigin"/, 'cookies: the code stops on any other address before clearing'],
+  ['references/interaction-pitfalls.md', /프로필 전체 지우기\([^)]*\)는 쓰지 않는다/, 'cookies: never the whole profile'],
   ['SKILL.md', /타일 그림은 배율을 몰라도 NG로 나온다/, 'tile check needs no zoom'],
 ]) assert.match(doc(f), re, `${f}: ${what}`);
 

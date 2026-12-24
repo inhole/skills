@@ -18,15 +18,15 @@ ego-browser 원본 스킬과 함께 읽는다. `<스킬>`은 이 폴더의 절�
 1. **폭 맞추기**: 에뮬레이션으로 맞추고 `innerWidth`를 확인한다(1절, 휴대폰 3절).
 2. **안정화**: 페이지를 연 뒤 CSS 움직임을 얼린다(2절).
 3. **동작 → 준비 확인**: 동작을 다 한 뒤 글꼴·이미지·로딩 표시·열린 창을 조건 대기한다(2절).
-4. **가리기**: 운영 데이터 화면이면 개인정보를 가린다(6절).
-5. **찍기 → 확인 → 보고**: `check-shot.mjs`로 확인하고 그림을 연 뒤 보고 한 줄을 쓴다(4절).
+4. **주소 확인 → 가리기**: 기대한 주소인지 보고(2절 `here`), 운영 데이터 화면이면 개인정보를 가린다(6절).
+5. **찍기 → 주소 다시 확인 → 확인 → 보고**: 찍은 직후 `here`를 한 번 더 부른다. 로그인 직후 첫 이동은 앱이 준비 확인 뒤에 옛 화면으로 되돌릴 수 있고, 이때는 찍은 직후에만 드러난다. 다르면 그림을 지우고 페이지를 다시 열어 찍고, 또 다르면 멈춰 알린다. 맞으면 `check-shot.mjs`로 확인하고 그림을 연 뒤 보고 한 줄을 쓴다(4절).
 
 | 이럴 때 | 볼 곳 |
 |---|---|
 | `devicePixelRatio`가 1 아님, 그림이 1600·1800·2250 폭(오른쪽·아래가 빔), 타일 그림 | `references/zoom-profile.md` |
 | 휴대폰 폭이 다음 라운드에서 데스크톱 폭으로 찍힘, 배율 프로필에서 누른 곳이 어긋남(모든 폭) | 3절 |
 | 긴 페이지·16384px 넘음·fullPage 반복·시간 초과(움직임 없는 화면, 꺼진 화면 포함), 앱 셸, `PageUnresponsiveError`(다이얼로그 연 뒤 포함), 라운드가 호출 도구 시간 제한(600초 등)에 걸림 | `references/long-capture.md` |
-| 선택 칸이 안 열림, time 입력, 작업 공간 이름, 터치 탭 | `references/interaction-pitfalls.md` |
+| 선택 칸이 안 열림, time 입력, 작업 공간 이름, 터치 탭, 로그아웃 상태 만들기(로컬 주소만) | `references/interaction-pitfalls.md` |
 | 빈 그림·흰 그림·위 일부만 그려짐, iframe만 흰 사각형 | 2절·4절, `references/zoom-profile.md` 「raw CDP」 |
 | 운영 화면의 이름·전화·이메일, 다른 출처 iframe | 6절, `references/masking.md` |
 | 시계·캐러셀·자동 넘김 띠·쿠키 배너로 전후가 달라지거나 두 장이 섞여 찍힘 | `references/dynamic-content.md` |
@@ -56,7 +56,10 @@ await page.waitForSelector("[role=dialog]");              // 연 요소가 나�
 await page.evaluate(`window.__captureReady = ${READY}`);
 await page.waitForFunction(() => window.__captureReady().ready, undefined, { timeout: 10000 }).catch(() => {});
 const r = await page.evaluate(() => window.__captureReady());   // r.waiting·r.broken은 보고 「못 함」에, r.frames는 4절 --frames에
+const here = async () => { const p = await page.evaluate(() => location.pathname); if (p !== "/orders") { fs.rmSync("/abs/shot.png", { force: true }); throw new Error(`기대한 주소가 아니다: ${p}`); } };   // "/orders"는 찍으려는 화면의 경로를 직접 적는다(지금 주소를 읽어 넣지 않는다)
+await here();                                             // 가리기 앞
 await page.screenshot({ path: "/abs/shot.png" });          // 배율 프로필이면 CDP로 찍는다: references/zoom-profile.md 대처 2
+await here();                                             // 찍은 직후
 ```
 
 - `freeze.js`는 CSS 애니메이션·전환·커서·스크롤바를 끈다. JS 애니메이션은 못 끄니 준비 확인도 한다. 움직임 자체를 보이는 캡처는 얼리지 않는다.
@@ -95,7 +98,7 @@ NG면 원인을 고쳐 다시 찍는다(폭 → 1·3절, 빈 그림 → 대상�
 
 ## 5. 조작 함정
 
-Radix 선택 칸·탭(`pointerdown` 뒤 `click`), 실패 뒤 같은 이름 `createTaskSpace`, React time 입력 `fill`, 휴대폰 터치 탭은 `references/interaction-pitfalls.md`.
+Radix 선택 칸·탭(`pointerdown` 뒤 `click`), 실패 뒤 같은 이름 `createTaskSpace`, React time 입력 `fill`, 휴대폰 터치 탭, 로컬 주소의 로그아웃 상태 만들기는 `references/interaction-pitfalls.md`.
 
 - **DOM을 고친 뒤 React 동작(클릭 등)을 이어 하면 창이 멈춘다.** 동작 전부 → DOM 고치기(시안 수정·6절 가림) → 바로 캡처.
 - **긴 라운드 스크립트는 표준 입력으로 넘긴다**: `ego-browser nodejs < round.js`. 파일 경로를 인자로 주면 `SyntaxError(Invalid regular expression flags)`가 났다.
