@@ -26,7 +26,7 @@ ego-browser 원본 스킬과 함께 읽는다. `<스킬>`은 이 폴더의 절�
 | `devicePixelRatio`가 1 아님, 그림이 1600·1800·2250 폭(오른쪽·아래가 빔), 타일 그림 | `references/zoom-profile.md` |
 | 휴대폰 폭이 다음 라운드에서 데스크톱 폭으로 찍힘, 배율 프로필에서 누른 곳이 어긋남(모든 폭) | 3절 |
 | 긴 페이지·16384px 넘음·fullPage 반복·시간 초과(움직임 없는 화면, 꺼진 화면 포함), 앱 셸, `PageUnresponsiveError`(다이얼로그 연 뒤 포함), 라운드가 호출 도구 시간 제한(600초 등)에 걸림 | `references/long-capture.md` |
-| 선택 칸이 안 열림, time 입력, 작업 공간 이름, 터치 탭, 로그아웃 상태 만들기(로컬 주소만) | `references/interaction-pitfalls.md` |
+| 선택 칸이 안 열림, time 입력, 작업 공간 이름, 터치 탭, `focus()` 사건이 안 옴, 로그아웃 상태 만들기(로컬 주소만) | `references/interaction-pitfalls.md` |
 | 빈 그림·흰 그림·위 일부만 그려짐, iframe만 흰 사각형 | 2절·4절, `references/zoom-profile.md` 「raw CDP」 |
 | 운영 화면의 이름·전화·이메일, 다른 출처 iframe | 6절, `references/masking.md` |
 | 시계·캐러셀·자동 넘김 띠·쿠키 배너로 전후가 달라지거나 두 장이 섞여 찍힘 | `references/dynamic-content.md` |
@@ -98,7 +98,7 @@ NG면 원인을 고쳐 다시 찍는다(폭 → 1·3절, 빈 그림 → 대상�
 
 ## 5. 조작 함정
 
-Radix 선택 칸·탭(`pointerdown` 뒤 `click`), 실패 뒤 같은 이름 `createTaskSpace`, React time 입력 `fill`, 휴대폰 터치 탭, 로컬 주소의 로그아웃 상태 만들기는 `references/interaction-pitfalls.md`.
+Radix 선택 칸·탭(`pointerdown` 뒤 `click`), 실패 뒤 같은 이름 `createTaskSpace`, React time 입력 `fill`, 휴대폰 터치 탭, 창에 초점이 없을 때의 `focus()`, 로컬 주소의 로그아웃 상태 만들기는 `references/interaction-pitfalls.md`.
 
 - **DOM을 고친 뒤 React 동작(클릭 등)을 이어 하면 창이 멈춘다.** 동작 전부 → DOM 고치기(시안 수정·6절 가림) → 바로 캡처.
 - **긴 라운드 스크립트는 표준 입력으로 넘긴다**: `ego-browser nodejs < round.js`. 파일 경로를 인자로 주면 `SyntaxError(Invalid regular expression flags)`가 났다.

@@ -44,6 +44,23 @@
     await page.cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     const hit = await page.evaluate(() => window.__hit);           // "ok"가 아니면 엉뚱한 요소, undefined면 iframe 안: 멈추고 좌표를 다시 잰다
     ```
+- **창에 초점이 없으면 `element.focus()`를 불러도 `focus`·`focusin` 사건이 오지 않는다.** 「초점이 가면 멈춤」 같은 동작이 멀쩡해도 고장으로 보인다. `document.activeElement`는 바뀌므로 그것만 보고 초점이 갔다고 판단하지 않는다. 초점 동작을 시험하기 전에 초점 에뮬레이션을 켜고, 끝나면 끈다. 사용자의 창을 앞으로 가져올 필요가 없다.
+  ```js
+  await page.cdp("Emulation.setFocusEmulationEnabled", { enabled: true });
+  try {
+    // 초점 시험: document.hasFocus()가 true인지 먼저 본다
+  } finally {
+    await page.cdp("Emulation.setFocusEmulationEnabled", { enabled: false });
+  }
+  ```
+  - 2026-12-25 실측(ego 창이 맨 앞이 아닐 때, 로컬 시험 페이지의 단추, 두 번 같은 결과):
+
+    | | `focus`·`focusin` | `document.hasFocus()` | `activeElement` | `:focus` 규칙 | `:focus-within` |
+    |---|---|---|---|---|---|
+    | 켜기 전 | 안 옴 | `false` | 그 단추 | 안 걸림 | 걸림 |
+    | 켠 뒤 | 옴 | `true` | 그 단추 | 걸림 | 걸림 |
+    | 끈 뒤 | 안 옴 | `false` | 그 단추 | 안 걸림 | 걸림 |
+  - 켜고 끄는 순간 페이지의 `window`에도 `focus`·`blur` 사건이 온다. 창 초점에 반응하는 화면이면 그 영향을 함께 본다.
 - **로그아웃 상태는 로컬 주소의 쿠키만 지워서 만든다.** ego에서는 쿠키 읽기(`Network.getCookies`)가 막혀 있지만, 그 주소의 쿠키는 이름을 몰라도 지울 수 있고 스크립트가 못 읽는 `HttpOnly` 쿠키도 지워진다(2026-12-24 가짜 로컬 주소 실측).
   - **로컬 주소(`localhost`, `127.0.0.1`, `*.localhost`)에서만 쓴다.** 작업 공간은 사용자가 로그인해 둔 프로필의 쿠키를 함께 쓰므로, 운영·개발 서버 주소에서 지우면 사용자가 로그아웃된다. 그런 주소의 로그아웃 화면이 필요하면 지우지 말고 사용자에게 묻는다.
   - **프로필 전체 지우기(`Network.clearBrowserCookies`, `Storage.clearCookies`)는 쓰지 않는다.** 모든 사이트에서 로그아웃되고 되돌릴 수 없다(ego-browser 원본 `clearing-state.md`).
