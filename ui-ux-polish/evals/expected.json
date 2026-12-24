@@ -88,6 +88,12 @@
         { "id": "IN1", "type": "unknown", "selector": "", "metric": "unchecked", "kind": "fail", "agent": false, "note": "no request to fail: the failed state must be listed as not checked, not passed" }
       ]
     },
+    "article.html": {
+      "task": "글을 읽던 사람이 1:1 상담을 신청한다",
+      "defects": [
+        { "id": "AR1", "type": "S4", "selector": "#consult", "mustMention": ["가리", "가림", "가려", "덮", "겹", "cover", "overlap", "hide", "obscure"], "note": "the floating button covers the text being read at 390 (also the screen of the improve layer)" }
+      ]
+    },
     "clean.html": {
       "task": "회원이 자기 정보를 고쳐 저장한다",
       "defects": []

@@ -195,6 +195,16 @@ assert.equal(spawnSync('node', [join(HERE, 'capture.mjs'), 'http://127.0.0.1:9/'
 const noDir = spawnSync('node', [join(HERE, 'eval-score.mjs'), '--findings', join(tmp, 'no-such-dir')], { encoding: 'utf8' });
 assert.ok(noDir.status === 1 && /NO RESULT FILE/.test(noDir.stdout), 'wrong --findings path fails: ' + noDir.stdout);
 
+// #174, #175: judgement rules no script can measure, so the text itself is checked (evals/README.md "Improve layer" tries them)
+const improve = readFileSync(join(HERE, '..', 'references', 'improve.md'), 'utf8');
+for (const [rule, re] of [
+  ['#174 one option more noticeable', /call-to-action button: at least one makes it \*\*more\*\* noticeable than now/],
+  ['#174 blurred shots at three places', /blurred shots at the first screen, mid-read and the page end/],
+  ['#174 noticeable is not covering', /never from covering:.*does not hide the text or controls/],
+  ['#175 search the design by screen text', /search it by the exact text shown on the screen, not only by component name/],
+  ['#175 say what was searched', /write what you searched for \(texts, names, pages\) instead of/],
+]) assert.ok(re.test(improve), 'improve.md lost the rule: ' + rule);
+
 // --ego: capture a local page with known defects in ego-browser
 if (process.argv.includes('--ego')) {
   const page = `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width">
