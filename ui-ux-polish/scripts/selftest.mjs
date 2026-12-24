@@ -168,6 +168,7 @@ for (const [fx, id, f] of [
   ['list-thumbs.html', 'LT5', { selector: 'tr.item', problem: 'Rows cannot be reached by tabbing; onclick only' }],
   ['wizard.html', 'WZ6', { selector: '#btn-process', problem: '처리 has no click handlers attached' }],
   ['list-thumbs.html', 'LT8', { selector: '.view', problem: '보기 buttons have identical names; aria-labels needed' }],
+  ...['본문을 가린다', '글을 가립니다', 'text is obscured by the button', 'overlapping the text', 'text hidden behind it'].map(problem => ['article.html', 'AR1', { selector: '#consult', problem }]),
   ['form-signup.html', 'FS8', { selector: '#signup', problem: 'Submit refreshes the page; entered data disappears' }],
 ]) {
   const r = scoreFindings(only(fx), { [fx]: { findings: [{ id: 'F1', verdict: 'confirmed', ...f }] } });

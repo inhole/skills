@@ -91,7 +91,7 @@
     "article.html": {
       "task": "글을 읽던 사람이 1:1 상담을 신청한다",
       "defects": [
-        { "id": "AR1", "type": "S4", "selector": "#consult", "mustMention": ["가리", "가림", "가려", "덮", "겹", "cover", "overlap", "hide", "obscure"], "note": "the floating button covers the text being read at 390 (also the screen of the improve layer)" }
+        { "id": "AR1", "type": "S4", "selector": "#consult", "mustMention": ["가리", "가림", "가려", "가린", "가립", "덮", "겹", "cover", "overlap", "overlapping", "hide", "hides", "hidden", "hiding", "obscure", "obscures", "obscured", "obscuring"], "note": "the floating button covers the text being read at 390 (also the screen of the improve layer)" }
       ]
     },
     "clean.html": {
