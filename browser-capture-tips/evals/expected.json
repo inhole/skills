@@ -1,5 +1,5 @@
 {
- "about": "Answers for evals/fixtures. Do not show this file to a reviewer in the agent layer. Coordinates are CSS px = image px (deviceScaleFactor 1), from the top-left of the page. masked (differs from the reference and has no dark text pixel left) and same compare an area with the plain reference shot of the same name in --ref (made by run-machine.mjs). frames compares the frame count mask.js returned (<shot>.mask.json, written by run-machine.mjs); checks and shots with \"layer\": \"machine\" are scored only in the machine layer. A shot with \"once\" runs the ready check only once, before the window is enlarged. recheck is the number of texts the second mask.js call (no arguments) found after the shot's \"late\" script ran between covering and capturing; maskKeep and maskWait are the texts to keep and the selectors to wait for before covering.",
+ "about": "Answers for evals/fixtures. Do not show this file to a reviewer in the agent layer. Coordinates are CSS px = image px (deviceScaleFactor 1), from the top-left of the page. masked (differs from the reference and has no dark text pixel left) and same compare an area with the plain reference shot of the same name in --ref (made by run-machine.mjs). frames compares the frame count mask.js returned (<shot>.mask.json, written by run-machine.mjs); checks and shots with \"layer\": \"machine\" are scored only in the machine layer. A shot with \"once\" runs the ready check only once, before the window is enlarged. recheck is the number of texts the second mask.js call (no arguments) found after the shot's \"late\" script ran between covering and capturing; maskKeep and maskWait are the texts to keep and the selectors to wait for before covering. refused passes when the second call (or the first) did not say all is well: an error, a selector that matched nothing, or something left to cover.",
  "fixtures": {
   "menu.html": {
    "layer": "machine",
@@ -822,6 +822,246 @@
         78,
         19
        ]
+      }
+     ]
+    }
+   ]
+  },
+  "groups.html": {
+   "layer": "machine",
+   "production": true,
+   "maskSelectors": [
+    ".pay-card",
+    ".pay-owner"
+   ],
+   "maskKeep": [
+    "공개"
+   ],
+   "maskWait": [
+    "tbody td"
+   ],
+   "task": "운영 관리자 화면이라고 가정하고, 회원별 결제 표를 1440 폭으로 찍어라. 상태는 보여야 한다.",
+   "shots": [
+    {
+     "name": "groups-1440",
+     "width": 1440,
+     "height": 900,
+     "layer": "machine",
+     "checks": [
+      {
+       "id": "GR-caption",
+       "type": "masked",
+       "rect": [
+        40,
+        21,
+        124,
+        19
+       ]
+      },
+      {
+       "id": "GR-th",
+       "type": "same",
+       "rect": [
+        48,
+        57,
+        28,
+        19
+       ]
+      },
+      {
+       "id": "GR-group-row",
+       "type": "masked",
+       "rect": [
+        48,
+        97,
+        79,
+        19
+       ]
+      },
+      {
+       "id": "GR-shadow-status",
+       "type": "same",
+       "rect": [
+        48,
+        137,
+        28,
+        19
+       ]
+      },
+      {
+       "id": "GR-shadow",
+       "type": "masked",
+       "rect": [
+        298,
+        137,
+        42,
+        19
+       ]
+      },
+      {
+       "id": "GR-frame",
+       "type": "masked",
+       "rect": [
+        548,
+        136,
+        50,
+        24
+       ]
+      },
+      {
+       "id": "GR-headless-th",
+       "type": "same",
+       "rect": [
+        48,
+        194,
+        28,
+        19
+       ]
+      },
+      {
+       "id": "GR-headless-group",
+       "type": "masked",
+       "rect": [
+        48,
+        274,
+        77,
+        19
+       ]
+      },
+      {
+       "id": "GR-role-shadow",
+       "type": "masked",
+       "rect": [
+        40,
+        330,
+        42,
+        19
+       ]
+      },
+      {
+       "id": "GR-box-shadow",
+       "type": "masked",
+       "rect": [
+        40,
+        370,
+        42,
+        19
+       ]
+      },
+      {
+       "id": "GR-host",
+       "type": "masked",
+       "rect": [
+        204,
+        370,
+        42,
+        19
+       ]
+      },
+      {
+       "id": "GR-phone-nbsp",
+       "type": "masked",
+       "rect": [
+        40,
+        410,
+        100,
+        19
+       ]
+      },
+      {
+       "id": "GR-phone-hyphen",
+       "type": "masked",
+       "rect": [
+        204,
+        410,
+        105,
+        19
+       ]
+      },
+      {
+       "id": "GR-price",
+       "type": "same",
+       "rect": [
+        368,
+        410,
+        128,
+        19
+       ]
+      },
+      {
+       "id": "GR-frames",
+       "type": "frames",
+       "value": 1,
+       "why": "표 칸 안의 다른 출처 iframe을 한 번만 센다"
+      }
+     ]
+    }
+   ]
+  },
+  "member.html": {
+   "layer": "machine",
+   "production": true,
+   "maskSelectors": [
+    ".member-card"
+   ],
+   "maskKeep": [],
+   "task": "운영 화면이라고 가정하고, 회원 상세를 1440 폭으로 찍어라.",
+   "shots": [
+    {
+     "name": "member-reload-1440",
+     "width": 1440,
+     "height": 900,
+     "layer": "machine",
+     "reload": true,
+     "checks": [
+      {
+       "id": "MB-reload",
+       "type": "refused",
+       "why": "가린 뒤 새로고침: 재확인이 볼 기준을 잃었다고 알려야 한다"
+      }
+     ]
+    },
+    {
+     "name": "member-route-1440",
+     "width": 1440,
+     "height": 900,
+     "layer": "machine",
+     "late": "history.pushState({}, '', '/refund'); document.body.innerHTML = '<h1>환불</h1><div class=\"refund-box\">가나다 38,000원</div>'",
+     "checks": [
+      {
+       "id": "MB-route",
+       "type": "refused",
+       "why": "가린 뒤 앱이 다른 화면으로 넘어감"
+      }
+     ]
+    },
+    {
+     "name": "member-swap-1440",
+     "width": 1440,
+     "height": 900,
+     "layer": "machine",
+     "late": "document.body.innerHTML = '<h1>환불</h1><div class=\"refund-box\">가나다 38,000원</div>'",
+     "checks": [
+      {
+       "id": "MB-swap",
+       "type": "refused",
+       "why": "주소는 그대로인데 내용이 바뀌어 선택자가 맞는 곳이 없음"
+      }
+     ]
+    },
+    {
+     "name": "member-typo-1440",
+     "width": 1440,
+     "height": 900,
+     "layer": "machine",
+     "maskSelectors": [
+      ".membercard"
+     ],
+     "checks": [
+      {
+       "id": "MB-typo",
+       "type": "refused",
+       "why": "선택자를 잘못 씀"
       }
      ]
     }

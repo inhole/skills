@@ -44,6 +44,12 @@ export function grade(c, png, ref) {
       if (!existsSync(f)) return { pass: false, got: 'no mask result' };
       const n = JSON.parse(readFileSync(f, 'utf8')).after?.masked; return { pass: n === c.value, got: `recheck ${n}` };
     }
+    case 'refused': { // the mask must say the picture cannot be trusted (the page was reloaded or changed, a selector is wrong)
+      const f = png.replace(/\.png$/, '.mask.json');
+      if (!existsSync(f)) return { pass: false, got: 'no mask result' };
+      const m = JSON.parse(readFileSync(f, 'utf8')), bad = r => !!(r?.error || r?.masked || r?.left || r?.missing?.length);
+      return { pass: bad(m.after) || !!m.missing?.length, got: `recheck ${JSON.stringify(m.after)}` };
+    }
     default: throw new Error(`unknown check type ${c.type}`);
   }
 }

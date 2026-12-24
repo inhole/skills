@@ -63,7 +63,10 @@ export function repeats(png, band, { turned = false, minEdges = 8 } = {}) {
     if (n < Math.max(80, p / 10)) break;
     // The piece must hold an edge (blank against blank proves nothing); that row goes first, almost every distance fails there. A few edges only
     // (a bar, a box) can match by chance unless it is the window height itself. Exact pixels: a pale gradient is within any tolerance of itself.
-    if (edges[0] < n && exact(edges[0], edges[0] + p) && (p === band || edges.filter(i => i < n).length >= minEdges) && rows(n, i => exact(i, i + p))) return p;
+    if (!(edges[0] < n && exact(edges[0], edges[0] + p) && (p === band || edges.filter(i => i < n).length >= minEdges) && rows(n, i => exact(i, i + p)))) continue;
+    // The piece itself a pattern over and over (dots, a grid, a calendar with something else only in the middle) proves nothing either.
+    let pattern = false; for (let q = 1; q <= n / 2 && !pattern; q++) pattern = rows(n - q, i => exact(i, i + q));
+    if (!pattern) return p;
   }
   return 0;
 }
@@ -92,7 +95,7 @@ export function check(png, o = {}) {
   const long = Math.max(d.width, d.height);
   if (long > 2576) add(true, 'open', `긴 변 ${long}px: 줄여 보이므로 잘라서 연다 (magick <png> -crop ${d.width}x2000 +repage part-%02d.png)${long > 8000 ? ', 통째로는 열지 않는다(8000px 넘음)' : ''}${long > 16384 ? '. 16384px 넘는 캡처는 반복·깨짐이 날 수 있어 나눠 찍기' : ''}`, true);
   const any = tiledAnyZoom(png), t = o.zoom ? tiled(png, o) : {}, sides = [t.across && '가로', t.down && '세로'].filter(Boolean).join('·');
-  add(!any && !sides, 'tile', any ? `타일 그림 (맨 위 왼쪽이 오른쪽 ${any.across}px, 아래 ${any.down}px에서 되풀이): 다시 찍거나 왼쪽 위 ${any.across}×${any.down} 한 칸만 잘라 키우기` : sides ? `타일 그림 (${sides}): 왼쪽 위 한 칸만 잘라 키우기` : '타일 아님');
+  add(!any && !sides, 'tile', any ? `타일 그림 (맨 위 왼쪽이 오른쪽 ${any.across}px, 아래 ${any.down}px에서 되풀이): 그림을 열어 화면이 정말 되풀이됐으면 다시 찍거나 왼쪽 위 ${any.across}×${any.down} 한 칸만 잘라 키우기` : sides ? `타일 그림 (${sides}): 왼쪽 위 한 칸만 잘라 키우기` : '타일 아님');
   if (o.bands) { const r = repeats(png, o.bands); add(!r, 'repeat', r ? `맨 위가 ${r}px 아래에서 반복됨: fullPage 대신 창 높이를 문서 높이로 맞춰 다시${r === o.bands ? '' : ' (창 높이와 다름: 배율 프로필이면 references/zoom-profile.md, 똑같은 카드·띠가 이어지는 화면이면 정상이니 그림을 열어 확인)'}` : '반복 조각 없음'); }
   for (const f of o.frames ?? []) {
     // Only the part inside the picture; a frame wholly outside it is not in this shot.
@@ -113,11 +116,17 @@ const isCli = process.argv[1] && realpathSync(process.argv[1]) === realpathSync(
 if (isCli) {
   const a = process.argv.slice(2), opt = n => { const i = a.indexOf(n); return i < 0 ? undefined : a[i + 1]; };
   const num = n => (opt(n) === undefined ? undefined : Number(opt(n)));
+  const VALUED = ['--width', '--zoom', '--height', '--bands', '--same', '--frames'], stop = m => { console.error(`check-shot: ${m}`); process.exit(2); };
+  const unknown = a.filter(x => x.startsWith('--') && ![...VALUED, '--json'].includes(x)), empty = VALUED.filter(n => a.includes(n) && (!opt(n) || opt(n).startsWith('--')));
+  if (unknown.length) stop(`unknown argument ${unknown.join(', ')} (known: ${VALUED.join(' ')} --json, the value after a space)`);
+  if (empty.length) stop(`${empty.join(', ')} needs a value`);
+  const wrong = ['--width', '--zoom', '--height', '--bands'].filter(n => a.includes(n) && !(num(n) > 0));
+  if (wrong.length) stop(`${wrong.join(', ')} needs a number above 0`);
+  if (a.includes('--zoom') && !a.includes('--width')) stop('--zoom needs --width too (the asked width, e.g. --width 1440 --zoom 0.9 --height 900)');
+  if (a.includes('--height') && !a.includes('--zoom')) stop('--height is only used with --zoom');
+  if (num('--zoom') < 0.25 || num('--zoom') > 5) stop('--zoom is a ratio from 0.25 to 5 (80% is 0.8)');
   const frames = opt('--frames')?.split(' ').filter(Boolean).map(r => r.split(',').map(Number));
   if (frames?.some(r => r.length !== 4 || !r.every(Number.isFinite)) || (frames && opt('--zoom'))) { console.error('check-shot: --frames takes "x,y,w,h x,y,w,h" and not --zoom'); process.exit(2); }
-  const wrong = ['--width', '--zoom', '--height', '--bands'].filter(n => a.includes(n) && !(num(n) > 0));
-  if (wrong.length) { console.error(`check-shot: ${wrong.join(', ')} needs a number above 0`); process.exit(2); }
-  if (a.includes('--zoom') && !a.includes('--width')) { console.error('check-shot: --zoom needs --width too (the asked width, e.g. --width 1440 --zoom 0.9 --height 900)'); process.exit(2); }
   const files = a.filter((x, i) => !x.startsWith('--') && !(i > 0 && a[i - 1].startsWith('--') && a[i - 1] !== '--json'));
   if (!files.length) { console.error('usage: node check-shot.mjs <png...> [--width 1440] [--zoom 0.9 --height 900] [--bands 844] [--same <png>] [--frames "x,y,w,h …"] [--json]'); process.exit(2); }
   let bad = 0; const all = {};

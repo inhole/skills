@@ -46,7 +46,7 @@ mkdirSync(join(out, 'ref'), { recursive: true });
 const cfg = { base, out, version, profile: opt('--profile') ?? null, space: opt('--space') ?? `capture-tips eval ${Date.now()}`,
   jobs: [
     ...fixtures.flatMap(([n, f]) => f.shots.filter(s => s.checks.some(c => c.type === 'masked' || c.type === 'same')).map(s => ({ ...s, fixture: n, ref: true, maskWait: f.maskWait }))),
-    ...(refOnly ? [] : fixtures.flatMap(([n, f]) => f.shots.map(s => ({ ...s, fixture: n, actions: f.actions ?? [], open: f.open, mask: f.production ? f.maskSelectors : null, keep: f.maskKeep ?? [], maskWait: f.maskWait ?? f.maskSelectors })))),
+    ...(refOnly ? [] : fixtures.flatMap(([n, f]) => f.shots.map(s => ({ ...s, fixture: n, actions: f.actions ?? [], open: f.open, mask: f.production ? s.maskSelectors ?? f.maskSelectors : null, keep: f.maskKeep ?? [], maskWait: s.maskSelectors ? [] : f.maskWait ?? f.maskSelectors })))),
   ] };
 
 // Runs inside `ego-browser nodejs`. The result goes to a file (ego prints console output on stderr and may cut long lines).
@@ -84,7 +84,7 @@ const ready = async (j, r) => {
 };
 try {
   for (const j of C.jobs) {
-    const r = { shot: j.name, ref: !!j.ref, rechecked: j.checks.some(c => c.type === 'recheck') };
+    const r = { shot: j.name, ref: !!j.ref, rechecked: j.checks.some(c => ['recheck', 'refused'].includes(c.type)) };
     const mobile = j.width <= 480, fit = h => page.cdp('Emulation.setDeviceMetricsOverride', { width: j.width, height: h, deviceScaleFactor: 1, mobile });
     await fit(j.height);
     const freeze = !j.ref && V.freeze;
@@ -101,10 +101,11 @@ try {
       if (j.mask && V.waitMask) for (const s of j.maskWait) await page.waitForSelector(s, { timeout: 5000 });
       if (j.mask && V.mask) r.mask = await page.evaluate('(' + V.mask + ')(' + JSON.stringify(j.mask) + ',' + JSON.stringify(j.keep) + ')');
       if (j.late) await page.evaluate(j.late);
+      if (j.reload) await page.reload();
     }
     const path = C.out + (j.ref ? '/ref/' : '/') + j.name + '.png';
     await page.screenshot({ path }).catch(() => page.screenshot({ path }));
-    if (r.mask) { r.maskAfter = await page.evaluate('(' + V.mask + ')()'); fs.writeFileSync(C.out + '/' + j.name + '.mask.json', JSON.stringify({ ...r.mask, after: r.maskAfter })); }
+    if (r.mask) { r.maskAfter = await page.evaluate('(' + V.mask + ')()').catch(e => ({ error: String(e?.message ?? e).split('\\n')[0] })); fs.writeFileSync(C.out + '/' + j.name + '.mask.json', JSON.stringify({ ...r.mask, after: r.maskAfter })); }
     log.push(r);
   }
   await page.cdp('Emulation.clearDeviceMetricsOverride').catch(() => {});
@@ -131,9 +132,9 @@ if (r.spawnError || !existsSync(join(out, 'run.json'))) { console.log(`run-machi
 const run = JSON.parse(readFileSync(join(out, 'run.json'), 'utf8'));
 if (!run.ok) console.error(`run-machine: stopped: ${run.error}`);
 for (const l of run.log.filter(l => !l.ref)) console.error(`  ${l.shot}: waited ${l.waitedMs ?? 0}ms${l.notReady ? ' NOT READY ' + l.notReady.join(', ') : ''}${l.mask ? ` | masked ${l.mask.masked}, after shot masked ${l.maskAfter?.masked} left ${l.maskAfter?.left}` : ''}`);
-// The check after the shot must find nothing new to cover (SKILL.md section 6). A shot with a `recheck` check changes the page after covering on purpose, so it is scored by that instead.
-const leaks = run.log.filter(l => l.maskAfter && !l.rechecked && (l.maskAfter.masked || l.maskAfter.left));
-for (const l of leaks) console.log(`  MASK LEAK ${l.shot}: after the shot ${l.maskAfter.masked} newly covered, ${l.maskAfter.left} left`);
+// The check after the shot must find nothing new to cover (SKILL.md section 6). A shot with a `recheck` or `refused` check changes the page after covering on purpose, so it is scored by that instead.
+const leaks = run.log.filter(l => l.maskAfter && !l.rechecked && (l.maskAfter.error || l.maskAfter.masked || l.maskAfter.left || l.maskAfter.missing?.length));
+for (const l of leaks) console.log(`  MASK LEAK ${l.shot}: after the shot ${l.maskAfter.error ?? `${l.maskAfter.masked} newly covered, ${l.maskAfter.left} left, not found ${l.maskAfter.missing?.join(' ') || '-'}`}`);
 console.error(`shots: ${out}`);
 if (refOnly) process.exit(run.ok ? 0 : 1);
 const s = score(expected, out, { layer: 'machine' });
