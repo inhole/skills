@@ -47,7 +47,7 @@
   - **모든 폭(1440 포함)에서 타일 그림을 확인한다.** 보정 뒤 CDP `Page.captureScreenshot`(`fromSurface`)이 화면을 (폭×배율) 간격으로 가로·세로 되풀이한 타일 그림을 냈다. 800·1024에서 먼저 보고됐고(2026-12-19), 90% 프로필 1440 폭에서 창 높이를 문서 높이로 키워 찍을 때도 같은 라운드의 화면 몇 개만 섞여 나왔다(2026-12-20 스킬 피드백 보고 기준). 찍을 때마다 확인한다: 가로는 왼쪽 영역과 (폭×배율) 지점 영역, 세로는 위 80행과 (높이×배율) 지점 80행을 비교해 같으면 타일 그림이다.
     ```sh
     Z=0.9; W=1440; H=$(sips -g pixelHeight shot.png | awk '/pixelHeight/{print $2}')   # H는 찍을 때 준 높이(그림 높이가 더 크면 그 값)
-    X=$(awk "BEGIN{print int($W*$Z+0.99)}"); Y=$(printf %.0f "$(echo "$H*$Z" | bc)")
+    X=$(awk "BEGIN{print int($W*$Z+0.99)}"); Y=$(printf %.0f "$(echo "$H*$Z" | bc)")   # 폭을 내려(Math.floor) 찍었으면 +0.99를 +0.01로
     magick shot.png -crop 200x80+0+0 +repage a.png; magick shot.png -crop 200x80+${X}+0 +repage b.png
     magick compare -metric AE a.png b.png null: 2>&1   # 0이면 가로 타일
     magick shot.png -crop ${X}x80+0+0 +repage c.png; magick shot.png -crop ${X}x80+0+${Y} +repage d.png

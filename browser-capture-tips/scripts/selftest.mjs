@@ -196,7 +196,7 @@ for (const [f, re, what] of [
   ['references/zoom-profile.md', /값을 바꾸지 않는다/, 'zoom: 1/zoom is the right device scale'],
   ['SKILL.md', /`masked`·`left`·`missing`\([^)]*\)이 하나라도 있거나 오류\([^)]*\)가 나면 그림을 지우고/, 'mask: a lost or empty comparison also deletes the picture'],
   ['SKILL.md', /생년월일이 보이면 넣지 않는다\. `role` 없이 `div`로 만든 표는 표 밖이라/, 'mask: birth dates and div tables'],
-  ['SKILL.md', /대처 2로 맞춰 찍은 그림이 요청 폭보다 넓으면/, 'crop only a picture shot with the zoom fix'],
+  ['SKILL.md', /대처 2로 맞춰 찍은 그림이 요청 폭보다 2px 이상 넓으면/, 'crop only a picture shot with the zoom fix'],
   ['references/masking.md', /if \(after\.error \|\| after\.masked \|\| after\.left \|\| after\.missing\.length\) \{ fs\.rmSync/, 'mask: the code deletes the picture on any of the four'],
   ['SKILL.md', /await here\(\);[^\n]*\nawait page\.screenshot\([^\n]*\nawait here\(\);/, 'address checked before and right after the shot'],
   ['references/masking.md', /await here\(\);[^\n]*\nconst first[\s\S]*await page\.screenshot\([^\n]*\nawait here\(\);/, 'address checked before masking and right after the shot'],
