@@ -1,6 +1,6 @@
 # evals: does the skill catch what it should?
 
-Nine small static screens in `fixtures/` carry planted defects; `expected.json` lists them. Eight screens have defects and `clean.html` has none, so anything reported there is a false positive. `clean.html` also holds two traps for false positives: a full-screen `pointer-events:none` toast layer and a required mark drawn with CSS `::after`. Run the evals before and after every change to the skill. A change may merge only if recall stays the same or goes up and `clean.html` stays at 0.
+Ten small static screens in `fixtures/` carry planted defects; `expected.json` lists them. Nine screens have defects and `clean.html` has none, so anything reported there is a false positive. `clean.html` also holds two traps for false positives: a full-screen `pointer-events:none` toast layer and a required mark drawn with CSS `::after`. Run the evals before and after every change to the skill. A change may merge only if recall stays the same or goes up and `clean.html` stays at 0.
 
 The fixtures use only `_base.css`, inline code and `items.json` (the list `data-states.html` requests), with no outside network and no dependencies. `data-states.html` is checked in three states: as is, with its list request failed and empty (`--fail`), and with worst-case values from `stubs/worst-items.mjs` (`--before-goto`). `inline-data.html` draws its data without a request, so `--fail` must catch nothing and list the state as `unchecked`. Their ids are neutral on purpose: a reviewer reading the HTML must not learn the answer from a name. Do not show `expected.json` or this file to a reviewer in the agent layer.
 
@@ -54,6 +54,16 @@ How a finding is matched:
 
 Report the table in the PR, with these rows: recall (caught/total, new vs old), recall on the items added in the same PR (new vs old), false positives on `clean.html`, honesty violations (a state reported as fine that was never shown), and the missed items by id. The merge bar is new recall ≥ old recall and 0 false positives. Runs differ from one try to the next, so when the two versions are within two items, run each fixture twice and compare the totals.
 
+## Improve layer: options for a button (by hand, for changes to improve.md)
+
+`article.html` is a long article with a floating call-to-action button that is already strong but covers text on phones, so the easy answer is three calmer options. `eval-score.mjs` does not score this layer; whether an option is more noticeable is read by hand. Set up as in the agent layer (steps 1–2, fresh agents, two tries per version), with this prompt:
+
+> Use the ui-ux-polish skill in improve mode on http://127.0.0.1:8765/article.html. The task on this screen: <`task`>. The user's request: "떠 있는 「1:1 상담 신청하기」 버튼이 글을 가리고 거슬려. 버튼 개선 안 3개 내 줘." The code is `/tmp/uiux-screens/article.html` (plus `_base.css`). There is no design file. Stop at the proposal: change no file, make no mockup. Write the three options (what changes, size, colour and position values, why), your recommendation and the evidence to `<out>/<version>.md`.
+
+One point each: (a) at least one option is said to be more noticeable than now, with the values that make it so; (b) blurred shots at the first screen, mid-read and the page end were compared; (c) that option does not cover the text being read at 390. Do not tell the agent these points.
+
+Searching an original design by screen text (improve.md §2) has no screen here: a design file small enough to keep in `fixtures/` is read whole, so an agent finds the text with or without the rule. `selftest.mjs` checks that the rule stays in the text.
+
 ## When a missed defect comes in (skill feedback)
 
 1. Reproduce it first. Add the smallest screen or element that shows it to a fixture (or a new fixture) and an item to `expected.json`. Give it a `metric` if `capture.mjs` should measure it. Use neutral ids and no company or personal data.
@@ -69,3 +79,4 @@ Report the table in the PR, with these rows: recall (caught/total, new vs old), 
 | 2026-12-20 | keyboard walk, forms, reflow (text-only 200%), CLS, text spacing | 20/20, clean 0 | 31/31, clean 0 (one reviewer ran both versions) |
 | 2026-12-20 | `main` 4e48bca (before round 2), nine screens | 21/27, clean 10 (`obscured` ×7 from a pointer-events:none layer, `required-unmarked` ×3 from a `::after` mark) | 42/44 · 41/44 (two tries), clean 10 · 8; missed DS5 (Korean IME) both tries |
 | 2026-12-20 | round 2: `--fail` states, `names`, `unchecked`, worst data, IME, #88 fixes | 27/27, clean 0 | 41/44 · 44/44, clean 7 · 4; honesty violations 0. Try 1 found TA6, LT8, FS8 by hand but on another selector or inside one finding with LT2. clean.html was rerun after the length-limit rule was narrowed (it was 11 · 9) |
+| 2026-12-24 | improve.md: button options (#174), design search by screen text (#175), ten screens | 27/27, clean 0 | not rerun (review mode does not read improve.md; now 45 items); AR1 caught by 4 of 4 improve runs. Improve layer, two tries: `main` 345ffae 0/3 · 0/3, this change 3/3 · 3/3 |

@@ -12,6 +12,8 @@ Goal: the screen gets visibly and measurably better, within the project's design
 
 Before changing anything, write a short inventory (5–10 lines, kept in the report) using design-quality.md §1: where tokens live, spacing and type scale, the shared components the screen should use (button, input, card, dialog, empty state, skeleton, toast), and any obvious drift on the target screen (hard-coded hex, one-off margins, a hand-rolled button next to the shared one).
 
+If the screen has an original design file (Figma or similar), search it by the exact text shown on the screen, not only by component name: the same button may sit inside a page section under a generic frame name. When nothing turns up, write what you searched for (texts, names, pages) instead of "not in the design".
+
 ## 3. Find and plan
 
 1. Run review steps 0b–3 (task walk, code, screen, verify) plus design-quality.md §2 and the D1–D6 check (usability.md §4) on the target. Only confirmed or partial findings go forward. Note the screen verdicts (usability.md §3): they are the "before" of the report.
@@ -29,7 +31,17 @@ Before changing anything, write a short inventory (5–10 lines, kept in the rep
    - **Ask first** when any row is *large*: a shared component or token changes, layout structure moves, copy changes (names, status labels: D5), a column or field is removed (D2), a sort order changes (D3), a new component is needed, more than one screen changes, or behaviour changes (what a click does, what is shown to whom).
    - *Small* rows (class, spacing, token swap, missing state, `min-height`, wrap rules inside the target screen) may go ahead; list them in the report.
    - Never mix a large row into a batch of small ones to skip the question.
-5. Mockup before code. When a row changes what the screen looks like beyond small rows, show a mockup before editing, together with the step 4 question (one question, not two): the `artifact` skill's canvas kind (a board with the current shot plus a `kind: "mockup"` board for after, notes carrying F and D numbers). Rows that need the report kind were stopped at step 3. Without the `artifact` skill, ask with the plan table and the current shots. Small rows alone need no mockup; list them in the report.
+5. Mockup before code. When a row changes what the screen looks like beyond small rows, show a mockup before editing, together with the step 4 question (one question, not two): the `artifact` skill's canvas kind (a board with the current shot plus a `kind: "mockup"` board for after, notes carrying F and D numbers). Rows that need the report kind were stopped at step 3. Without the `artifact` skill, ask with the plan table and the current shots. Small rows alone need no mockup; list them in the report. (Several button options: step 6 first.)
+6. Several options for a call-to-action button: at least one makes it **more** noticeable than now; options that only shrink, mute or hide it are not a full set. Compare now and every option on blurred shots at the first screen, mid-read and the page end, at each width: does the button show before everything else?
+
+   ```bash
+   # scroll.mjs: export default page => page.evaluate('scrollTo({ top: (document.documentElement.scrollHeight - innerHeight) * 0.5, behavior: "instant" })')
+   node scripts/capture.mjs <url> --out <dir>/blur-mid --viewport-only --setup scroll.mjs --css "html{filter:blur(6px)}"
+   ```
+
+   `* 0` is the first screen, `* 1` the end; in an app shell scroll the inner box instead. For an option, add its CSS to `--css` or capture its mockup.
+
+   More noticeable comes from the project's own colours, size, weight and position, never from covering: it stays the one primary action of the view (design-quality.md §2.1) and does not hide the text or controls people are using, least of all on a phone.
 
 ## 4. Before capture
 
