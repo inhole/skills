@@ -44,3 +44,13 @@
     await page.cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     const hit = await page.evaluate(() => window.__hit);           // "ok"가 아니면 엉뚱한 요소, undefined면 iframe 안: 멈추고 좌표를 다시 잰다
     ```
+- **로그아웃 상태는 로컬 주소의 쿠키만 지워서 만든다.** ego에서는 쿠키 읽기(`Network.getCookies`)가 막혀 있지만, 그 주소의 쿠키는 이름을 몰라도 지울 수 있고 스크립트가 못 읽는 `HttpOnly` 쿠키도 지워진다(2026-12-24 가짜 로컬 주소 실측).
+  - **로컬 주소(`localhost`, `127.0.0.1`, `*.localhost`)에서만 쓴다.** 작업 공간은 사용자가 로그인해 둔 프로필의 쿠키를 함께 쓰므로, 운영·개발 서버 주소에서 지우면 사용자가 로그아웃된다. 그런 주소의 로그아웃 화면이 필요하면 지우지 말고 사용자에게 묻는다.
+  - **프로필 전체 지우기(`Network.clearBrowserCookies`, `Storage.clearCookies`)는 쓰지 않는다.** 모든 사이트에서 로그아웃되고 되돌릴 수 없다(ego-browser 원본 `clearing-state.md`).
+  - 쿠키는 포트를 가리지 않아 같은 호스트의 다른 로컬 앱도 함께 로그아웃된다. 시험용 호스트 이름을 따로 쓴다(예: `logout-test.localhost`. `*.localhost`는 따로 설정하지 않아도 내 컴퓨터로 열린다).
+  ```js
+  const { origin, hostname } = new URL(await page.evaluate(() => location.href));
+  if (!/^(localhost|127\.0\.0\.1|[\w.-]+\.localhost)$/.test(hostname)) throw new Error(`로컬 주소가 아니라 쿠키를 지우지 않는다: ${hostname}`);
+  await page.cdp("Storage.clearDataForOrigin", { origin, storageTypes: "cookies" });   // 하나만이면 page.cdp("Network.deleteCookies", { name: "<이름>", url: origin })
+  await page.reload();
+  ```
