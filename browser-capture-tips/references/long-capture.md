@@ -10,7 +10,7 @@
   await page.cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: h, deviceScaleFactor: 1, mobile: true });
   await page.screenshot({ path: "/abs/phone-full.png" });   // fullPage 쓰지 않음
   ```
-  높이를 바꾸면 `100vh` 요소가 늘어날 수 있으니 그림을 열어 확인한다(`SKILL.md` 4절). 증상과 이 우회는 2026-12-17 스킬 피드백 보고 기준이다.
+  높이를 바꾸면 `100vh` 요소가 늘어날 수 있으니 그림을 열어 확인한다(`SKILL.md` 4절). 어느 폭·방법으로 찍었든 긴 캡처는 `check-shot.mjs --bands <키우기 전 창 높이>`로 맨 위가 아래에서 되풀이되는지 본다(PC 1440×900이면 900. 배율 프로필에서 조각 높이가 창 높이와 달라도 잡는다). 증상과 이 우회는 2026-12-17 스킬 피드백 보고 기준이다.
 - **창 높이를 키우기 전에 준비 확인을 한 번 하면 된다.** `ready.js`가 `loading="lazy"` 이미지를 `eager`로 바꿔 창 밖 이미지까지 미리 받는다(2026-12-20 Ego Lite 실측: 창 밖 지연 이미지가 바꾼 뒤 1.5초에 받아짐, evals `gallery-once`). 스크롤할 때 스크립트가 넣는 이미지(IntersectionObserver, `data-src`)는 못 잡으니, 키운 뒤 빈 칸이 보이면 `ready()`를 한 번 더 돌린다. 창 아래에 iframe이 있으면 키운 뒤 늘 한 번 더 돌린다(창 밖 iframe의 로딩 표시·애니메이션은 창에 들어와야 본다).
 - **긴 그림은 잘라서 연다.** 찍는 쪽 한계와 여는 쪽 한계가 다르다.
   - 여는 쪽(2026-12-20 Read 실측: 1440×6000이 618×2576으로 보였다): Claude는 긴 변이 2576px(옛 모델 1568px)을 넘는 그림을 줄여서 본다. 1440×6000 캡처는 약 618×2576으로 줄어 14px 글자가 6px이 된다. API는 한 변이 8000px 넘는 그림을 거부한다(chrome-devtools-mcp 이슈 #879가 이 오류다). 그래서 긴 그림은 `magick shot.png -crop 1440x2000 +repage part-%02d.png`로 잘라 조각을 열고, 8000px 넘는 그림은 통째로 열지 않는다. `check-shot.mjs`가 「확인 open」으로 알린다.

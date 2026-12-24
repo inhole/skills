@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { check, near, repeats, rgb, tiled } from './check-shot.mjs';
 import { grade, reportCheck, score } from './eval-check.mjs';
 import { blockFont, serve } from '../evals/serve.mjs';
+import { run as pictures } from '../evals/pictures.mjs';
 import { checkAccount } from './account.mjs';
 import readySetup from './ready-setup.mjs';
 
@@ -46,10 +47,12 @@ assert.deepEqual(bad(check(normal, { width: 1440, zoom: 0.9, height: 900 })), []
 assert.deepEqual(tiled(normal, { width: 1440, zoom: 0.9, height: 900 }), { across: false, down: false });
 const band = mk('band.png', '-size', '390x844', 'gradient:#e6194b-#4363d8');
 const rep = mk('rep.png', '-size', '390x1688', `tile:${band}`);
-assert.equal(repeats(rep, 844), true);
-assert.equal(repeats(mk('long.png', '-size', '390x1688', 'gradient:#e6194b-#4363d8'), 844), false);
-assert.equal(repeats(mk('flat.png', '-size', '390x1688', 'xc:#eeeeee'), 844), false, 'one flat colour is not a repeat');
+assert.equal(repeats(rep, 844), 844);
+assert.equal(repeats(mk('long.png', '-size', '390x1688', 'gradient:#e6194b-#4363d8'), 844), 0);
+assert.equal(repeats(mk('flat.png', '-size', '390x1688', 'xc:#eeeeee'), 844), 0, 'one flat colour is not a repeat');
 assert.deepEqual(bad(check(rep, { width: 390, bands: 844 })), ['repeat']);
+// #170 long captures repeated at any width and zoom, #176 a whole-picture colour shift, and normal long lists that must pass.
+for (const r of pictures(check)) assert.ok(r.pass, `picture ${r.id} (${r.why}): ${r.got}`);
 assert.deepEqual(bad(check(normal, { same: normal })), []);
 assert.deepEqual(bad(check(normal, { same: tile })), ['still']);
 // #158: a comparison board whose right iframe was shot before it was drawn passes every other check; --frames catches it.
@@ -135,7 +138,7 @@ assert.ok(!checkAccount(none, null).ok && checkAccount(none, '시험 사용자 A
 const accCli = spawnSync('node', [join(HERE, 'account.mjs'), acc, '시험 사용자 B'], { encoding: 'utf8' });
 assert.ok(accCli.status === 1 && /계정 바뀜/.test(accCli.stdout), accCli.stdout + accCli.stderr);
 
-// Doc rules from feedback issues #139–#142, #145, #158–#160 and #124 stay written where the reader looks.
+// Doc rules from feedback issues #139–#142, #145, #158–#160, #170, #176 and #124 stay written where the reader looks.
 const doc = f => readFileSync(join(HERE, '..', f), 'utf8');
 for (const [f, re, what] of [
   ['SKILL.md', /ego-browser nodejs < round\.js/, '#139 long round script on stdin'],
@@ -157,6 +160,11 @@ for (const [f, re, what] of [
   ['references/long-capture.md', /await tick\(true\)/, '#159 the retry wrapper turns motion on'],
   ['references/long-capture.md', /caffeinate -u -t 60/, '#159 wake a display that is asleep'],
   ['references/interaction-pitfalls.md', /c\.x \/ ZOOM[\s\S]*window\.__hit/, '#145 touch tap checks the received event target'],
+  ['SKILL.md', /긴 캡처는 폭과 관계없이\(PC 1440도\) `--bands <키우기 전 창 높이>`/, '#170 repeat check at desktop width too'],
+  ['references/long-capture.md', /check-shot\.mjs --bands <키우기 전 창 높이>/, '#170 repeat check in the long-capture guide'],
+  ['references/zoom-profile.md', /긴 캡처면 보정했든 안 했든 `--bands 900`/, '#170 repeat check in a zoomed profile'],
+  ['SKILL.md', /전후 비교는 같은 때 이어서 찍는다/, '#176 before and after shot back to back'],
+  ['SKILL.md', /색이 전체로 다르면 바뀌지 않은 곳의 색부터 견주고/, '#176 compare an unchanged area first'],
   ['references/zoom-profile.md', /실패 사례: 로그인 관리자 페이지에서 축소 배치됐다/, '#124 fix 0 failed on logged-in admin page'],
   ['references/zoom-profile.md', /관리자 화면\(넓은 표·로그인 화면\)은 대처 2부터 한다/, '#124 admin screens start at fix 2'],
 ]) assert.match(doc(f), re, `${f}: ${what}`);
