@@ -1,6 +1,6 @@
 # 브라우저 배율이 100%가 아닌 프로필
 
-`SKILL.md` 1절에서 폭을 맞춘 뒤 `[innerWidth, devicePixelRatio]`가 `[1440, 1]`이 아니면 이 문서를 따른다. 증상·수치는 아래 각 줄의 날짜와 보고 기준이다(Ego Lite, macOS). 아래 타일 판정 명령은 `scripts/check-shot.mjs <png> --width 1440 --zoom 0.9 --height 900`이 한 번에 한다(`--height`는 `fit(w, h)`에 준 h, 배율을 곱하기 전 값. 그림 폭은 넓게 나오므로 판정하지 않는다). 긴 캡처면 보정했든 안 했든 `--bands 900`(키우기 전 창 높이)도 더한다: 배율 때문에 다른 높이로 되풀이된 조각까지 찾는다(배율 50% 초과).
+`SKILL.md` 1절에서 폭을 맞춘 뒤 `[innerWidth, devicePixelRatio]`가 `[1440, 1]`이 아니면 이 문서를 따른다. 증상·수치는 아래 각 줄의 날짜와 보고 기준이다(Ego Lite, macOS). 아래 타일 판정은 `scripts/check-shot.mjs <png> --width 1440`이 배율을 몰라도 한다(배율 약 91% 이상이나 50% 미만이면 못 찾으니 `--zoom 0.95 --height 900`을 더한다. `--height`는 `fit(w, h)`에 준 h, 배율을 곱하기 전 값이고, `--zoom`을 주면 그림 폭은 판정하지 않는다). 긴 캡처면 보정했든 안 했든 `--bands 900`(키우기 전 창 높이)도 더한다: 배율 때문에 다른 높이로 되풀이된 조각까지 찾는다(배율 50% 초과).
 
 로그인된 실제 프로필(사이트 배율 90%·80%로 저장됨)로 연 관리자 페이지에서 하루에 네 번 보고됐다(2026-12-17 스킬 피드백, 이 절의 수치는 그 보고 기준). 같은 설정이 로컬 페이지에서는 1440으로 맞았다.
 
@@ -25,13 +25,18 @@
   - **좌표 클릭은 여전히 배율만큼 어긋난다**: (60, 620)을 누르면 (48, 496)에 맞았다. `mobile: true`라서다. 좌표를 배율로 나눠 보내거나(`SKILL.md` 3절) 아래처럼 DOM으로 누른다.
   - **실패 사례: 로그인 관리자 페이지에서 축소 배치됐다.** 사이트 배율 80% 프로필의 로그인한 관리자 목록 화면(넓은 표)에서 대처 0이 `innerWidth` 2400으로 축소 배치됐고, 같은 화면을 대처 2(1152, dsf 1.25)로 맞추자 1440×900 그림으로 정상이었다(2026-12-21 스킬 피드백 보고 기준). **관리자 화면(넓은 표·로그인 화면)은 대처 2부터 한다.** 대처 0을 쓴 화면은 찍은 뒤 `innerWidth`와 그림 폭을 확인하고, 어긋나면 대처 1·2로 간다. 보고 한 줄의 방식에는 「mobile 에뮬레이션(배율 N% 프로필)」이라고 적는다.
 - **대처 1:** 배율 100%인 프로필(또는 그 사이트 배율을 100%로 되돌린 프로필)에서 찍는다. 로그인이 필요하면 사용자에게 그 사이트 배율을 100%로 되돌려 달라고 한다.
-- **대처 2:** 폭을 `1440×배율`(90%면 1296, 80%면 1152), `deviceScaleFactor`를 `1/배율`로 주면 `innerWidth`가 1440이 되어 배치는 1440으로 나온다. 그래도 그림은 더 넓게(90%에서 1600 폭, 내용은 약 89% 크기로 왼쪽 위에 그려지고 오른쪽·아래는 빈 채) 나오므로, 그림을 열어 내용이 그려진 영역만 픽셀 단위로 잘라 1440 폭으로 줄인다.
-  - **자르기 전에 그림 폭부터 잰다**(`sips -g pixelWidth`). 이미 요청 폭(1440)이고 내용이 오른쪽 끝까지 그려져 있으면 자르지 않는다. 80% 프로필에서 CDP `Page.captureScreenshot`(`fromSurface`)이 처음부터 온전한 1440 폭 그림을 냈는데, (폭×배율) 영역만 잘라 키워 오른쪽이 잘렸다(2026-12-20 보고 기준). 아래 타일 그림 자르기도 같다.
-  ```sh
-  magick shot.png -crop <그려진 폭>x<그려진 높이>+0+0 +repage cropped.png   # 그림을 열어 잰 픽셀 값
-  sips -Z 1440 cropped.png --out shot-1440.png                               # 긴 변 기준이라 세로가 길면 --resampleWidth 1440
+- **대처 2:** 폭과 높이를 `1440×배율`·`높이×배율`(80%면 1152·720), `deviceScaleFactor`를 `1/배율`로 맞추고(위 `fit`) **CDP `Page.captureScreenshot`으로 찍는다.** `innerWidth`가 1440이 되고 그림도 1440 폭으로 나와 자르거나 줄이지 않는다.
+  ```js
+  await fit(1440, 900);
+  const { data } = await page.cdp("Page.captureScreenshot", { format: "png" });
+  (await import("node:fs")).writeFileSync("/abs/shot.png", Buffer.from(data, "base64"));
   ```
-  - **폭은 수치로 확인한다.** 보정 뒤 그림 폭은 1440이 아니므로 그림 폭 대신 `page.evaluate(() => [innerWidth, document.documentElement.scrollWidth, document.documentElement.clientWidth])`로 배치 폭을 본다(가로 넘침이 없으면 `scrollWidth`와 `clientWidth`가 같다).
+  - **`page.screenshot`은 같은 설정에서 오른쪽과 아래가 빈 넓은 그림을 낸다**(80%면 1800×1125, 내용은 왼쪽 위 1440×900에 제 크기로 그려짐). `deviceScaleFactor`가 틀린 것이 아니니 값을 바꾸지 않는다. 2026-12-24 실측(80% 프로필, 로컬 페이지, 창 높이 900·2200): CDP 그림은 1440×900·1440×2200이고, 넓은 그림의 왼쪽 위를 자른 것과 같았다. `deviceScaleFactor` 1이면 CDP 그림이 1152 폭으로 작게 나온다. 90% 프로필과 로그인한 관리자 화면은 재지 않았다.
+  - **이미 넓게 찍었으면 요청 폭×높이로 자르기만 한다**(키우거나 줄이지 않는다). **자르기 전에 그림 폭부터 잰다**(`sips -g pixelWidth`): 이미 요청 폭(1440)이고 내용이 오른쪽 끝까지 그려져 있으면 자르지 않는다. 온전한 1440 폭 그림에서 (폭×배율) 영역만 잘라 키워 오른쪽이 잘린 적이 있다(2026-12-20 보고 기준).
+  ```sh
+  magick shot.png -crop 1440x900+0+0 +repage shot-1440.png   # fit(w, h)에 준 w×h
+  ```
+  - **폭은 수치로 확인한다.** 그림 폭이 1440이어도 배치 폭은 다를 수 있으니 `page.evaluate(() => [innerWidth, document.documentElement.scrollWidth, document.documentElement.clientWidth])`로 배치 폭을 본다(가로 넘침이 없으면 `scrollWidth`와 `clientWidth`가 같다).
   - **모든 폭(1440 포함)에서 타일 그림을 확인한다.** 보정 뒤 CDP `Page.captureScreenshot`(`fromSurface`)이 화면을 (폭×배율) 간격으로 가로·세로 되풀이한 타일 그림을 냈다. 800·1024에서 먼저 보고됐고(2026-12-19), 90% 프로필 1440 폭에서 창 높이를 문서 높이로 키워 찍을 때도 같은 라운드의 화면 몇 개만 섞여 나왔다(2026-12-20 스킬 피드백 보고 기준). 찍을 때마다 확인한다: 가로는 왼쪽 영역과 (폭×배율) 지점 영역, 세로는 위 80행과 (높이×배율) 지점 80행을 비교해 같으면 타일 그림이다.
     ```sh
     Z=0.9; W=1440; H=$(sips -g pixelHeight shot.png | awk '/pixelHeight/{print $2}')   # H는 찍을 때 준 높이(그림 높이가 더 크면 그 값)
@@ -51,6 +56,6 @@
   ```js
   const fs = await import("node:fs");   // top-level await가 있는 라운드에서는 require가 안 된다
   const { data } = await page.cdp("Page.captureScreenshot", { format: "png", fromSurface: true });
-  fs.writeFileSync("/abs/shot.png", Buffer.from(data, "base64"));   // 이어서 sips --resampleWidth 1440
+  fs.writeFileSync("/abs/shot.png", Buffer.from(data, "base64"));   // 대처 2로 맞췄으면 이미 1440 폭. deviceScaleFactor 1로 찍어 1152가 나왔으면 sips --resampleWidth 1440
   ```
 - **끝내 폭이 안 맞으면** 폭 고정을 포기하고 화면 그대로 캡처하고, 보고에 「배율 N% 프로필, 1440 아님」이라고 적는다.

@@ -1,0 +1,14 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>회원별 결제</title>
+<style>body{margin:0;font:16px/1.4 sans-serif;background:#fff;color:#222}main{position:absolute;left:40px;top:20px;width:1000px}
+table{border-collapse:collapse;table-layout:fixed;width:1000px;margin-bottom:16px}td,th{height:40px;padding:0 8px;border-bottom:1px solid #e3e3e3;text-align:left;box-sizing:border-box}
+caption{text-align:left;height:28px}iframe{border:0;width:160px;height:24px;display:block}.line{display:flex;gap:24px;height:40px;align-items:center}.line>*{min-width:140px}</style>
+<main>
+<table><caption data-pii="caption">가나다 님 결제 내역</caption><thead><tr><th data-ok="th">결제</th><th>담당</th><th>문서</th><th>외부</th></tr></thead>
+<tbody><tr><th colspan="4" data-pii="group-row">라마바 (3건)</th></tr>
+<tr><td data-ok="shadow-status"><u-text data-t="공개"></u-text></td><td data-pii="shadow"><u-text data-t="마바사"></u-text></td><td data-pii="frame"><iframe srcdoc="<body style='margin:0;font:16px sans-serif;color:#222'>바사아</body>"></iframe></td><td><iframe src="data:text/html;charset=utf-8,%3Cp%3Eoutside%3C%2Fp%3E"></iframe></td></tr></tbody></table>
+<table><tbody><tr><th data-ok="headless-th">이름</th><th>상태</th></tr><tr><td>사아자</td><td>공개</td></tr><tr><th colspan="2" data-pii="headless-group">아자차 (1건)</th></tr></tbody></table>
+<div role="table"><div role="row" class="line"><span role="cell" data-pii="role-shadow"><u-text data-t="자차카"></u-text></span></div></div>
+<div class="line"><div class="pay-card" data-pii="box-shadow"><u-text data-t="차카타"></u-text></div><u-text class="pay-owner" data-pii="host" data-t="카타파"></u-text></div>
+<div class="line"><span data-pii="phone-nbsp">010&nbsp;1234&nbsp;5678</span><span data-pii="phone-hyphen">010&#8209;1234&#8209;5678</span><span data-ok="price">상품 가격 39,000원</span></div>
+</main>
+<script>customElements.define('u-text', class extends HTMLElement { connectedCallback() { this.attachShadow({ mode: 'open' }).innerHTML = `<span>${this.dataset.t}</span>`; } });</script>

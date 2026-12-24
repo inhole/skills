@@ -25,7 +25,7 @@ const bad = lines => lines.filter(l => !l.ok).map(l => l.item), warns = lines =>
 for (const f of ['ready.js', 'freeze.js', 'mask.js']) assert.equal(typeof new Function(`return (${readFileSync(join(HERE, f), 'utf8')})`)(), 'function', `${f} evaluates to a function`);
 // mask.js pattern: phone, e-mail and resident number shapes are caught; amounts, dates and order numbers are not (over-masking).
 const PAT = new RegExp(readFileSync(join(HERE, 'mask.js'), 'utf8').match(/const PAT = \/(.+)\/g;/)[1], 'g');
-for (const s of ['010-0000-0000', '01033334444', '011-123-4567', '010 2222 3333', '010.2222.3333', '+82 10-2222-3333', '02-123-4567', '031 123 4567', '070.1234.5678', '+82 2-123-4567', 'someone@example.com', 'third+qa@example.net', '900101-1234567']) assert.ok(s.match(PAT)?.[0] === s, `masks ${s}`);
+for (const s of ['010-0000-0000', '01033334444', '011-123-4567', '010 2222 3333', '010.2222.3333', '+82 10-2222-3333', '02-123-4567', '031 123 4567', '070.1234.5678', '+82 2-123-4567', '010\u00a01234\u00a05678', '010\u20111234\u20115678', '02\u2011123\u20114567', '900101\u20111234567', 'someone@example.com', 'third+qa@example.net', '900101-1234567']) assert.ok(s.match(PAT)?.[0] === s, `masks ${s}`);
 for (const s of ['1,250,000원', '10,100,000원', '2026-12-20', '2025-01-31', '20261220-0001', '주문 1012345678', '바코드 8801234567890', '0212345678', '버전 2.02-123-4567', '대표 1588-1234']) assert.equal(s.match(PAT), null, `keeps ${s}`);
 
 // check-shot: normal, blank, tiled (zoom 0.9 at 1440×900 repeats every 1296×810), phone fullPage repeat.
@@ -72,6 +72,12 @@ await assert.rejects(readySetup(fake(['frame iframe.b: loading'])), /not ready a
 const frCli = (...a) => spawnSync('node', [join(HERE, 'check-shot.mjs'), board, ...a], { encoding: 'utf8' });
 assert.ok(/NG frame/.test(frCli('--frames', '0,0,700,900 720,0,700,900').stdout));
 assert.equal(frCli('--frames', '0,0,700').status, 2, 'a malformed rect is refused, not skipped');
+for (const args of [['--zoom', '0.8'], ['--zoom', '0.8', '--height', '900'], ['--zoom', 'abc', '--width', '1440'], ['--zoom', '--width', '1440'], ['--width', 'abc'], ['--width', '0'], ['--height', 'x', '--zoom', '0.8', '--width', '1440'], ['--bands'],
+  ['--width=1440'], ['--widht', '1440'], ['--same'], ['--frames'], ['--same', '--json'], ['--height', '900'], ['--zoom', '80', '--width', '1440']]) {
+  const c = frCli(...args), name = args[0];
+  assert.ok(c.status === 2 && c.stderr.includes(name) && !/NaN|decode/.test(c.stderr), `${args.join(' ')}: ${c.status} ${c.stderr}`);
+}
+assert.equal(frCli('--width', '1440', '--zoom', '0.8', '--height', '900').status, 0, 'right arguments still pass');
 const red = mk('red.png', '-size', '100x100', 'xc:white', '-fill', '#ff0000', '-draw', 'rectangle 10,10 50,50');
 assert.ok(near(rgb(red, 20, 20), '#ff0000') && !near(rgb(red, 80, 80), '#ff0000'));
 assert.ok(near([253, 0, 19], '#ff0000') && near([35, 253, 53], '#00ff00') && !near([97, 118, 251], '#0000ff'), 'display-profile shift passes, a half-faded colour does not');
@@ -96,6 +102,12 @@ writeFileSync(join(tmp, 'red.mask.json'), JSON.stringify({ masked: 3, left: 0, f
 assert.equal(grade({ type: 'frames', value: 1 }, red).pass, true);
 assert.equal(grade({ type: 'frames', value: 0 }, red).pass, false);
 assert.equal(grade({ type: 'frames', value: 1 }, masked).got, 'no mask result');
+writeFileSync(join(tmp, 'red.mask.json'), JSON.stringify({ masked: 3, left: 0, frames: 1, after: { masked: 2 } }));
+assert.ok(grade({ type: 'recheck', value: 2 }, red).pass && !grade({ type: 'recheck', value: 1 }, red).pass, 'recheck count');
+for (const [after, pass] of [[{ masked: 0, left: 0, missing: [] }, false], [{ masked: 1, left: 0 }, true], [{ masked: 0, left: 0, missing: ['.a'] }, true], [{ error: 'gone' }, true]]) {
+  writeFileSync(join(tmp, 'red.mask.json'), JSON.stringify({ masked: 1, left: 0, frames: 1, after }));
+  assert.equal(grade({ type: 'refused' }, red).pass, pass, `refused ${JSON.stringify(after)}`);
+}
 // Report line (SKILL.md section 4): 8 fields, the picture's real size, a 못 함 field.
 const rdir = join(tmp, 'report'); execFileSync('mkdir', ['-p', rdir]); execFileSync('cp', [red, join(rdir, 'a-1440.png')]); execFileSync('cp', [red, join(rdir, 'b-390.png')]);
 const good = '캡처: a-1440.png · 100×100 · dsf 1 · 배율 100% · 화면 · 가림 안 함: 시험 데이터 · 확인: 마커 · 못 함: 없음';
@@ -113,7 +125,7 @@ assert.equal(new Set(ids).size, ids.length, 'unique check ids');
 for (const [n, f] of Object.entries(expected.fixtures)) {
   assert.ok(existsSync(join(EVALS, 'fixtures', n)), `fixture ${n}`);
   assert.ok(['machine', 'agent'].includes(f.layer) && f.task, `${n} layer and task`);
-  for (const c of f.shots.flatMap(s => s.checks)) assert.ok(['width', 'maxHeight', 'pixel', 'noRepeat', 'masked', 'same', 'frames'].includes(c.type), `${n} ${c.id} type`);
+  for (const c of f.shots.flatMap(s => s.checks)) assert.ok(['width', 'maxHeight', 'pixel', 'noRepeat', 'masked', 'same', 'frames', 'recheck', 'refused'].includes(c.type), `${n} ${c.id} type`);
 }
 
 // Test font: a TrueType file whose table checksums add up (head.checkSumAdjustment makes the whole file 0xB1B0AFBA).
@@ -167,6 +179,17 @@ for (const [f, re, what] of [
   ['SKILL.md', /색이 전체로 다르면 바뀌지 않은 곳의 색부터 견주고/, '#176 compare an unchanged area first'],
   ['references/zoom-profile.md', /실패 사례: 로그인 관리자 페이지에서 축소 배치됐다/, '#124 fix 0 failed on logged-in admin page'],
   ['references/zoom-profile.md', /관리자 화면\(넓은 표·로그인 화면\)은 대처 2부터 한다/, '#124 admin screens start at fix 2'],
+  ['SKILL.md', /표는 `KEEP`에 적은 문구만 남기고 모두 가려진다/, 'mask: tables keep listed texts only'],
+  ['SKILL.md', /`` `\(\$\{MASK\}\)\(\)` ``로 다시 불러/, 'mask: the check after the shot takes no arguments (same selectors)'],
+  ['references/masking.md', /for \(const s of \["tbody td", \.\.\.SELECTORS\]\) await page\.waitForSelector\(s,/, 'mask: wait for the data before covering'],
+  ['references/masking.md', /사람별 금액\(결제·환불·리워드·정산·출금·잔액\)이 있는 상자만 선택자로 주고, 상품 가격은 둔다/, 'mask: which amounts outside tables'],
+  ['references/zoom-profile.md', /\*\*CDP `Page\.captureScreenshot`으로 찍는다\.\*\*/, 'zoom: CDP gives the asked width'],
+  ['references/zoom-profile.md', /값을 바꾸지 않는다/, 'zoom: 1/zoom is the right device scale'],
+  ['SKILL.md', /`masked`·`left`·`missing`\([^)]*\)이 하나라도 있거나 오류\([^)]*\)가 나면 그림을 지우고/, 'mask: a lost or empty comparison also deletes the picture'],
+  ['SKILL.md', /생년월일이 보이면 넣지 않는다\. `role` 없이 `div`로 만든 표는 표 밖이라/, 'mask: birth dates and div tables'],
+  ['SKILL.md', /대처 2로 맞춰 찍은 그림이 요청 폭보다 넓으면/, 'crop only a picture shot with the zoom fix'],
+  ['references/masking.md', /if \(after\.error \|\| after\.masked \|\| after\.left \|\| after\.missing\.length\) \{ fs\.rmSync/, 'mask: the code deletes the picture on any of the four'],
+  ['SKILL.md', /타일 그림은 배율을 몰라도 NG로 나온다/, 'tile check needs no zoom'],
 ]) assert.match(doc(f), re, `${f}: ${what}`);
 
 if (process.argv.includes('--ego')) {
@@ -211,12 +234,16 @@ for (const [name, m, k] of [['mobile', size, ZOOM], ['mobileRaw', size, 1], ['fi
   await page.mouse.click(c.x / k, c.y / k, { label: 'press the button' });
   hits[name] = await page.evaluate(() => window.__hit ?? 'none');
 }
+// zoom-profile.md fix 2: with the device scale 1/zoom, CDP gives a picture of the asked size (page.screenshot a wider one, empty on the right).
+const png = Buffer.from((await page.cdp('Page.captureScreenshot', { format: 'png' })).data, 'base64');
+hits.size = png.readUInt32BE(16) + 'x' + png.readUInt32BE(20);
 await task.finish({ keep: [] });
 console.log('RESULT ' + JSON.stringify({ zoom: ZOOM, ...hits }));`);
   if (r1) {
     assert.ok(click, 'click round gave no result');
     const c = JSON.parse(click), zoomed = Math.abs(c.zoom - 1) > 0.01;
     assert.ok(c.mobile === 'go' && c.fix2 === 'go' && (!zoomed || c.mobileRaw !== 'go'), `click target: ${click}`);
+    assert.equal(c.size, '1440x900', `fix 2 through CDP at zoom ${c.zoom}`);
     console.log(`selftest: ego click target: button hit at zoom ${c.zoom.toFixed(2)}${zoomed ? ', undivided missed it' : ' (no zoom: the divide rule was not exercised)'}`);
   }
   srv.close();

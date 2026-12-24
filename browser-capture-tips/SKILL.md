@@ -23,7 +23,7 @@ ego-browser 원본 스킬과 함께 읽는다. `<스킬>`은 이 폴더의 절�
 
 | 이럴 때 | 볼 곳 |
 |---|---|
-| `devicePixelRatio`가 1 아님, 그림이 1600·2250 폭, 타일 그림 | `references/zoom-profile.md` |
+| `devicePixelRatio`가 1 아님, 그림이 1600·1800·2250 폭(오른쪽·아래가 빔), 타일 그림 | `references/zoom-profile.md` |
 | 휴대폰 폭이 다음 라운드에서 데스크톱 폭으로 찍힘, 배율 프로필에서 누른 곳이 어긋남(모든 폭) | 3절 |
 | 긴 페이지·16384px 넘음·fullPage 반복·시간 초과(움직임 없는 화면, 꺼진 화면 포함), 앱 셸, `PageUnresponsiveError`(다이얼로그 연 뒤 포함), 라운드가 호출 도구 시간 제한(600초 등)에 걸림 | `references/long-capture.md` |
 | 선택 칸이 안 열림, time 입력, 작업 공간 이름, 터치 탭 | `references/interaction-pitfalls.md` |
@@ -56,7 +56,7 @@ await page.waitForSelector("[role=dialog]");              // 연 요소가 나�
 await page.evaluate(`window.__captureReady = ${READY}`);
 await page.waitForFunction(() => window.__captureReady().ready, undefined, { timeout: 10000 }).catch(() => {});
 const r = await page.evaluate(() => window.__captureReady());   // r.waiting·r.broken은 보고 「못 함」에, r.frames는 4절 --frames에
-await page.screenshot({ path: "/abs/shot.png" });
+await page.screenshot({ path: "/abs/shot.png" });          // 배율 프로필이면 CDP로 찍는다: references/zoom-profile.md 대처 2
 ```
 
 - `freeze.js`는 CSS 애니메이션·전환·커서·스크롤바를 끈다. JS 애니메이션은 못 끄니 준비 확인도 한다. 움직임 자체를 보이는 캡처는 얼리지 않는다.
@@ -77,7 +77,7 @@ await page.screenshot({ path: "/abs/shot.png" });
 
 ## 4. 찍은 뒤 확인과 보고
 
-캡처는 오류 없이 엉뚱한 그림을 내기도 한다. 찍은 파일마다 `node <스킬>/scripts/check-shot.mjs shot.png --width 1440`(폭·빈 그림·흰 비율·아래 빈 배경)을 돌리고, 통과해도 그림을 연다. 배율 보정한 그림은 `--zoom 0.9 --height 900`(타일), 긴 캡처는 폭과 관계없이(PC 1440도) `--bands <키우기 전 창 높이>`(1440×900이면 900, 390×844면 844, 반복 조각)를 더한다. iframe이 있으면 찍기 직전 `ready.js`의 `frames`를 `--frames "0,0,700,900 720,0,700,900"`(`r.frames.map(f => f.rect).join(" ")`)로 넘긴다: 한 가지 색뿐인 iframe은 NG, 많이 비어 있으면 「확인」이니 그 iframe 주소를 따로 열어 견준다. 배율 보정한 그림은 1440 폭으로 줄인 뒤 준다.
+캡처는 오류 없이 엉뚱한 그림을 내기도 한다. 찍은 파일마다 `node <스킬>/scripts/check-shot.mjs shot.png --width 1440`(폭·빈 그림·흰 비율·아래 빈 배경)을 돌리고, 통과해도 그림을 연다. 화면이 가로·세로로 되풀이된 타일 그림은 배율을 몰라도 NG로 나온다. 긴 캡처는 폭과 관계없이(PC 1440도) `--bands <키우기 전 창 높이>`(1440×900이면 900, 390×844면 844, 반복 조각)를 더한다. iframe이 있으면 찍기 직전 `ready.js`의 `frames`를 `--frames "0,0,700,900 720,0,700,900"`(`r.frames.map(f => f.rect).join(" ")`)로 넘긴다: 한 가지 색뿐인 iframe은 NG, 많이 비어 있으면 「확인」이니 그 iframe 주소를 따로 열어 견준다. 배율 프로필에서 `references/zoom-profile.md` 대처 2로 맞춰 찍은 그림이 요청 폭보다 넓으면 요청 폭×높이로 자른 뒤 준다(맞추지 않고 찍은 넓은 그림은 자르면 오른쪽 내용이 사라지니 맞춰서 다시 찍는다).
 
 NG면 원인을 고쳐 다시 찍는다(폭 → 1·3절, 빈 그림 → 대상을 화면에 들여오거나 raw CDP, 타일·반복 → references). 「확인」은 직접 본다: 아래 빈 배경, 긴 변 2576px 넘는 그림(줄여 보이니 잘라서 연다, 8000px 넘으면 통째로 열지 않는다). 눈으로는 대상이 다 들어왔는지, 누른 행의 내용인지, 가릴 칸이 모두 회색인지 본다. 요소만 찍을 때는 그 라운드에서 화면에 들여와 잰 좌표로 자른다(`references/element-capture.md`).
 
@@ -104,9 +104,11 @@ Radix 선택 칸·탭(`pointerdown` 뒤 `click`), 실패 뒤 같은 이름 `crea
 
 ## 6. 개인정보 가림
 
-운영·실데이터 화면을 찍으면 **기본으로 가린다**(시험 데이터면 「가림 안 함: 시험 데이터」). 찍기 직전에 `` page.evaluate(`(${MASK})(${JSON.stringify(SELECTORS)})`) ``(`MASK` = `scripts/mask.js` 내용, `SELECTORS` = 이름·연락처 열)로 가리고, 찍은 뒤 `` `(${MASK})([])` ``로 다시 불러 `masked`나 `left`가 0이 아니면 그림을 지우고 다시 찍는다. 코드는 `references/masking.md`.
+운영·실데이터 화면을 찍으면 **기본으로 가린다**(시험 데이터면 「가림 안 함: 시험 데이터」). 데이터가 뜬 것을 기다린 뒤 찍기 직전에 `` page.evaluate(`(${MASK})(${JSON.stringify(SELECTORS)}, ${JSON.stringify(KEEP)})`) ``(`MASK` = `scripts/mask.js` 내용, `SELECTORS` = 표 밖에서 사람이 나오는 상자, `KEEP` = 남길 문구)로 가리고, 찍은 뒤 `` `(${MASK})()` ``로 다시 불러 `masked`·`left`·`missing`(맞는 곳이 없는 선택자)이 하나라도 있거나 오류(새로고침·주소 바뀜)가 나면 그림을 지우고 다시 찍는다. 코드는 `references/masking.md`.
 
-- 이름·주소처럼 모양으로 못 찾는 열은 선택자로 준다. 전화(휴대폰, 구분자 있는 유선)·이메일·주민번호 모양은 훑어 가리고, 금액·날짜는 둔다.
+- **표는 `KEEP`에 적은 문구만 남기고 모두 가려진다**(이름은 모양으로 못 찾는다). 확인할 상태·날짜·단추 문구를 `KEEP`에 적는다. 날짜는 `/…/` 정규식으로 주고, 생년월일이 보이면 넣지 않는다. `role` 없이 `div`로 만든 표는 표 밖이라 선택자로 준다. 표 안의 상품명·가격도 적지 않으면 가려진다.
+- **표 밖(카드·상세·입력 칸·팝업)은 이름이나 사람별 금액이 나오는 상자를 선택자로 준다.** 상품 가격은 둔다. 전화(휴대폰, 구분자 있는 유선)·이메일·주민번호 모양은 화면 전체에서 훑어 가린다.
+- 재확인이 0이어도 그림을 열어 이름이 남았는지 본다: 선택자로 주지 않은 상자, CSS로 그린 글자, 사진은 세지 않는다.
 - `frames`는 문서에 그려진(창 아래 포함) 다른 출처 iframe 수다. 0이 아니면 그 안은 못 가리니 그 영역을 잘라 내거나 찍지 않는다. 가리지 않은 원본 그림은 남기지 않는다.
 
 ## 스킬 피드백

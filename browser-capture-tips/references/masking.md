@@ -4,16 +4,25 @@
 
 ```js
 const MASK = fs.readFileSync(`${SK}/mask.js`, "utf8");
-const SELECTORS = ["td:nth-child(2)", "td:nth-child(4)"];   // 이름·연락처 열: 화면을 보고 정한다
-console.log(await page.evaluate(`(${MASK})(${JSON.stringify(SELECTORS)})`));   // { masked, left, frames }
-await page.screenshot({ path: "/abs/shot.png" });
-const after = await page.evaluate(`(${MASK})([])`);
-if (after.masked || after.left) { fs.rmSync("/abs/shot.png"); throw new Error(`찍을 때 가리지 않은 것 ${after.masked + after.left}건`); }   // 지우고 다시 찍기
+const SELECTORS = [".member-card", "[role=dialog] p"];                      // 표 밖에서 사람이 나오는 상자: 화면을 보고 정한다
+const KEEP = ["공개", "비공개", "숨기기", String.raw`/\d{4}-\d{2}-\d{2}/`];   // 표와 그 상자 안에 남길 문구: 상태·날짜·단추
+for (const s of ["tbody td", ...SELECTORS]) await page.waitForSelector(s, { timeout: 10000 });   // 늦게 오는 데이터를 기다린다. 화면에 표가 없으면 "tbody td"를 뺀다
+const first = await page.evaluate(`(${MASK})(${JSON.stringify(SELECTORS)}, ${JSON.stringify(KEEP)})`);
+console.log(first);   // { masked, left, missing, frames }: masked가 화면에서 센 것보다 적으면 멈추고 화면을 본다
+if (first.left || first.missing.length) throw new Error(`못 가렸다: ${JSON.stringify(first)}`);
+await page.screenshot({ path: "/abs/shot.png" });   // 배율 100%가 아닌 프로필이면 CDP로 찍는다(zoom-profile.md 대처 2)
+const after = await page.evaluate(`(${MASK})()`).catch(e => ({ error: e.message }));   // 같은 SELECTORS·KEEP으로 다시 본다(페이지에 기억해 둔다)
+if (after.error || after.masked || after.left || after.missing.length) { fs.rmSync("/abs/shot.png"); throw new Error(`찍을 때 가려져 있지 않았다: ${JSON.stringify(after)}`); }   // 지우고 다시 찍기
 ```
 
 - 동작을 다 끝낸 뒤 찍기 직전에 가린다(DOM을 고친 뒤 React 동작을 이어 하면 멈춘다, `SKILL.md` 5절). 다른 화면을 찍으려면 페이지를 다시 연다.
-- 찍은 뒤 `[]`로 다시 부르면 그사이 나타난 것(늦게 온 행)을 가리며 센다. `masked`나 `left`가 0이 아니면 그림에 찍힌 것이니 지우고 다시 찍는다.
-- 이름·연락처·주소처럼 아는 열은 선택자로 준다. 이름은 모양으로 못 찾는다.
-- 모양으로 훑는 것: 휴대폰 번호(띄어쓰기·점·`+82` 포함, 구분자 없는 11자리 포함), 유선 번호(구분자가 있을 때만: `02-123-4567`, `031 123 4567`, `070.1234.5678`, `+82 2-123-4567`), 이메일, 하이픈 있는 주민번호. 못 잡는 것: 괄호 지역 번호(`(02) 123-4567`), 구분자 없는 유선 번호(주문 번호와 구분이 안 됨), 하이픈 없는 13자리 주민번호(바코드와 구분이 안 됨). 금액·날짜는 그대로 둔다.
-- 열린 그림자 DOM과 같은 출처 iframe 안도 훑는다. 다른 출처 iframe은 못 들어가므로 `frames`로 센다. 문서에 그려진 것을 센다: 창 아래에 있어 지금은 안 보여도 긴 캡처면 찍히므로 센다. 0×0, `display:none`, `visibility:hidden`, 문서 위·왼쪽 밖으로 밀어 둔 프레임(분석·reCAPTCHA 등)은 세지 않는다. `frames`가 0이 아니면 그 영역을 잘라 내거나 찍지 않는다.
+- **표는 정한 문구만 남기고 모두 가린다.** 표 칸(`td`, `role=cell`·`gridcell`), 행 머리 칸, 사람별 묶음 행(`th`만 있는 행), 표 제목(`caption`), 상세의 `dd`는 선택자를 주지 않아도 가려진다. 이름은 모양으로 못 찾아 빠뜨린 열이 그대로 찍히기 때문이다. 열 머리글(`thead`, `thead`가 없으면 `th`만 있는 첫 행)은 남는다: 코치별 열처럼 머리글이 사람 이름이면 선택자로 준다.
+- `KEEP`은 글자 전체가 같을 때만 남긴다(「공개」를 주어도 「공개 홍길동」은 가려짐). `/…/`는 정규식이고 역시 전체가 맞아야 한다. 확인할 상태·날짜·단추·행 이름표(`<tr><th>이름</th><td>…`)를 적는다. 사람 이름이 맞을 수 있는 넓은 정규식(`/.*/`, `/[가-힣]+/`)은 쓰지 않는다. 생년월일이 보이는 화면에서는 날짜를 넣지 않는다.
+- 표 안의 상품명·가격·합계도 `KEEP`에 없으면 가려진다. 표 밖에서는 사람별 금액(결제·환불·리워드·정산·출금·잔액)이 있는 상자만 선택자로 주고, 상품 가격은 둔다.
+- **표 밖의 이름은 선택자로 준 상자만 가려진다.** 카드, `div`로 만든 표(`role` 없음), 입력 칸, 팝업·알림 문구, 제목의 「○○님」을 화면에서 찾아 준다. 입력 칸 값, 선택 칸에 보이는 값, 깨진 이미지의 `alt` 글자도 함께 덮인다.
+- **가리기 전에 데이터를 기다린다.** `ready.js`는 어떤 데이터가 와야 하는지 몰라, 로딩 표시 없이 빈 표로 시작하는 화면을 준비됐다고 한다. 정말 빈 목록이면 기다리다 시간 초과가 나니, 「내역이 없어요」 같은 빈 안내를 확인하고 그 선택자를 뺀다. 「불러오는 중」 행이 있는 표는 `tbody td`가 바로 맞아 버리니 실제 행에만 있는 선택자를 기다린다.
+- 찍은 뒤 인자 없이 다시 부르면 그사이 나타나거나 다시 그려진 것(늦게 온 행, 바뀐 팝업 문구)을 가리며 센다. `masked`나 `left`가 0이 아니면 그림에 찍힌 것이니 지우고 다시 찍는다. `missing`은 맞는 곳이 없는 선택자다(오타이거나 화면이 바뀜). 가린 뒤 새로고침되거나 주소가 바뀌었으면 견줄 기준이 없어 오류가 난다. 둘 다 0건이라는 뜻이 아니니 역시 지우고, 가리기부터 다시 한다.
+- **못 가리는 것:** CSS로 그린 글자(`::before`), 캔버스, 정상으로 뜬 사진 속 얼굴·글자, 닫힌 그림자 DOM(`mode: "closed"`) 안, 입력 칸 안내 글(`placeholder`), 사람 이름인 열 머리글, 선택자로 주지 않은 표 밖의 이름. 재확인도 이것은 세지 않으니 그림을 열어 눈으로 본다. 있으면 그 영역을 잘라 내거나 찍지 않는다. `title`은 그림에 그려지지 않는다.
+- 화면 전체에서 모양으로 훑는 것: 휴대폰 번호(띄어쓰기·`&nbsp;`·점·줄바꿈 없는 하이픈·`+82` 포함, 구분자 없는 11자리 포함), 유선 번호(구분자가 있을 때만: `02-123-4567`, `031 123 4567`, `070.1234.5678`, `+82 2-123-4567`), 이메일, 하이픈 있는 주민번호. 못 잡는 것: 괄호 지역 번호(`(02) 123-4567`), 구분자 없는 유선 번호(주문 번호와 구분이 안 됨), 하이픈 없는 13자리 주민번호(바코드와 구분이 안 됨), 전각 숫자, `<span>` 여러 개로 나뉜 번호. 표와 선택자로 준 상자 안이면 이것도 가려진다. 표와 선택자 밖의 금액·날짜는 그대로 둔다.
+- 열린 그림자 DOM과 같은 출처 iframe 안도 훑는다(표 칸·상자 안에 있는 것도). 다른 출처 iframe은 못 들어가므로 `frames`로 센다. 문서에 그려진 것을 센다: 창 아래에 있어 지금은 안 보여도 긴 캡처면 찍히므로 센다. 0×0, `display:none`, `visibility:hidden`, 문서 위·왼쪽 밖으로 밀어 둔 프레임(분석·reCAPTCHA 등)은 세지 않는다. `frames`가 0이 아니면 그 영역을 잘라 내거나 찍지 않는다.
 - 글자를 투명하게 하고 회색 상자(`#9aa0a6`)로 덮어 배치를 지킨다(`display:none` 안 씀). `-webkit-text-fill-color`가 걸린 글자와 입력 칸 값도 덮는다. 가리지 않은 원본 그림은 남기지 않는다.
