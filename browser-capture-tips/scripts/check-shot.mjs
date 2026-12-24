@@ -45,24 +45,23 @@ export function tiled(png, { width, zoom, height }) {
 }
 // A long capture can repeat its top further down: fullPage repeats the first window height, a zoomed profile repeats at another height
 // (window or document height × or ÷ the zoom), so every distance from half the window height is tried. Returns that distance, 0 = no repeat.
-// shortcut: a last piece under 80px or a tenth of the distance is not judged; lower it if such a sliver is ever reported.
+// shortcut: not judged are a last piece under 80px or a tenth of the distance, a zoom of 50% or less, and a repeat that leaves out the top; widen when one is reported.
 export function repeats(png, band) {
   const { width, height } = dims(png), W = width * 3;
   const r = spawnSync('magick', [png, '-alpha', 'off', '-depth', '8', 'rgb:-'], { maxBuffer: Infinity });
   if (r.error || r.status !== 0) throw new Error(`magick rgb: ${r.error?.message ?? r.stderr}`);
   const px = r.stdout, exact = (i, j) => px.compare(px, j * W, (j + 1) * W, i * W, (i + 1) * W) === 0;
-  const near2 = (i, j) => { for (let a = i * W, b = j * W, e = a + W; a < e; a++, b++) if (Math.abs(px[a] - px[b]) > 5) return false; return true; }; // 2% per channel
   const rows = (n, f) => { for (let i = 0; i < n; i++) if (!f(i)) return false; return true; };
   // A first screen that is itself one colour or one card over and over proves nothing.
   const first = Math.min(band, height);
   for (let q = 1; q <= first / 2; q++) if (rows(first - q, i => exact(i, i + q))) return 0;
   const edges = []; for (let i = 1; i < height; i++) if (!exact(i - 1, i)) edges.push(i);
-  if (!edges.length) return 0;
   for (let p = Math.ceil(band / 2); p < height; p++) {
     const n = Math.min(p, height - p);
     if (n < Math.max(80, p / 10)) break;
-    // The first edge is compared first (almost every distance fails there). A few edges only (a bar, a box) can match by chance unless it is the window height itself.
-    if ((edges[0] >= n || near2(edges[0], edges[0] + p)) && (p === band || edges.filter(i => i < n).length >= 8) && rows(n, i => near2(i, i + p))) return p;
+    // The piece must hold an edge (blank against blank proves nothing); that row goes first, almost every distance fails there. A few edges only
+    // (a bar, a box) can match by chance unless it is the window height itself. Exact pixels: a pale gradient is within any tolerance of itself.
+    if (edges[0] < n && exact(edges[0], edges[0] + p) && (p === band || edges.filter(i => i < n).length >= 8) && rows(n, i => exact(i, i + p))) return p;
   }
   return 0;
 }
@@ -83,7 +82,7 @@ export function check(png, o = {}) {
   const long = Math.max(d.width, d.height);
   if (long > 2576) add(true, 'open', `긴 변 ${long}px: 줄여 보이므로 잘라서 연다 (magick <png> -crop ${d.width}x2000 +repage part-%02d.png)${long > 8000 ? ', 통째로는 열지 않는다(8000px 넘음)' : ''}${long > 16384 ? '. 16384px 넘는 캡처는 반복·깨짐이 날 수 있어 나눠 찍기' : ''}`, true);
   if (o.zoom) { const t = tiled(png, o); add(!t.across && !t.down, 'tile', t.across || t.down ? `타일 그림 (${[t.across && '가로', t.down && '세로'].filter(Boolean).join('·')}): 왼쪽 위 한 칸만 잘라 키우기` : '타일 아님'); }
-  if (o.bands) { const r = repeats(png, o.bands); add(!r, 'repeat', r ? `맨 위가 ${r}px 아래에서 반복됨: fullPage 대신 창 높이를 문서 높이로 맞춰 다시${r === o.bands ? '' : ' (창 높이와 다르면 배율 프로필: references/zoom-profile.md)'}` : '반복 조각 없음'); }
+  if (o.bands) { const r = repeats(png, o.bands); add(!r, 'repeat', r ? `맨 위가 ${r}px 아래에서 반복됨: fullPage 대신 창 높이를 문서 높이로 맞춰 다시${r === o.bands ? '' : ' (창 높이와 다름: 배율 프로필이면 references/zoom-profile.md, 똑같은 카드·띠가 이어지는 화면이면 정상이니 그림을 열어 확인)'}` : '반복 조각 없음'); }
   for (const f of o.frames ?? []) {
     // Only the part inside the picture; a frame wholly outside it is not in this shot.
     const x = Math.max(0, f[0]), y = Math.max(0, f[1]), w = Math.min(d.width, f[0] + f[2]) - x, h = Math.min(d.height, f[1] + f[3]) - y;
@@ -95,7 +94,7 @@ export function check(png, o = {}) {
     const fw = whiteRatio(area), b = contentBox(area), thin = fw > 0.9 || (b.y + b.height < h * 0.6 && h > 200);
     add(true, 'frame', `${at}: 흰 비율 ${fw.toFixed(3)}${thin ? ', 빈 곳이 많음: 그 iframe 주소를 따로 열어 견주고, 다르면 준비 확인 뒤 다시 찍기' : ''}`, thin);
   }
-  if (o.same) { const n = diff(png, o.same), tint = n > 0 && diff(png, o.same, '10%') === 0; add(n === 0, 'still', n === 0 ? '두 장이 같음: 멈춘 화면' : tint ? `두 장이 ${n}px 다르지만 모두 10% 안의 옅은 차이: 색이 전체로 밀렸을 수 있음(바뀌지 않은 곳의 색부터 견주고 두 장을 이어서 다시 찍기)` : `두 장이 ${n}px 다름: 아직 움직임(끝내 안 멈추면 「멈추지 않음」으로 보고)`); }
+  if (o.same) { const n = diff(png, o.same), tint = n > 0 && diff(png, o.same, '10%') === 0; add(n === 0, 'still', n === 0 ? '두 장이 같음: 멈춘 화면' : tint ? `두 장이 ${n}px 다르지만 모두 10% 안의 옅은 차이: 색이 전체로 밀렸거나 일부만 옅게 바뀜(바뀌지 않은 곳의 색부터 견주고 두 장을 이어서 다시 찍기)` : `두 장이 ${n}px 다름: 아직 움직임(끝내 안 멈추면 「멈추지 않음」으로 보고)`); }
   return lines;
 }
 

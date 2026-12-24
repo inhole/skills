@@ -29,12 +29,14 @@ export const CASES = [
   { id: 'PC-zoom80-tall', why: '#170 배율 80%, 창을 문서 높이 3000으로 키움: 조각이 1152×2400이라 아래 600px만 되풀이', make: tile(1440, 3000, 1152, 2400), o: { width: 1440, bands: 900 }, ng: ['repeat'] },
   { id: 'PC-short', why: '#170 문서가 창의 두 배보다 짧음', make: tile(1440, 1500, 1440, 900), o: { width: 1440, bands: 900 }, ng: ['repeat'] },
   { id: 'PH-844', why: '휴대폰 첫 화면 반복', make: tile(390, 3000, 390, 844), o: { width: 390, bands: 844 }, ng: ['repeat'] },
-  { id: 'TINT', why: '#176 같은 화면, 색만 전체로 조금 밀림', make: () => page(1440, 900), and: TINT, o: { width: 1440 }, ng: ['still'], say: /색이 전체로 밀렸/ },
+  { id: 'TINT', why: '#176 같은 화면, 색만 전체로 조금 밀림', make: () => page(1440, 900), and: TINT, o: { width: 1440 }, ng: ['still'], say: /색이 전체로 밀렸거나/ },
   { id: 'MOVED', why: '#176 실제로 움직인 두 장은 색 밀림이라 하지 않음', make: () => page(1440, 900), and: ['-roll', '+0+6'], o: { width: 1440 }, ng: ['still'], say: /아직 움직임/ },
   { id: 'OK-list', why: '비슷한 카드 목록(글자만 다름)', make: () => page(1440, 3000), o: { width: 1440, bands: 900 }, ng: [] },
   { id: 'OK-same-cards', why: '머리 아래 똑같은 카드', make: () => page(1440, 3000, { same: true }), o: { width: 1440, bands: 900 }, ng: [] },
   { id: 'OK-no-header', why: '머리 없이 맨 위부터 똑같은 카드', make: () => page(1440, 3000, { header: false, same: true }), o: { width: 1440, bands: 900 }, ng: [] },
   { id: 'OK-phone-list', why: '휴대폰 비슷한 카드 목록', make: () => page(390, 3000), o: { width: 390, bands: 844 }, ng: [] },
+  { id: 'OK-margins', why: '위아래가 빈 여백인 짧은 글', make: () => ['-size', '1440x1000', 'xc:white', '-fill', '#222', '-draw', Array.from({ length: 24 }, (_, i) => `rectangle 100,${120 + i * 32} ${600 + (i * 97) % 500},${134 + i * 32}`).join(' ')], o: { width: 1440, bands: 900 }, ng: [] },
+  { id: 'OK-gradient', why: '옅은 대각 그라데이션 바탕, 위아래 여백', make: () => ['-size', '1440x3000', '-define', 'gradient:angle=135', 'gradient:#eff6ff-#eef2ff', '-fill', '#222', '-draw', Array.from({ length: 70 }, (_, i) => `rectangle 100,${320 + i * 32} ${600 + (i * 97) % 500},${334 + i * 32}`).join(' ')], o: { width: 1440, bands: 900 }, ng: [] },
 ];
 
 export function run(check) {
