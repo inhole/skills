@@ -15,6 +15,13 @@ compare의 전·후 자동 캡처는 재현성(가짜 응답·시계 고정·같
 - 본문이 안쪽 스크롤 상자인 화면(사이드바 + `main` 스크롤): 먼저 `"fullPage": true`만(창 높이에 묶인 `main`은 창과 같이 길어진다), 잘리면 `"css": "main{overflow:visible!important}"`를 더한다. 본문이 비어 찍히면 `fullPage`를 빼고 `"height": <main의 scrollHeight + 머리 높이>`로 창 높이를 직접 준다.
 - `height`를 900보다 크게 주면 `min-height:100vh`·`height:100vh` 레이아웃은 그 높이까지 늘어난다(창이 그 높이라서 정상). 원래 높이 그대로 아래를 더 보려면 `"css": ".app{min-height:0!important}"`처럼 풀거나 `height` 대신 `fullPage`를 쓴다.
 
+## 되풀이되는 줄 간격 재기
+바뀐 뒤 화면에서 아래 코드를 돌린다(`page.evaluate`나 개발자 도구, 선택자는 한 줄에 놓인 카드와 그 사본 모두). 왼쪽부터 이웃 간격(px)이 나오고, 1px 넘게 다른 값이 있으면 어긋난 것이다. 세로 줄은 `left`·`right`를 `top`·`bottom`으로 바꾼다. 사본 없이 카드를 옮겨 잇는 줄은 이음매가 생긴 뒤(한 바퀴 흐른 뒤)에 잰다.
+```js
+[...document.querySelectorAll('카드 선택자')].map(e => e.getBoundingClientRect()).sort((a, b) => a.left - b.left)
+  .map((r, i, all) => Math.round(r.left - all[i - 1]?.right)).slice(1)
+```
+
 ## 리포트 함께 게시
 `--report`로 만든 리포트를 문서와 함께 게시할 때는 `{file_path:<문서>, root:<결과>, files:{"report/index.html","before/*.png","after/*.png","diff/*.png"}}` 배치를 지킨다(리포트가 `../after` 상대 경로를 씀, 리포트의 Google Fonts만 외부 허용). 리포트 안의 U+FFFD 글자는 compare.mjs가 같은 뜻의 이스케이프로 바꿔 두므로 게시에서 거절되지 않는다.
 

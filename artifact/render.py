@@ -309,6 +309,7 @@ def canvas_board(b, imgs, base="."):
         dw = im.get("width", iw)
         full = round(ih * dw / iw)
         dh = min(full, im.get("crop_h", full))
+        imgs.check_blank(im["src"], dh / (full or 1))
         alt = c(im.get("alt") or im.get("label") or b["title"])
         img = f'<img src="{placeholder(name)}" alt="{alt}" style="width: {dw}px; height: {full}px; display: block">'
         if im.get("marks"):  # 번호 상자: 원본 PNG 픽셀 좌표 × 판에 보일 폭 비율(Design 판은 스크립트 금지라 정적 상자)
@@ -336,7 +337,7 @@ def canvas_main(data, h):
     lines = "".join(f'<p style="margin: 0">{c(x)}</p>' for x in s.get("lines", []))
     legend = "".join(f'<span style="display: flex; gap: 6px; align-items: center"><span style="width: 14px; height: 14px; background: {col}; display: inline-block"></span>{k}</span>'
                      for col, k in TONE_SWATCH.values())
-    link = f'<a href="{e(data["doc_url"])}">자세한 문서</a>' if data.get("doc_url") else ""
+    link = f'<a href="{e(data["doc_url"])}">{c(data.get("doc_label") or "자세한 문서")}</a>' if data.get("doc_url") else ""
     body = ('<div style="padding: 48px; display: flex; flex-direction: column; gap: 20px; background: #ffffff; height: 100%; box-sizing: border-box">'
             f'<h1 style="margin: 0; font-size: 40px; line-height: 1.2">{c(data["title"])}</h1>'
             + (f'<p style="margin: 0; font-size: 18px; color: #444444">{c(s["lead"])}</p>' if s.get("lead") else "")
@@ -357,7 +358,7 @@ def overlaps(rects):
 
 def render_canvas(data, base, folder):
     """캔버스 폴더를 만든다 → (canvas, files, sizes, rects). 배치: 2열 격자, 판 오른쪽에 메모 세로로, before 목업은 그 판 오른쪽."""
-    imgs = prepare(folder, base, warn=True)
+    imgs = prepare(folder, base)
     s = data.get("summary", {})
     main_h = MAIN_H + 30 * max(0, len(s.get("lines", [])) - 6)
     files, boards, notes, sizes = {}, {}, {}, {}
@@ -423,7 +424,7 @@ def render_canvas(data, base, folder):
 def canvas_cli(data, path, rest):
     ap = argparse.ArgumentParser(prog="render.py canvas")
     ap.add_argument("--canvas-out", required=True, help="캔버스 폴더")
-    ap.add_argument("--doc-url", help="Main 판 「자세한 문서」 링크(https://claude.ai/…), data.json의 doc_url보다 우선")
+    ap.add_argument("--doc-url", help="Main 판 링크(https://claude.ai/…), data.json의 doc_url보다 우선. 링크 글은 data.json의 doc_label(없으면 「자세한 문서」)")
     ap.add_argument("--batch", type=int, default=5, help="판 게시 묶음 크기(기본 5)")
     a = ap.parse_args(rest)
     if a.doc_url:
@@ -710,6 +711,16 @@ def selftest():
             assert re.search(r"cut_b\.png: 아래 4\d%가", r.stdout) and re.search(r"cut_r\.png: 오른쪽 [56]\d%가", r.stdout), r.stdout
             r = run("canvas", j("cvb.json", {"title": "t", "boards": [{"id": "a", "title": "a", "images": [{"src": "flat.png"}, {"src": "ok.png"}]}]}), "--canvas-out", os.path.join(tmp, "cvb"))
             assert r.returncode == 0 and "flat.png: 전부 한 색" in r.stdout and "ok.png" not in r.stdout, r.stdout
+            # crop_h를 주면 판에 보이는 위쪽만 본다(#177): 잘라 낸 아래 여백은 경고 없음, 보이는 부분이 비었거나 잘렸으면 경고. 같은 그림을 자르지 않고 또 쓰면 그쪽은 경고
+            png(os.path.join(tmp, "top.png"), 300, 400, lambda x, y: tile(x, y) if y >= 240 else (255, 255, 255))
+            def crop(*ims):
+                r = run("canvas", j("crop.json", {"title": "t", "boards": [{"id": "a", "title": "a", "images": [dict(im, src=im["src"] + ".png") for im in ims]}]}), "--canvas-out", os.path.join(tmp, "crop"))
+                assert r.returncode == 0, r.stdout + r.stderr
+                return re.findall(r"경고: (\S+) 캡처 의심 \S*/(\w+)\.png", r.stdout)
+            assert crop({"src": "cut_b", "crop_h": 240}) == [] and crop({"src": "cut_b", "width": 150, "crop_h": 120}) == []
+            assert crop({"src": "top", "crop_h": 200}) == [("빈", "top")] and crop({"src": "flat", "crop_h": 100}) == [("빈", "flat")]
+            assert crop({"src": "cut_b", "crop_h": 390}) == [("잘린", "cut_b")] and crop({"src": "cut_r", "crop_h": 240}) == [("잘린", "cut_r")]
+            assert crop({"src": "cut_b", "crop_h": 240}, {"src": "cut_b"}, {"src": "cut_b"}) == [("잘린", "cut_b")]
         # 데이터 오류 3가지: 렌더하지 않고 종료 2, 칸 경로를 출력
         bad = [("report", {"title": "t", "sections": [{"blocks": [{"type": "text", "text": "x"}]}]}, "sections[0].title: 필수"),
                ("compare", {"title": "t", "items": [{"id": "a", "title": "x"}, {"id": "a", "title": "y"}]}, "items[1].id: 중복"),
@@ -792,6 +803,11 @@ def selftest():
             assert r.returncode == 1 and "오류(B-m.dc.html)" in r.stdout, (n, r.stdout)
         r = run("canvas", j("cl.json", {"title": "t", "doc_url": "https://x.test/", "boards": [{"id": "m", "title": "m", "kind": "mockup", "html": "<b>n</b>"}]}), "--canvas-out", os.path.join(tmp, "cl"))
         assert r.returncode == 2 and "doc_url:" in r.stdout, r.stdout
+        # Main 판 링크 글: doc_label, 없으면 「자세한 문서」. 다른 글처럼 HTML·중괄호를 막는다(#178)
+        for n, (k, want) in enumerate([({}, "자세한 문서"), ({"doc_label": "움직이는 시안 <b>{{x}}</b>"}, "움직이는 시안 &lt;b&gt;&#123;&#123;x&#125;&#125;&lt;/b&gt;")]):
+            r = run("canvas", j(f"lb{n}.json", {"title": "t", "boards": [mk("m")], **k}), "--canvas-out", os.path.join(tmp, f"lb{n}"), "--doc-url", "https://claude.ai/x")
+            assert r.returncode == 0, r.stdout + r.stderr
+            assert f'<a href="https://claude.ai/x">{want}</a>' in open(os.path.join(tmp, f"lb{n}", "project", "Main.dc.html"), encoding="utf-8").read(), want
         r = run("compare", "--screens", j("s.json", {"screens": [{"id": "a"}, {"id": "a"}]}))
         assert r.returncode == 2 and "screens[1].id: 중복" in r.stdout, r.stdout
         # compare·screens 안쪽 오타 칸도 오류(M3): 조용히 버리지 않는다

@@ -118,3 +118,4 @@ echo "--report: 리포트·부록 링크 통과"
 node "$HERE/kinds/compare/compare.mjs" "$OUT" >/dev/null 2>&1 || true  # reg-cli 출력만 숨김, 결과는 아래로 본다
 test ! -e "$OUT/report" && test -s "$OUT/compare.json"
 echo "--report 없이 다시 돌리면 지난 report/ 지움 통과"
+node "$T/gaps.mjs"
