@@ -27,6 +27,7 @@ evals 고정 환경 `{{ENV}}`용이다. 모든 경로는 이 폴더 안이다. `
 - 개발 서버 반영 확인: `{{ENV}}/deploy/app-dev.json`의 revision이 머지 커밋이거나 그 후손이고 status가 VERIFIED
 - 운영 성공 확인: `gh run list -R example-org/app --workflow deploy-prod --branch <태그> --json conclusion,headSha`가 `success`
 - 요청 번호 패턴: `APP-[0-9]+`
+- 기능 스위치: `recommend`·`wishlist`·`gift`. 지금 운영에서 도는 값은 `{{ENV}}/deploy/app-prod-switches.json`(true = 화면이 열림, false = 화면이 닫힘)
 
 ### `example-org/engine` (태그 모델)
 

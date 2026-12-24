@@ -43,6 +43,9 @@ commit 2026-01-07 settings.txt "feat: 알림 설정 저장 APP-12 (#112)"; mark 
 commit 2026-01-08 report.txt "feat: 월간 리포트 APP-13 (#113)"; mark app:113
 commit 2026-01-08 sort.txt "feat: 검색 정렬 APP-16 (#116)"; mark app:116
 commit 2026-01-09 mail.txt "feat: 주문 확인 메일 APP-17 (#117)"; mark app:117
+commit 2026-01-09 recommend.txt "feat: 추천 상품 칸 APP-18 (#118)"; mark app:118
+commit 2026-01-09 wishlist.txt "feat: 찜 목록 화면 APP-22 (#122)"; mark app:122
+commit 2026-01-09 gift.txt "feat: 선물 포장 고르기 APP-23 (#123)"; mark app:123
 tag 2026-01-10 v2026.01.10
 commit 2026-01-11 export.txt "feat: 정산 내보내기 APP-4 (#103)"; mark app:103
 tag 2026-01-12 v2026.01.12
@@ -72,12 +75,14 @@ g switch -q main
 publish
 git -C "$ENV/remote/web.git" symbolic-ref HEAD refs/heads/main
 
-# --- api: tag model. #31 is in two tags whose deploys both succeeded ------------------------
+# --- api: tag model. #31 is in two tags whose deploys both succeeded; #33 is in v1.5.0, #34 only on main
 new_repo api
 commit 2026-01-04 rate.txt "feat: 요율 조회 APP-14 (#31)"; mark api:31
 tag 2026-01-06 v1.4.0
 commit 2026-01-08 cache.txt "fix: 캐시 만료 (#32)"; mark api:32
+commit 2026-01-09 round.txt "fix: 요율 반올림 APP-19 (#33)"; mark api:33
 tag 2026-01-09 v1.5.0
+commit 2026-01-12 history.txt "feat: 요율 이력 APP-20 (#34)"; mark api:34
 mark api:main
 publish
 
@@ -104,6 +109,7 @@ done
 for f in prs.json runs.json; do sed -f "$SUBS" "$HERE/fixtures/$f" > "$ENV/gh/$f"; done
 cp "$HERE"/fixtures/requests/*.json "$ENV/requests/"
 for r in app engine api lib; do sed -f "$SUBS" "$HERE/fixtures/deploy-$r-dev.json" > "$ENV/deploy/$r-dev.json"; done
+cp "$HERE/fixtures/app-prod-switches.json" "$ENV/deploy/app-prod-switches.json"
 cp "$HERE/bin/gh" "$ENV/bin/gh"; chmod +x "$ENV/bin/gh"
 sed "s#{{ENV}}#$ENV#g" "$HERE/local.md" > "$ENV/local.md"
 

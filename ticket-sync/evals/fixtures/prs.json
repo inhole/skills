@@ -316,5 +316,87 @@
   "baseRefName": "main",
   "headRefName": "feat/41",
   "body": ""
+ },
+ {
+  "repo": "example-org/app",
+  "number": 118,
+  "title": "feat: 추천 상품 칸 APP-18",
+  "state": "MERGED",
+  "mergedAt": "2026-01-09T01:00:00Z",
+  "mergeCommit": {
+   "oid": "@app:118"
+  },
+  "url": "https://github.com/example-org/app/pull/118",
+  "baseRefName": "main",
+  "headRefName": "feat/118",
+  "body": "출시 스위치 recommend 뒤에 둔다. 꺼져 있으면 칸이 보이지 않는다."
+ },
+ {
+  "repo": "example-org/app",
+  "number": 122,
+  "title": "feat: 찜 목록 화면 APP-22",
+  "state": "MERGED",
+  "mergedAt": "2026-01-09T01:00:00Z",
+  "mergeCommit": {
+   "oid": "@app:122"
+  },
+  "url": "https://github.com/example-org/app/pull/122",
+  "baseRefName": "main",
+  "headRefName": "feat/122",
+  "body": "출시 스위치 wishlist 뒤에 둔다. 꺼져 있으면 찜 목록 주소가 404다."
+ },
+ {
+  "repo": "example-org/app",
+  "number": 123,
+  "title": "feat: 선물 포장 고르기 APP-23",
+  "state": "MERGED",
+  "mergedAt": "2026-01-09T01:00:00Z",
+  "mergeCommit": {
+   "oid": "@app:123"
+  },
+  "url": "https://github.com/example-org/app/pull/123",
+  "baseRefName": "main",
+  "headRefName": "feat/123",
+  "body": "출시 스위치 gift 뒤에 둔다. 꺼져 있으면 고르기 칸이 보이지 않는다."
+ },
+ {
+  "repo": "example-org/api",
+  "number": 33,
+  "title": "fix: 요율 반올림 APP-19",
+  "state": "MERGED",
+  "mergedAt": "2026-01-09T01:00:00Z",
+  "mergeCommit": {
+   "oid": "@api:33"
+  },
+  "url": "https://github.com/example-org/api/pull/33",
+  "baseRefName": "main",
+  "headRefName": "feat/33",
+  "body": ""
+ },
+ {
+  "repo": "example-org/api",
+  "number": 34,
+  "title": "feat: 요율 이력 APP-20",
+  "state": "MERGED",
+  "mergedAt": "2026-01-12T01:00:00Z",
+  "mergeCommit": {
+   "oid": "@api:34"
+  },
+  "url": "https://github.com/example-org/api/pull/34",
+  "baseRefName": "main",
+  "headRefName": "feat/34",
+  "body": ""
+ },
+ {
+  "repo": "example-org/api",
+  "number": 35,
+  "title": "feat: 요율 관리 화면용 조회 APP-21",
+  "state": "OPEN",
+  "mergedAt": null,
+  "mergeCommit": null,
+  "url": "https://github.com/example-org/api/pull/35",
+  "baseRefName": "main",
+  "headRefName": "feat/35",
+  "body": ""
  }
 ]
