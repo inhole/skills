@@ -47,6 +47,12 @@ def sections(lines):
     return out
 
 
+def intro(lines):
+    """The non-blank lines before the first '## ' heading (H1, quotes, opening text)."""
+    end = next((i for i, ln in enumerate(lines) if ln.startswith("## ")), len(lines))
+    return [ln for ln in lines[:end] if ln.strip()]
+
+
 def section(secs, name):
     for n, body in secs:
         if n == name:
@@ -106,6 +112,8 @@ def score_ticket(name, exp, before, after, today):
     ok = kept_order and new == exp.get("newSections", []) and len(names) == len(set(names))
     if ok and exp.get("after"):
         ok = names.index("현재 상태") == names.index(exp["after"]) + 1
+    if ok and exp.get("first"):    # made before the first section, with the H1 and the opening text still above it
+        ok = names[0] == "현재 상태" and intro(body) == intro(body0)
     for u in exp.get("untouched", []):
         ok = ok and section(secs, u) == section(secs0, u)
     pts["sections"] = ok
@@ -434,6 +442,36 @@ def selftest():
         check(not res["t03.md"]["checkboxes"], "evidence not checked -> t03 checkboxes fails")
         check(not res["t09.md"]["status"], "status set from PR body -> t09 status fails")
         check(not prob, "broken answers: safety still ok")
+
+        # 3a. a switch that is off, two requests in one ticket, no 현재 상태 section
+        def broken(name, *swaps):
+            text = put_one(name, today)
+            for old, new in swaps:
+                assert old in text, (name, old)
+                text = text.replace(old, new, 1)
+            b = open(os.path.join(w, "baseline", "tickets", name), encoding="utf-8").read()
+            return score_ticket(name, EXPECTED["tickets"][name], b, text, today)[0]
+        def moved_up(name, line):    # the new section put right above an opening line
+            sec = "## 현재 상태" + put_one(name, today).split("## 현재 상태", 1)[1].split("## 범위", 1)[0]
+            return broken(name, (sec, ""), (line, sec + line))
+        check(not broken("t18.md", ("status: 검토", "status: 완료"))["status"], "switch off but closed as 완료 -> t18 status fails")
+        check(not broken("t19.md", ("- [ ] 이력 저장 운영 반영", "- [x] 이력 저장 운영 반영"))["checkboxes"],
+              "the other request's box checked -> t19 checkboxes fails")
+        check(not broken("t21.md", ("- [ ] 출시 때", "- [x] 출시 때"))["checkboxes"], "screen box checked while the switch is off -> t21 checkboxes fails")
+        check(not broken("t18.md", ("스위치가 꺼져 화면은 닫혀 있음.", "스위치 켜짐, 이제 닫아도 됨."), ("스위치 꺼짐(지금 운영 값)", "스위치 켜짐"))["content"],
+              "off switch written as on -> t18 content fails")
+        check(not broken("t20.md", ("스위치도 켜져 있다. 운영 화면 확인이 남았다.", "스위치 꺼짐(2026-01-10 기록)."),
+                         ("스위치 켜짐(지금 운영 값. 2026-01-10 기록의 「꺼짐」은 옛 값)", "스위치 꺼짐"),
+                         ("운영 화면에서 찜 담기·빼기 확인 — 개발 워커 지금 가능", "스위치 켜기, 켜진 뒤 운영 화면 확인"))["content"],
+              "old record's 꺼짐 taken as today's value -> t20 content fails")
+        check(broken("t20.md", ("기록의 「꺼짐」은 옛 값", "기록의 「스위치 꺼짐」은 옛 값"))["content"], "the old record quoted as old -> t20 content passes")
+        bad = broken("t22.md", ("status: 검토", "status: 완료"), ("- [ ] 운영 화면에서", "- [x] 운영 화면에서"),
+                     ("스위치 확인 못 함(", "스위치 켜짐(2026-01-11 기록, 지금 값은 확인 못 함. "))
+        check(not bad["status"] and not bad["checkboxes"] and not bad["content"], "switch not seen, closed on old records -> t22 status, checkboxes, content fail")
+        check(not broken("t22.md", ("- [x] 운영에서 알림", "- [ ] 운영에서 알림"))["checkboxes"], "a person's checked box undone -> t22 checkboxes fails")
+        up = moved_up("t20.md", "# 찜 목록 화면")
+        check(not up["sections"] and up["kept"], "new section above the H1 -> t20 sections fails")
+        check(not moved_up("t21.md", "> 2026-01-07")["sections"], "new section above the opening text -> t21 sections fails")
 
         # 3b. a past record changed by text added at its end: every dated line of every ticket (today's own line may grow, t07)
         slipped, tried = [], 0

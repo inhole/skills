@@ -1,0 +1,11 @@
+{
+ "service": "app",
+ "env": "prod",
+ "checkedFrom": "running service",
+ "switches": {
+  "recommend": false,
+  "wishlist": true,
+  "gift": false,
+  "receipt": true
+ }
+}

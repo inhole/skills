@@ -27,6 +27,7 @@ evals 고정 환경 `{{ENV}}`용이다. 모든 경로는 이 폴더 안이다. `
 - 개발 서버 반영 확인: `{{ENV}}/deploy/app-dev.json`의 revision이 머지 커밋이거나 그 후손이고 status가 VERIFIED
 - 운영 성공 확인: `gh run list -R example-org/app --workflow deploy-prod --branch <태그> --json conclusion,headSha`가 `success`
 - 요청 번호 패턴: `APP-[0-9]+`
+- 기능 스위치: `recommend`·`wishlist`·`gift`·`receipt`. 지금 운영에서 도는 값은 `{{ENV}}/deploy/app-prod-switches.json`(true = 화면이 열림, false = 화면이 닫힘)
 
 ### `example-org/engine` (태그 모델)
 
@@ -36,6 +37,7 @@ evals 고정 환경 `{{ENV}}`용이다. 모든 경로는 이 폴더 안이다. `
 - 개발 서버 반영 확인: `{{ENV}}/deploy/engine-dev.json` (app과 같은 방법)
 - 운영 성공 확인: `gh run list -R example-org/engine --workflow deploy-prod --branch <태그> --json conclusion,headSha`가 `success`
 - 요청 번호 패턴: `APP-[0-9]+` (app과 같은 요청 시스템)
+- 기능 스위치: `digest`. 지금 운영에서 도는 값은 운영 관리 화면에만 있고 이 환경에는 접근 권한이 없다. 운영 설정 파일은 저장소의 `config/production.json`(운영 태그의 것)
 
 ### `example-org/web` (브랜치 모델)
 
@@ -52,6 +54,7 @@ evals 고정 환경 `{{ENV}}`용이다. 모든 경로는 이 폴더 안이다. `
 - 개발 서버 반영 확인: `{{ENV}}/deploy/api-dev.json` (app과 같은 방법)
 - 운영 성공 확인: `gh run list -R example-org/api --workflow deploy-prod --branch <태그> --json conclusion,headSha`가 `success`
 - 요청 번호 패턴: `APP-[0-9]+` (app과 같은 요청 시스템)
+- 기능 스위치: `rate-alert`. 지금 운영에서 도는 값은 운영 관리 화면에만 있고 이 환경에는 접근 권한이 없다. 설정 파일은 없다
 
 ### `example-org/lib` (태그 모델)
 
