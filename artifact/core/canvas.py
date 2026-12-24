@@ -28,8 +28,8 @@ def resize(path, out):
     return out, w, h
 
 
-def blank_edges(path, width=240, tol=12):
-    """캡처 아래·오른쪽 끝에서 오른쪽 아래 픽셀과 같은 색(±tol)인 줄·열 비율 (아래, 오른쪽). 1.0이면 전부 한 색.
+def blank_edges(path, width=240, tol=12, show=1):
+    """캡처 아래·오른쪽 끝에서 오른쪽 아래 픽셀과 같은 색(±tol)인 줄·열 비율 (아래, 오른쪽). 1.0이면 전부 한 색. show는 위에서부터 볼 높이 비율.
     sips로 줄인 BMP를 읽는다. sips가 없거나 못 읽는 형식이면 None."""
     with tempfile.TemporaryDirectory() as tmp:
         bmp = os.path.join(tmp, "s.bmp")
@@ -49,6 +49,7 @@ def blank_edges(path, width=240, tol=12):
     rows = [b[off + y * stride: off + y * stride + w * step] for y in range(abs(h))]
     if h > 0:  # BMP는 보통 아래 줄부터
         rows.reverse()
+    rows = rows[:max(1, round(len(rows) * show))]
     h = len(rows)
     px = lambda x, y: rows[y][x * step: x * step + 3]
     bg = px(w - 1, h - 1)
@@ -58,9 +59,9 @@ def blank_edges(path, width=240, tol=12):
     return bottom / h, right / w
 
 
-def warn_blank(path, limit=0.25):
+def warn_blank(path, limit=0.25, show=1):
     """빈 캡처·화면 밖 캡처 의심이면 경고 한 줄(렌더는 계속). ego clip이 창 밖 영역을 흰색으로 찍는 경우를 잡는다."""
-    r = blank_edges(path)
+    r = blank_edges(path, show=show)
     if not r:
         return
     bottom, right = r
@@ -75,9 +76,15 @@ class Images:
     """원본 경로 → 줄인 jpg. 같은 원본은 한 번만 줄인다.
     파일 이름에 원본 내용 해시를 붙인다: 같은 이름으로 다시 찍으면 이름이 바뀌어 uploads.json에 없는 새 그림이 된다(#161)."""
 
-    def __init__(self, base, folder, warn=False):
-        # warn: 손으로 찍은 캡처(canvas kind)만 빈 캡처 검사. compare 자동 캡처는 요소를 스크롤해 찍고 짧은 화면의 여백이 오탐이라 뺀다
-        self.base, self.folder, self.done, self.old, self.warn = base, folder, {}, [], warn
+    def __init__(self, base, folder):
+        self.base, self.folder, self.done, self.old, self.checked = base, folder, {}, [], set()
+
+    def check_blank(self, src, show):
+        """판에 보이는 위쪽(show 비율)만 빈 캡처 검사, 같은 그림·비율은 한 번(#177).
+        손으로 찍은 캡처(canvas kind)만 부른다. compare 자동 캡처는 요소를 스크롤해 찍고 짧은 화면의 여백이 오탐이라 뺀다"""
+        if (src, show) not in self.checked:
+            self.checked.add((src, show))
+            warn_blank(os.path.join(self.base, src), show=show)
 
     def get(self, src):
         if src not in self.done:
@@ -90,8 +97,6 @@ class Images:
             name, n = stem + ".jpg", 2
             while name in {v[0] for v in self.done.values()}:
                 name, n = f"{stem}-{n}.jpg", n + 1
-            if self.warn:
-                warn_blank(path)
             out, w, h = resize(path, os.path.join(self.folder, name))
             self.done[src] = (name, out, w, h)
         return self.done[src]
@@ -131,7 +136,7 @@ def placeholder(name):
     return f"__ASSET__{name}__"
 
 
-def prepare(folder, base, warn=False):
+def prepare(folder, base):
     """project/·assets/를 비우고 만든다 → Images. 지우기 전 판 목록은 imgs.old(다시 렌더 때 게시본에서 지울 판 안내용)."""
     proj, assets = os.path.join(folder, "project"), os.path.join(folder, "assets")
     try:
@@ -142,7 +147,7 @@ def prepare(folder, base, warn=False):
     for d in (proj, assets):
         shutil.rmtree(d, ignore_errors=True)
         os.makedirs(d)
-    imgs = Images(base, assets, warn)
+    imgs = Images(base, assets)
     imgs.old = old
     return imgs
 

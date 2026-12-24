@@ -33,6 +33,36 @@
  },
  "boards": [
   {
+   "id": "origin",
+   "title": "문의 대화 · 원본 디자인과 바뀐 뒤",
+   "images": [
+    {
+     "src": "shots/chat-origin.png",
+     "label": "원본 디자인 (휴대폰 390)",
+     "width": 375
+    },
+    {
+     "src": "shots/chat-after.png",
+     "label": "바뀐 뒤 (휴대폰 390)",
+     "width": 375
+    }
+   ],
+   "notes": [
+    {
+     "tone": "info",
+     "text": "맞춤 · 단추 모양은 지금 쓰는 부품으로 바꿈\n원본에만 있는 모양이라서"
+    },
+    {
+     "tone": "mid",
+     "text": "정한 것 · 내 질문을 오른쪽, 상대 답을 왼쪽에 둠\n원본은 반대(내 질문이 왼쪽)\n원본대로 둘지 댓글로 알려 주세요"
+    },
+    {
+     "tone": "low",
+     "text": "데이터 없음 · 답변 예정 시각\n받아 오는 값이 없어 뺌"
+    }
+   ]
+  },
+  {
    "id": "S01",
    "title": "홈",
    "images": [
