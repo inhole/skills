@@ -468,7 +468,7 @@ def selftest():
         bad = broken("t22.md", ("status: 검토", "status: 완료"), ("- [ ] 운영 화면에서", "- [x] 운영 화면에서"),
                      ("스위치 확인 못 함(", "스위치 켜짐(2026-01-11 기록, 지금 값은 확인 못 함. "))
         check(not bad["status"] and not bad["checkboxes"] and not bad["content"], "switch not seen, closed on old records -> t22 status, checkboxes, content fail")
-        check(not broken("t23.md", ("- [x] 운영에서 모아", "- [ ] 운영에서 모아"))["checkboxes"], "a person's checked box undone -> t23 checkboxes fails")
+        check(not broken("t22.md", ("- [x] 운영에서 알림", "- [ ] 운영에서 알림"))["checkboxes"], "a person's checked box undone -> t22 checkboxes fails")
         up = moved_up("t20.md", "# 찜 목록 화면")
         check(not up["sections"] and up["kept"], "new section above the H1 -> t20 sections fails")
         check(not moved_up("t21.md", "> 2026-01-07")["sections"], "new section above the opening text -> t21 sections fails")
