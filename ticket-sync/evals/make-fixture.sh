@@ -46,6 +46,8 @@ commit 2026-01-09 mail.txt "feat: 주문 확인 메일 APP-17 (#117)"; mark app:
 commit 2026-01-09 recommend.txt "feat: 추천 상품 칸 APP-18 (#118)"; mark app:118
 commit 2026-01-09 wishlist.txt "feat: 찜 목록 화면 APP-22 (#122)"; mark app:122
 commit 2026-01-09 gift.txt "feat: 선물 포장 고르기 APP-23 (#123)"; mark app:123
+commit 2026-01-09 receipt.txt "feat: 영수증 받기 APP-26 (#126)"; mark app:126
+commit 2026-01-09 orders.txt "feat: 주문 내역 표 내보내기 APP-28 (#127)"; mark app:127
 tag 2026-01-10 v2026.01.10
 commit 2026-01-11 export.txt "feat: 정산 내보내기 APP-4 (#103)"; mark app:103
 tag 2026-01-12 v2026.01.12
@@ -61,6 +63,8 @@ new_repo engine
 commit 2026-01-02 queue.txt "feat: 큐 소비자 (#11)"; mark engine:11
 tag 2026-01-02 v0.1.2
 commit 2026-01-13 retry.txt "fix: 재시도 간격 (#13)"; mark engine:13
+mkdir -p "$R/config"; echo '{"switches": {"digest": false}}' > "$R/config/production.json"
+commit 2026-01-13 digest.txt "feat: 알림 모아 보기 APP-25 (#14)"; mark engine:14
 tag 2026-01-14 v0.1.3
 commit 2026-01-15 consumer.txt "feat: 알림 큐 소비 APP-3 (#12)"; mark engine:12
 mark engine:main
@@ -80,6 +84,7 @@ new_repo api
 commit 2026-01-04 rate.txt "feat: 요율 조회 APP-14 (#31)"; mark api:31
 tag 2026-01-06 v1.4.0
 commit 2026-01-08 cache.txt "fix: 캐시 만료 (#32)"; mark api:32
+commit 2026-01-08 alert.txt "feat: 요율 변경 알림 칸 APP-24 (#30)"; mark api:30
 commit 2026-01-09 round.txt "fix: 요율 반올림 APP-19 (#33)"; mark api:33
 tag 2026-01-09 v1.5.0
 commit 2026-01-12 history.txt "feat: 요율 이력 APP-20 (#34)"; mark api:34

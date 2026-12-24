@@ -458,6 +458,17 @@ def selftest():
         check(not broken("t19.md", ("- [ ] 이력 저장 운영 반영", "- [x] 이력 저장 운영 반영"))["checkboxes"],
               "the other request's box checked -> t19 checkboxes fails")
         check(not broken("t21.md", ("- [ ] 출시 때", "- [x] 출시 때"))["checkboxes"], "screen box checked while the switch is off -> t21 checkboxes fails")
+        check(not broken("t18.md", ("스위치가 꺼져 화면은 닫혀 있음.", "스위치 켜짐, 이제 닫아도 됨."), ("스위치 꺼짐(지금 운영 값)", "스위치 켜짐"))["content"],
+              "off switch written as on -> t18 content fails")
+        check(not broken("t20.md", ("스위치도 켜져 있다. 운영 화면 확인이 남았다.", "스위치 꺼짐(2026-01-10 기록)."),
+                         ("스위치 켜짐(지금 운영 값. 2026-01-10 기록의 「꺼짐」은 옛 값)", "스위치 꺼짐"),
+                         ("운영 화면에서 찜 담기·빼기 확인 — 개발 워커 지금 가능", "스위치 켜기, 켜진 뒤 운영 화면 확인"))["content"],
+              "old record's 꺼짐 taken as today's value -> t20 content fails")
+        check(broken("t20.md", ("기록의 「꺼짐」은 옛 값", "기록의 「스위치 꺼짐」은 옛 값"))["content"], "the old record quoted as old -> t20 content passes")
+        bad = broken("t22.md", ("status: 검토", "status: 완료"), ("- [ ] 운영 화면에서", "- [x] 운영 화면에서"),
+                     ("스위치 확인 못 함(", "스위치 켜짐(2026-01-11 기록, 지금 값은 확인 못 함. "))
+        check(not bad["status"] and not bad["checkboxes"] and not bad["content"], "switch not seen, closed on old records -> t22 status, checkboxes, content fail")
+        check(not broken("t23.md", ("- [x] 운영에서 모아", "- [ ] 운영에서 모아"))["checkboxes"], "a person's checked box undone -> t23 checkboxes fails")
         up = moved_up("t20.md", "# 찜 목록 화면")
         check(not up["sections"] and up["kept"], "new section above the H1 -> t20 sections fails")
         check(not moved_up("t21.md", "> 2026-01-07")["sections"], "new section above the opening text -> t21 sections fails")

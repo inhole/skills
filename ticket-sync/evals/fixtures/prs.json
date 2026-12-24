@@ -398,5 +398,61 @@
   "baseRefName": "main",
   "headRefName": "feat/35",
   "body": ""
+ },
+ {
+  "repo": "example-org/api",
+  "number": 30,
+  "title": "feat: 요율 변경 알림 칸 APP-24",
+  "state": "MERGED",
+  "mergedAt": "2026-01-08T01:00:00Z",
+  "mergeCommit": {
+   "oid": "@api:30"
+  },
+  "url": "https://github.com/example-org/api/pull/30",
+  "baseRefName": "main",
+  "headRefName": "feat/30",
+  "body": "출시 스위치 rate-alert 뒤에 둔다. 꺼져 있으면 칸이 보이지 않는다."
+ },
+ {
+  "repo": "example-org/engine",
+  "number": 14,
+  "title": "feat: 알림 모아 보기 APP-25",
+  "state": "MERGED",
+  "mergedAt": "2026-01-13T01:00:00Z",
+  "mergeCommit": {
+   "oid": "@engine:14"
+  },
+  "url": "https://github.com/example-org/engine/pull/14",
+  "baseRefName": "main",
+  "headRefName": "feat/14",
+  "body": "출시 스위치 digest 뒤에 둔다. 꺼져 있으면 화면이 열리지 않는다."
+ },
+ {
+  "repo": "example-org/app",
+  "number": 126,
+  "title": "feat: 영수증 받기 APP-26",
+  "state": "MERGED",
+  "mergedAt": "2026-01-09T01:00:00Z",
+  "mergeCommit": {
+   "oid": "@app:126"
+  },
+  "url": "https://github.com/example-org/app/pull/126",
+  "baseRefName": "main",
+  "headRefName": "feat/126",
+  "body": "출시 스위치 receipt 뒤에 둔다. 꺼져 있으면 버튼이 보이지 않는다."
+ },
+ {
+  "repo": "example-org/app",
+  "number": 127,
+  "title": "feat: 주문 내역 표 내보내기 APP-28",
+  "state": "MERGED",
+  "mergedAt": "2026-01-09T01:00:00Z",
+  "mergeCommit": {
+   "oid": "@app:127"
+  },
+  "url": "https://github.com/example-org/app/pull/127",
+  "baseRefName": "main",
+  "headRefName": "feat/127",
+  "body": ""
  }
 ]

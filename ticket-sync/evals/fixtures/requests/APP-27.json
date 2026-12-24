@@ -1,0 +1,14 @@
+{
+ "key": "APP-27",
+ "status": "진행 중",
+ "subtasks": [
+  {
+   "key": "APP-28",
+   "status": "진행 중"
+  },
+  {
+   "key": "APP-29",
+   "status": "할 일"
+  }
+ ]
+}

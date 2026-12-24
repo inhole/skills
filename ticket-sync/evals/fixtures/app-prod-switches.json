@@ -5,6 +5,7 @@
  "switches": {
   "recommend": false,
   "wishlist": true,
-  "gift": false
+  "gift": false,
+  "receipt": true
  }
 }
