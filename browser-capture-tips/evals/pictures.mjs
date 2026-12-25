@@ -21,6 +21,7 @@ const page = (w, h, { header = true, same = false } = {}) => {
 const tile = (w, h, cw, ch) => mk => ['-size', `${w}x${h}`, `tile:${mk('cell', page(cw, ch))}`];
 const TINT = ['-color-matrix', '0.97 0 0 0 1 0 0 0 0.94']; // the whole picture shifted a little, as by another display colour profile
 
+// and: the second shot for --same, made from the first (a list) or on its own (a function).
 // ng: the items that must be NG (none = a normal picture); say: text the NG line must have.
 export const CASES = [
   { id: 'PC-900', why: '#170 1440×900 창 조각이 그대로 되풀이', make: tile(1440, 3000, 1440, 900), o: { width: 1440, bands: 900 }, ng: ['repeat'] },
@@ -36,6 +37,12 @@ export const CASES = [
   { id: 'TILE-80-tall', why: '배율 80% 타일, 긴 캡처', make: tile(1440, 2200, 1152, 1760), o: { width: 1440 }, ng: ['tile'] },
   { id: 'TINT', why: '#176 같은 화면, 색만 전체로 조금 밀림', make: () => page(1440, 900), and: TINT, o: { width: 1440 }, ng: ['still'], say: /색이 전체로 밀렸거나/ },
   { id: 'MOVED', why: '#176 실제로 움직인 두 장은 색 밀림이라 하지 않음', make: () => page(1440, 900), and: ['-roll', '+0+6'], o: { width: 1440 }, ng: ['still'], say: /아직 움직임/ },
+  // #190: the first shot after a timed-out one is drawn enlarged (twice, on a Retina screen), top left only, at the right picture size. One picture cannot tell; the next shot can.
+  { id: 'DOUBLED', why: '#190 시간 초과 뒤 첫 그림만 2배로 확대, 왼쪽 위만', make: () => [...page(1440, 900), '-resize', '200%', '-crop', '1440x900+0+0', '+repage'], and: () => page(1440, 900), o: { width: 1440 }, ng: ['still'], say: /첫 장이 2배로 확대/ },
+  { id: 'DOUBLED-390', why: '#190 390 폭, 확대된 쪽이 둘째 장', make: () => page(390, 844), and: ['-resize', '200%', '-crop', '390x844+0+0', '+repage'], o: { width: 390 }, ng: ['still'], say: /둘째 장이 2배로 확대/ },
+  { id: 'DOUBLED-zoom80', why: '#190 배율 80% 대처 2: 1.6배', make: () => [...page(1440, 900), '-resize', '160%', '-crop', '1440x900+0+0', '+repage'], and: () => page(1440, 900), o: { width: 1440 }, ng: ['still'], say: /첫 장이 1\.6배로 확대/ },
+  { id: 'LOADED', why: '#190 빈 화면 뒤 내용이 뜬 두 장은 확대라 하지 않음', make: () => ['-size', '1440x900', 'xc:#f4f5f7', '-fill', '#204080', '-draw', 'rectangle 0,0 1439,3'], and: () => page(1440, 900), o: { width: 1440 }, ng: ['still'], say: /아직 움직임/ },
+  { id: 'OTHER', why: '#190 카드 내용이 바뀐 두 장은 확대라 하지 않음', make: () => page(1440, 900), and: () => page(1440, 900, { same: true }), o: { width: 1440 }, ng: ['still'], say: /아직 움직임/ },
   { id: 'OK-list', why: '비슷한 카드 목록(글자만 다름)', make: () => page(1440, 3000), o: { width: 1440, bands: 900 }, ng: [] },
   { id: 'OK-same-cards', why: '머리 아래 똑같은 카드', make: () => page(1440, 3000, { same: true }), o: { width: 1440, bands: 900 }, ng: [] },
   { id: 'OK-no-header', why: '머리 없이 맨 위부터 똑같은 카드', make: () => page(1440, 3000, { header: false, same: true }), o: { width: 1440, bands: 900 }, ng: [] },
@@ -56,7 +63,7 @@ export function run(check) {
   try {
     return CASES.map(c => {
       const mk = (n, a) => { const f = join(tmp, `${c.id}-${n}.png`); execFileSync('magick', [...a, f]); return f; };
-      const png = mk('a', c.make(mk)), ls = check(png, { ...c.o, ...(c.and ? { same: mk('b', [png, ...c.and]) } : {}) }).filter(l => !l.ok);
+      const png = mk('a', c.make(mk)), ls = check(png, { ...c.o, ...(c.and ? { same: mk('b', typeof c.and === 'function' ? c.and() : [png, ...c.and]) } : {}) }).filter(l => !l.ok);
       const pass = ls.map(l => l.item).join() === c.ng.join() && (!c.say || c.say.test(ls[0].text));
       return { ...c, pass, got: ls.map(l => `${l.item}: ${l.text}`).join('; ') || 'NG 없음' };
     });

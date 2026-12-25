@@ -59,7 +59,7 @@
     ```
 - **클릭은 DOM으로 누른다.** 대처 2로 보정한 뒤 `page.click`·좌표 클릭이 위쪽으로 어긋나 화면 아래쪽에서 위 행을 눌렀다(2026-12-19 스킬 피드백 보고 기준. 2026-12-23 80% 프로필 로컬 화면에서는 대처 2의 `page.click`이 맞았고, 배율로 나누면 빗나갔다). 배율 프로필에서는 `page.evaluate((sel) => document.querySelector(sel).click(), SEL)`이나 요소에 포커스를 준 뒤 키보드 Enter로 누르고, 누른 뒤 열린 화면을 다시 읽어 맞는 행이 열렸는지 확인한다.
 - **clip 좌표 단위:** `screenshot({ clip })`·CDP `clip`은 CSS px(페이지 좌표)로 받는데, 배율이 걸리면 그림은 장치 px로 그려져 둘이 어긋난다. 배율이 걸린 프로필에서는 `clip`으로 자르지 말고, 찍은 그림을 열어 잰 픽셀 값으로 자른다(위 `magick`).
-- **그림이 비거나 일부만 그려지면 raw CDP로 찍는다.** 배율 프로필에서 에뮬레이션 뒤 `page.screenshot`이 오류 없이 빈 그림(90%, 스크롤하며 찍을 때)이나 위 일부만 그리고 나머지가 흰 그림(80%, 위 160px만)을 낸다. 이때 CDP `Page.captureScreenshot`(`fromSurface: true`)은 에뮬레이션 폭(80%면 1152)으로 제대로 찍혔고, 그 그림을 1440 폭으로 키워 썼다. 이 CDP 호출이 시간 초과면 `page.cdp("Page.bringToFront")` 뒤 한 번 다시 찍는다(ego Page에는 `bringToFront()`가 없다). 찍은 뒤 흰 영역 비율을 본다(`SKILL.md` 4절).
+- **그림이 비거나 일부만 그려지면 raw CDP로 찍는다.** 배율 프로필에서 에뮬레이션 뒤 `page.screenshot`이 오류 없이 빈 그림(90%, 스크롤하며 찍을 때)이나 위 일부만 그리고 나머지가 흰 그림(80%, 위 160px만)을 낸다. 이때 CDP `Page.captureScreenshot`(`fromSurface: true`)은 에뮬레이션 폭(80%면 1152)으로 제대로 찍혔고, 그 그림을 1440 폭으로 키워 썼다. 이 CDP 호출이 시간 초과면 `page.cdp("Page.bringToFront")` 뒤 다시 찍되, 시간 초과 뒤 처음 찍힌 그림은 버리고 한 장 더 찍는다(확대돼 왼쪽 위만 찍힐 수 있다. 재시도 함수 `shoot`는 `long-capture.md` 「캡처가 멈추거나 시간 초과일 때」. ego Page에는 `bringToFront()`가 없다). 찍은 뒤 흰 영역 비율을 본다(`SKILL.md` 4절).
   ```js
   const fs = await import("node:fs");   // top-level await가 있는 라운드에서는 require가 안 된다
   const { data } = await page.cdp("Page.captureScreenshot", { format: "png", fromSurface: true });

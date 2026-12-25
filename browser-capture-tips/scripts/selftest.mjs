@@ -159,7 +159,7 @@ assert.ok(!checkAccount(none, null).ok && checkAccount(none, '시험 사용자 A
 const accCli = spawnSync('node', [join(HERE, 'account.mjs'), acc, '시험 사용자 B'], { encoding: 'utf8' });
 assert.ok(accCli.status === 1 && /계정 바뀜/.test(accCli.stdout), accCli.stdout + accCli.stderr);
 
-// Doc rules from feedback issues #139–#142, #145, #158–#160, #170, #176 and #124 stay written where the reader looks.
+// Doc rules from feedback issues #139–#142, #145, #158–#160, #170, #176, #189, #190 and #124 stay written where the reader looks.
 const doc = f => readFileSync(join(HERE, '..', f), 'utf8');
 for (const [f, re, what] of [
   ['SKILL.md', /ego-browser nodejs < round\.js/, '#139 long round script on stdin'],
@@ -179,6 +179,9 @@ for (const [f, re, what] of [
   ['SKILL.md', /--setup <스킬>\/scripts\/ready-setup\.mjs/, '#158 capture.mjs with the iframe-aware ready check'],
   ['references/long-capture.md', /움직임이 없는 화면에서 시간 초과면 움직임을 만들어 다시 찍는다/, '#159 still page: bring to front, then shoot with motion'],
   ['references/long-capture.md', /await tick\(true\)/, '#159 the retry wrapper turns motion on'],
+  ['references/long-capture.md', /setInterval\(/, '#189 the dot is redrawn by the main thread, not by a compositor-only animation'],
+  ['references/long-capture.md', /시간 초과 뒤 처음 찍힌 그림은 버리고 한 장 더 찍는다/, '#190 throw away the first picture after a timeout'],
+  ['references/zoom-profile.md', /시간 초과 뒤 처음 찍힌 그림은 버리고 한 장 더 찍는다/, '#190 same rule in a zoomed profile'],
   ['references/long-capture.md', /caffeinate -u -t 60/, '#159 wake a display that is asleep'],
   ['references/interaction-pitfalls.md', /c\.x \/ ZOOM[\s\S]*window\.__hit/, '#145 touch tap checks the received event target'],
   ['SKILL.md', /긴 캡처는 폭과 관계없이\(PC 1440도\) `--bands <키우기 전 창 높이>`/, '#170 repeat check at desktop width too'],
@@ -219,6 +222,31 @@ for (const [zoom, want] of Object.entries({ 0.8: [312, 614, 615, 819, 820, 1152]
     for (const w of [390, 1440]) assert.equal(widthOf(w, z), Math.round(w * z), `${w} unchanged at zoom ${z}`);
   }
 }
+
+// #189 #190 long-capture.md shoot, run from the document's own code on a stand-in page: `stalls` shots time out, and the first picture after one is enlarged.
+const shootCode = doc('references/long-capture.md').match(/( *const tick = [\s\S]*?\n    \};\n)    ```/)[1];
+const shootOn = async (stalls, { width = 390, after = width } = {}) => {
+  const log = []; let left = stalls, stale = false, dot = false, inner = width;
+  const page = {
+    evaluate: async (f, on) => { if (!/capture-tick/.test(f)) return inner; dot = on; log.push(on ? 'tick' : 'untick'); },
+    cdp: async m => {
+      if (m === 'Browser.getWindowForTarget') return { windowId: 1 };
+      if (m === 'Browser.setWindowBounds') { inner = 1920; log.push('normal'); }
+      if (m !== 'Page.captureScreenshot') return;
+      if (left-- > 0) { stale = true; throw new Error('timeout'); }
+      const data = stale ? 'enlarged' : 'good'; stale = false; log.push(`${data}${dot ? '+tick' : ''}`); return { data };
+    },
+  };
+  const refit = async () => { inner = after; log.push('refit'); };
+  const got = await new Function('page', 'refit', `${shootCode}; return shoot({ format: 'png' }, refit);`)(page, refit).catch(e => e.message);
+  return { got, log: log.join(' '), dot };
+};
+assert.deepEqual(await shootOn(0), { got: 'good', log: 'good untick', dot: false }, 'no timeout: one shot, no dot');
+assert.deepEqual(await shootOn(1), { got: 'good', log: 'tick enlarged+tick good+tick untick', dot: false }, '#190 the first picture after a timeout is thrown away');
+assert.deepEqual(await shootOn(2), { got: 'good', log: 'tick normal refit enlarged+tick good+tick untick', dot: false }, '#189 the width is set again after the window state');
+const lost = await shootOn(2, { after: 1920 }), never = await shootOn(9);
+assert.ok(/폭/.test(lost.got) && !lost.dot, `#189 a width that did not come back stops: ${lost.got}`);
+assert.ok(/시간 초과 3회/.test(never.got) && !never.dot, `three timeouts stop, the dot removed: ${never.got}`);
 
 if (process.argv.includes('--ego')) {
   // #143 on a real screen: two rounds (two ego-browser nodejs runs, script on stdin) on evals/fixtures/account.html;

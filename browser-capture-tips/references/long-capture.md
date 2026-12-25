@@ -57,36 +57,42 @@
 
 - **먼저 탭이 숨겨졌는지 본다.** 창이 최소화·가려짐·다른 데스크톱·화면 꺼짐이면 그 탭은 프레임을 그리지 않아 캡처가 새 프레임을 기다리며 멈춘다(Chromium `page_handler.cc` 주석, Cursor·claude-code #78221 보고). 이때도 `evaluate`·스냅숏은 된다. `document.visibilityState`가 `hidden`이면 `page.cdp("Page.bringToFront")` 뒤 다시 보고, 그래도 `hidden`이면 「창이 가려짐」으로 보고하고 멈춘다. `visible`이면 앞으로 가져오지 않는다(사용자 창을 빼앗지 않게). `ready.js`는 이때 `hidden tab`을 알린다.
   - 2026-12-20 Ego Lite 실측: 같은 작업 공간에서 뒤에 있는 탭도 `visible`이고 `requestAnimationFrame`이 돌았다. CDP `Browser.setWindowBounds`로 창을 최소화해도 적용되지 않아 `hidden`을 만들지 못했다. 캡처 시간은 같은 탭에서 0.06–8.2초로 들쭉날쭉했다(뒤 탭·앞 탭 모두). `Emulation.setFocusEmulationEnabled`는 `visible` 탭에서는 차이를 확인하지 못해 넣지 않았다.
-- **캡처가 멈추면 한 번 다시 찍는다.** 에뮬레이션을 건 뒤 `screenshot()`이 가끔 `PageUnresponsiveError`(15초 안에 프레임 없음)로 실패한다(390에서 화면·clip 캡처를 번갈아 찍으면 두 번에 한 번꼴). 같은 라운드에서 같은 옵션으로 한 번 다시 찍으면 찍혔다. 두 번째도 실패하면 수치 재기(크기·좌표를 읽는 `evaluate`)와 찍기를 나눠 다시 찍고, 그래도 실패하면 페이지 상태를 보고 멈춘다. 탭이 보이고 화면도 그려지는데 캡처만 15초를 넘긴 때에 나누고 다시 하니 됐다는 보고가 근거다(2026-12-24, 원인 모름, 재현 못 함). 탭 여러 개를 동시에 찍지 않는다(같은 날 탭 세 개를 동시에 찍을 때 다섯 번 15초를 넘겼다). CDP `Page.captureScreenshot`도 같다(2026-12-18: 실패·성공이 번갈아 나왔고, 실패 뒤 `Page.bringToFront` 하고 다시 찍으면 8번 모두 찍힘).
+- **캡처가 멈추면 한 번 다시 찍는다.** 에뮬레이션을 건 뒤 `screenshot()`이 가끔 `PageUnresponsiveError`(15초 안에 프레임 없음)로 실패한다(390에서 화면·clip 캡처를 번갈아 찍으면 두 번에 한 번꼴). 같은 라운드에서 같은 옵션으로 한 번 다시 찍으면 찍혔다. **시간 초과 뒤 처음 찍힌 그림은 버리고 한 장 더 찍는다**(아래 줄). 두 번째도 실패하면 수치 재기(크기·좌표를 읽는 `evaluate`)와 찍기를 나눠 다시 찍고, 그래도 실패하면 페이지 상태를 보고 멈춘다. 탭이 보이고 화면도 그려지는데 캡처만 15초를 넘긴 때에 나누고 다시 하니 됐다는 보고가 근거다(2026-12-24, 원인 모름, 재현 못 함). 탭 여러 개를 동시에 찍지 않는다(같은 날 탭 세 개를 동시에 찍을 때 다섯 번 15초를 넘겼다). CDP `Page.captureScreenshot`도 같다(2026-12-18: 실패·성공이 번갈아 나왔고, 실패 뒤 `Page.bringToFront` 하고 다시 찍으면 8번 모두 찍힘).
+  - **그 첫 그림은 확대돼 왼쪽 위만 찍힐 수 있다.** 폭·그림 크기는 맞아 `check-shot.mjs --width`가 통과한다. 2026-12-25 Ego Lite 실측(Retina 화면): 폭을 새로 맞추고 첫 캡처를 1–15ms에 끊은 뒤 찍으니 50번 중 18번 첫 장이 2배(배율 80% 대처 2는 1.6배)였고, 이어 찍은 둘째·셋째 장은 모두 정상이었다. 배율 100%·80%, 1440·390, CDP·`page.screenshot` 모두 같고, 끊지 않으면 0번이었다. 의심되면 한 장 더 찍어 `check-shot.mjs a.png --same b.png`로 견준다(어느 장이 확대됐는지 알려 준다).
   - **옆 시트·다이얼로그를 연 뒤 멈추면 에뮬레이션을 풀고 찍는다.** 1440 에뮬레이션 중 목록 행을 눌러 옆 시트(상세 패널)를 열자 `screenshot`이 `PageUnresponsiveError`로 멈췄고, `bringToFront` 뒤 재시도·raw CDP `Page.captureScreenshot`도 시간 초과였다(2026-12-19 스킬 피드백 보고 기준). 이때는 `Emulation.clearDeviceMetricsOverride`로 풀고 페이지를 다시 열어(그 시트까지 다시 열고) 실제 창 폭으로 찍는다. 보고에 「에뮬레이션 없이 창 폭 N으로 찍음」이라고 적는다.
   - **다이얼로그(확인 창)를 연 뒤 `page.screenshot`이 `PageUnresponsiveError`로 멈추면** 에뮬레이션이 없어도 CDP `Page.captureScreenshot`(`format: "jpeg"`)을 먼저 쓰고, 실패하면 `Page.bringToFront` 뒤 한 번 다시 찍는다(2026-12-20 보고 기준, 관리자형 웹 1440). 그래도 안 되면 위 줄대로 에뮬레이션을 풀고 찍는다.
-  - **움직임이 없는 화면에서 시간 초과면 움직임을 만들어 다시 찍는다.** 멈춘 플레이어 화면을 1440 에뮬레이션으로 찍자 시간 초과였고, 영상·움직임이 도는 상태에서는 찍혔다(2026-12-23 보고 기준). 캡처는 새 프레임을 기다리는데 바뀌는 것이 없으면 프레임이 안 나올 수 있다. `bringToFront` 뒤 아래 `tick`(눈에 안 보이는 1px 움직임)을 켠 채 다시 찍고 지운다.
+  - **움직임이 없는 화면에서 시간 초과면 움직임을 만들어 다시 찍는다.** 멈춘 플레이어 화면을 1440 에뮬레이션으로 찍자 시간 초과였고, 영상·움직임이 도는 상태에서는 찍혔다(2026-12-23 보고 기준). 캡처는 새 프레임을 기다리는데 바뀌는 것이 없으면 프레임이 안 나올 수 있다. `bringToFront` 뒤 아래 `tick`(30ms마다 배경색이 바뀌는 2px 점)을 켠 채 다시 찍고 지운다. 2026-12-25 실측(80% 프로필의 정적인 화면, 1440·390, 1.5초 제한): 그냥 이어 찍으면 80장 중 35장이 시간 초과(거의 한 장 걸러 한 장)였고, 점을 켜면 64장 모두 찍혔다. 투명도만 바꾸는 `animate`로는 안 풀렸다는 보고가 있어(그날 실측에서는 64장 모두 찍힘) 페이지가 매번 다시 그리는 `setInterval`을 쓴다. 점은 그림에서 색 1단계(255 중) 안이라 안 보인다. 검정·흰색으로 바꾸면 점이 찍힌다.
   - **화면이 꺼져 있는지도 본다.** 화면이 꺼진 동안 `PageUnresponsiveError`로 멈췄고 깨우자 풀렸다는 보고가 있다(2026-12-23). 라운드 밖 셸에서 `system_profiler SPDisplaysDataType | grep "Display Asleep: Yes"`가 나오면 `caffeinate -u -t 60 &`로 깨우고 다시 찍는다(잠금은 풀리지 않는다). 위 줄과 같은 원인(새 프레임이 안 나옴)으로 보이지만 확인하지 못했다: 같은 날 화면 3대가 모두 꺼진 채 멈춘 화면·움직이는 화면을 찍으니 둘 다 0.1초 안에 찍혔다. 꺼진 화면만으로 늘 멈추지는 않는다.
-  - **창이 다른 화면 위에 최대화돼 있으면 시간 초과가 이어진다.** `requestAnimationFrame`이 돌고 `visibilityState`가 `visible`이어도 에뮬레이션 뒤 `Page.captureScreenshot`이 계속 시간 초과였고, 작업 공간을 새로 만들어도 같았다(2026-12-21 보고 기준). 창 상태를 `normal`로 풀면 찍혔다. 재시도 래퍼에 넣어 둔다:
+  - **창이 다른 화면 위에 최대화돼 있으면 시간 초과가 이어진다.** `requestAnimationFrame`이 돌고 `visibilityState`가 `visible`이어도 에뮬레이션 뒤 `Page.captureScreenshot`이 계속 시간 초과였고, 작업 공간을 새로 만들어도 같았다(2026-12-21 보고 기준). 창 상태를 `normal`로 풀면 찍혔다. **`normal`로 되돌린 뒤에는 폭을 다시 맞추고 `innerWidth`를 확인한다.** 재시도 래퍼에 모두 넣어 둔다(`shoot({ format: "png" }, refit)`):
     ```js
     const tick = (on) => page.evaluate((on) => {
       document.getElementById("capture-tick")?.remove();
       if (!on) return;
       const d = document.createElement("div");
       d.id = "capture-tick";
-      d.style.cssText = "position:fixed;left:0;top:0;width:1px;height:1px;background:#000;pointer-events:none";
+      d.style.cssText = "position:fixed;left:0;top:0;width:2px;height:2px;pointer-events:none";
       document.body.append(d);
-      d.animate([{ opacity: 0.004 }, { opacity: 0.008 }], { duration: 200, iterations: Infinity });   // freeze.js에 멈추지 않는다
+      let n = 0;
+      const t = setInterval(() => { if (d.isConnected) d.style.background = `rgba(0,0,0,${n++ % 2 ? 0 : 0.004})`; else clearInterval(t); }, 30);
     }, on).catch(() => {});
-    const shoot = async (req) => {
-      for (let i = 0; i < 3; i++) {
-        try {
-          const { data } = await page.cdp("Page.captureScreenshot", req);
-          if (i > 0) await tick(false);
-          return data;
-        }
-        catch (e) {
+    // refit: 폭을 다시 맞추는 함수. 예: () => page.cdp("Emulation.setDeviceMetricsOverride", { … }), 배율 프로필이면 () => fit(1440, 900)
+    const shoot = async (req, refit) => {
+      const cap = async () => (await page.cdp("Page.captureScreenshot", req)).data;
+      const wide = () => page.evaluate(() => innerWidth), want = await wide();
+      try {
+        for (let i = 0; i < 3; i++) {
+          const data = await cap().then((first) => (i ? cap() : first)).catch(() => null);   // 다시 찍을 때는 첫 장을 버리고 한 장 더
+          if (data) return data;
           if (i === 0) { await page.cdp("Page.bringToFront").catch(() => {}); await tick(true); }
-          else { const { windowId } = await page.cdp("Browser.getWindowForTarget"); await page.cdp("Browser.setWindowBounds", { windowId, bounds: { windowState: "normal" } }).catch(() => {}); }
+          if (i === 1) {
+            const { windowId } = await page.cdp("Browser.getWindowForTarget");
+            await page.cdp("Browser.setWindowBounds", { windowId, bounds: { windowState: "normal" } }).catch(() => {});
+            await refit();
+            if (await wide() !== want) throw new Error(`창 상태를 바꾼 뒤 폭이 ${want}으로 안 돌아옴`);
+          }
         }
-      }
-      await tick(false);
-      throw new Error("캡처 시간 초과 3회: 화면이 꺼졌는지·페이지 상태를 보고 멈춘다");
+        throw new Error("캡처 시간 초과 3회: 화면이 꺼졌는지·페이지 상태를 보고 멈춘다");
+      } finally { await tick(false); }
     };
     ```
 - **에뮬레이션 뒤 `fullPage`가 매번 시간 초과면 CDP로 찍는다.** (`fullPage`는 환경에 따라 창 높이만 찍거나, 첫 화면 조각을 반복하거나, 시간 초과로 실패한다. 어느 쪽이든 긴 캡처는 창 높이를 키운 일반 캡처나 아래 CDP로 찍는다.) 2026-12-18 Ego Lite에서 폭 에뮬레이션(1440·390) 뒤 `screenshot({ fullPage: true })`가 매번 15초 시간 초과였다(에뮬레이션 없이는 됨). `Page.captureScreenshot`에 `captureBeyondViewport: true`와 문서 크기 `clip`(`scale: 1`)을 주면 전체가 찍혔다(위 재시도 함께).
