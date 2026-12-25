@@ -11,7 +11,8 @@
 //             (at that height or, in a zoomed profile, another) means the capture repeated instead of going on
 //   --frames  where the iframes are in the picture (ready.js `frames[].rect`): a frame of one flat colour was shot before it was drawn (NG);
 //             mostly white or empty below is for you to look at. Not with --zoom (the picture is not at CSS px scale)
-//   --same    a second shot taken the same way: identical means the page had stopped moving; only faint differences are named as a colour shift
+//   --same    a second shot taken the same way: identical means the page had stopped moving; only faint differences are named as a colour shift,
+//             and a shot that is the other's top left enlarged is named (the first shot after a timed-out one)
 // Prints one line per check (ok, 확인 = look yourself, NG) and exits 1 when any line is NG. Passing does not replace opening the picture to see the target is all in.
 import { spawnSync } from 'node:child_process';
 import { readFileSync, realpathSync, statSync } from 'node:fs';
@@ -81,6 +82,21 @@ export function tiledAnyZoom(png) {
   return down ? { across, down } : null;
 }
 
+// How many times larger `a` shows the top left of `b` (the first shot after one that timed out), 0 = it does not. The scale is the Retina 2 times the
+// browser zoom (1.6 at 80% with zoom-profile.md fix 2). Shrunk back, `a` must differ from that corner in under 1% of its pixels, and in under a tenth
+// of the share the two shots differ in; a flat corner proves nothing.
+// shortcut: only these zooms; add one when it is reported.
+export function enlarged(a, b) {
+  const { width: w, height: h } = dims(a), d = dims(b);
+  if (d.width !== w || d.height !== h) return 0;
+  const limit = Math.min(0.01, diff(a, b, '25%') / (w * h) / 10);
+  return [1, 0.9, 0.8, 0.75, 0.67, 1.1, 1.25, 1.5].map(z => 2 * z).find(k => {
+    const x = Math.round(w / k), y = Math.round(h / k), corner = crop(b, x, y, 0, 0);
+    if (Number(magick(corner, '-alpha', 'off', '-format', '%[fx:standard_deviation]', 'info:')) < 0.01) return false;
+    return Number.parseFloat(magick('compare', '-metric', 'AE', '-fuzz', '25%', '(', a, '-resize', `${x}x${y}!`, ')', corner, 'null:')) / (x * y) < limit;
+  }) ?? 0;
+}
+
 export function check(png, o = {}) {
   // warn: printed as 확인, not counted as NG (a judgement call: design whitespace, a long picture to open in pieces).
   const lines = [], add = (ok, item, text, warn = false) => lines.push({ ok, item, text, ...(warn ? { warn } : {}) });
@@ -111,7 +127,10 @@ export function check(png, o = {}) {
     const fw = whiteRatio(area), b = contentBox(area), thin = fw > 0.9 || (b.y + b.height < h * 0.6 && h > 200);
     add(true, 'frame', `${at}: 흰 비율 ${fw.toFixed(3)}${thin ? ', 빈 곳이 많음: 그 iframe 주소를 따로 열어 견주고, 다르면 준비 확인 뒤 다시 찍기' : ''}`, thin);
   }
-  if (o.same) { const n = diff(png, o.same), tint = n > 0 && diff(png, o.same, '10%') === 0; add(n === 0, 'still', n === 0 ? '두 장이 같음: 멈춘 화면' : tint ? `두 장이 ${n}px 다르지만 모두 10% 안의 옅은 차이: 색이 전체로 밀렸거나 일부만 옅게 바뀜(바뀌지 않은 곳의 색부터 견주고 두 장을 이어서 다시 찍기)` : `두 장이 ${n}px 다름: 아직 움직임(끝내 안 멈추면 「멈추지 않음」으로 보고)`); }
+  if (o.same) {
+    const n = diff(png, o.same), tint = n > 0 && diff(png, o.same, '10%') === 0, [one, two] = n > 0 && !tint ? [enlarged(png, o.same), enlarged(o.same, png)] : [0, 0];
+    add(n === 0, 'still', n === 0 ? '두 장이 같음: 멈춘 화면' : one || two ? `${one ? '첫 장' : '둘째 장'}이 ${one || two}배로 확대돼 왼쪽 위만 찍힘(시간 초과 뒤 첫 그림): 그 장은 버리고 다른 장을 쓴다` : tint ? `두 장이 ${n}px 다르지만 모두 10% 안의 옅은 차이: 색이 전체로 밀렸거나 일부만 옅게 바뀜(바뀌지 않은 곳의 색부터 견주고 두 장을 이어서 다시 찍기)` : `두 장이 ${n}px 다름: 아직 움직임(끝내 안 멈추면 「멈추지 않음」으로 보고)`);
+  }
   return lines;
 }
 
