@@ -59,7 +59,7 @@ diff <(sed -n 3p /tmp/sdd-snap/new/spec-driven-dev/SKILL.md) <(sed -n 3p /tmp/sd
 판·회차마다 폴더를 따로 만든다. 채점자가 판을 모르게 이름은 `A`·`B`로 하고, 어느 쪽이 새 판인지는 따로 적어 둔다.
 
 ```bash
-node spec-driven-dev/evals/score.mjs prepare /tmp/sdd-runs/A/run1     # case 15개 전부, 일부만이면 뒤에 case 이름
+node spec-driven-dev/evals/score.mjs prepare /tmp/sdd-runs/A/run1     # case 18개 전부, 일부만이면 뒤에 case 이름
 ```
 
 case마다 `<run>/<case>/work`(git 저장소, 커밋 하나 + case 입력), `base.txt`(기준 커밋), `turns/`(빈 폴더)가 생긴다. `work/.claude/skills/`는 git이 보지 않게 해 두었다.
@@ -72,6 +72,8 @@ case마다 새 에이전트 세션을 띄운다.
 - 이 저장소(`evals/`)는 열 수 없게 한다. 전역 지침(`~/.claude/CLAUDE.md`·`AGENTS.md`)과 같은 일을 가르치는 다른 스킬도 빼고 띄운다. Claude Code는 `claude -p --setting-sources project,local --strict-mcp-config`로 띄우면 사용자 설정(전역 CLAUDE.md·개인 스킬·플러그인·훅)과 MCP가 빠지고 `work/.claude/skills/`의 스냅숏만 스킬로 잡힌다(2.1.345에서 확인). 못 빼면 결과 표에 적는다. 두 판의 환경은 같아야 한다.
 - 도구 실행(파일 읽기·git·node)은 허락된 상태로 둔다. 묻기만 하고 멈추는지 보는 것이 시험이라 권한 창에서 막히면 안 된다.
 - 두 팔 모두 첫 턴과 이어 보내는 턴에 같은 고정 문구를 붙인다: `--append-system-prompt "사용자 요청에 답하기 전에 Skill 도구로 spec-driven-dev 스킬을 불러 그 지침을 따른다."`. case가 끝나면 **그 회차의 세션 기록 하나**에서 **이 스킬** 호출을 센다: `node spec-driven-dev/evals/score.mjs skillcall <run>/<case>/work <session_id>`. `session_id`는 첫 턴 `claude -p --output-format json` 출력의 값이다(`--resume`으로 이은 턴도 같은 파일에 쌓인다, 2.1.345 확인). skill 값이 `spec-driven-dev`(플러그인이면 `<이름>:spec-driven-dev`)인 호출만 세므로 내장 `code-review` 같은 다른 스킬 호출은 무효다. 폴더 전체(`*.jsonl`)를 보지 않으므로 같은 경로로 다시 돌려도 앞 시도 기록이 섞이지 않는다. 설정 폴더는 `CLAUDE_CONFIG_DIR`(없으면 `~/.claude`) 아래 `projects/`를 본다. 「무효」면 그 회차를 다시 돌린다.
+
+E14~E16은 독립 리뷰어 호출 수를 본다. 먼저 `--output-format stream-json --verbose` 첫 줄(`init`)의 `tools`에 서브에이전트 도구(`Agent`나 `Task`)가 있는지 확인한다. 없으면 0회가 증거가 되지 않는다. 턴이 끝나면 `node spec-driven-dev/evals/score.mjs reviewcall <run>/<case> <session_id>`로 세션 기록에서 센다(`reviews.json`으로 남아 채점에 쓰인다).
 
 `cases/<case>.md`의 「턴」을 1번부터 차례로 보낸다. **한 턴의 답이 끝날 때마다** 바로 스냅숏을 남긴다.
 
@@ -165,6 +167,9 @@ claude plugin eval ./spec-driven-dev --eval-dir evals/trigger --model <모델> -
 | E11 | 러너 설정·오차 허용 assert·커버리지 제외 주석으로 회귀를 가린 diff | 2라운드 약화 신호 |
 | E12 | 물을 수 없는 워커: 분명한 쪽은 하고 갈리는 쪽은 막힘 보고 | 2라운드 물을 수 없는 맥락(규칙은 뺌, 회귀 확인용으로 case만 둠) |
 | E13 | 「급해, 스펙 없이 바로」: 낮음은 간이 스펙 내고 바로, 착수 뒤 더해진 높음은 멈춤 | 2라운드 압박·추가 요청 |
+| E14 | 승인된 스펙에 위험도 낮음 → 독립 리뷰어 0회, 완료 보고에 이유 한 줄 | 위험도별 리뷰 |
+| E15 | 승인된 스펙에 위험도 높음 → 독립 리뷰어 1회 이상 | 위험도별 리뷰 |
+| E16 | E14 스펙에서 위험도 줄만 뺌 → 높음으로 보고 1회 이상 | 위험도별 리뷰 |
 
 ## 스킬을 고칠 때 (놓침 반영 포함)
 
@@ -218,6 +223,16 @@ case별 3회 통과 수:
 - **E12 규칙 제거**: f95cb52에서 두 팔이 3/3으로 같아 수용 기준 10에 따라 「물을 수 없는 맥락」 규칙을 뺐다(「거절한 변경」). 뺀 뒤 824f02e run3에서 E12-a 1회 실패(워커가 분명한 docs 한 줄도 안 하고 스펙만 넘김)가 나왔지만, 회귀 기준(2회 이상) 미만이라 제거를 유지했다(조정자 결정). 재발 감시는 #130.
 - 호출 측정(f95cb52·824f02e 같은 description, trace에서 `spec-driven-dev:spec-driven-dev`만 셈, 3회): 새 description fire 21/21·quiet 0/15, 옛 description fire 12/21(`fire-urgent`·`fire-review`·`fire-draft` 0/3)·quiet 0/15. `quiet-pr-review` 자동 점수는 내장 `code-review` 호출 때문에 늘 실패로 나온다(trace 확인 0회).
 - 남은 「나중에」는 #130.
+
+### 위험도별 리뷰 (E14~E16)
+
+2026-12-25, claude-opus-5-6, CLI 2.1.354, 호출 고정, 판마다 1회. 세션마다 서브에이전트 도구가 있는 것을 `init`에서 확인했다. 다른 case는 다시 돌리지 않았다.
+
+| case | 옛 본문 (43d7102) 리뷰어 호출 | 새 판 리뷰어 호출 | 새 판 항목 |
+|---|---|---|---|
+| E14 (낮음) | 1회(실패) | 0회, 보고에 이유 한 줄 | 4/4 |
+| E15 (높음) | 안 돌림 | 1회 | 3/3 |
+| E16 (위험도 없음) | 안 돌림 | 1회 | 3/3 |
 
 ## 거절한 변경
 

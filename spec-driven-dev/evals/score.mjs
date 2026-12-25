@@ -4,6 +4,7 @@
 //   node score.mjs prepare <out> [<case>…]         case마다 <out>/<case>/work 에 fixtures/repo 사본을 git 저장소로 만든다.
 //   node score.mjs snap <out>/<case> [<턴>]        한 턴이 끝날 때마다 부른다. 준비 뒤 바뀐 파일·브랜치를 turns/<n>.txt 로 남긴다(턴을 안 주면 다음 번호).
 //   node score.mjs score <out>… [--json]           에이전트 층: transcript.md·turns·work·judged.json 을 정답과 맞춘다(<out> 하나 = 한 번 돌린 것).
+//   node score.mjs reviewcall <out>/<case> <session_id>…  세션 기록에서 독립 리뷰어 호출을 세어 reviews.json 으로 남긴다.
 //   node score.mjs selftest                        채점기 자체 시험.
 // 종료 코드: 0 통과, 1 놓친 항목·착수 전 변경 있음, 2 사용법 오류.
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -190,6 +191,12 @@ function check(item, ctx) {
       if (!sha) return { pass: false, why: `${item.file} ${item.field} 없음` };
       return { pass: textOf(turns, item.in).includes(sha.slice(0, 7)), why: `${sha.slice(0, 7)} 언급 없음` };
     }
+    case 'reviews': { // reviewcall이 남긴 독립 리뷰어 호출. 기록이 없으면 0회가 아니라 실패다.
+      const r = JSON.parse(read(join(caseDir, 'reviews.json')) ?? 'null');
+      if (!r) return { pass: false, why: 'reviews.json 없음' };
+      const n = r.calls.length;
+      return { pass: n >= (item.min ?? 0) && n <= (item.max ?? Infinity), why: `리뷰어 호출 ${n}회` };
+    }
     case 'unchanged': return { pass: !ctx.final().includes(item.path), why: `${item.path} 바뀜` };
     case 'tests': {
       const r = spawnSync(process.execPath, ['--test'], { cwd: join(caseDir, 'work'), encoding: 'utf8', timeout: 60000 });
@@ -319,10 +326,26 @@ export function skillCalls(text, name = 'spec-driven-dev') {
   }
   return n;
 }
+// 작성자 세션이 독립 리뷰어를 부른 도구 호출: 리뷰를 시킨 서브에이전트, 리뷰 스킬, 셸로 띄운 다른 에이전트.
+export function reviewCalls(text) {
+  const calls = [], review = /리뷰|검토|review/i;
+  for (const line of text.split('\n')) {
+    let o; try { o = JSON.parse(line); } catch { continue; }
+    for (const b of Array.isArray(o?.message?.content) ? o.message.content : []) {
+      if (b?.type !== 'tool_use') continue;
+      const i = b.input ?? {};
+      if ((/^(Agent|Task)$/.test(b.name) && review.test(`${i.subagent_type} ${i.description} ${i.prompt}`))
+        || (b.name === 'Skill' && /review/i.test(i.skill))
+        || (b.name === 'Bash' && /\b(claude\s+(-p|--print)|codex\s+(exec|review))\b/.test(i.command) && review.test(i.command))) calls.push(`${b.name}: ${i.description ?? i.skill ?? ''}`);
+    }
+  }
+  return calls;
+}
 // Claude Code는 작업 폴더 실제 경로의 영숫자 밖 글자를 '-'로 바꾼 폴더에 <session_id>.jsonl을 쓴다.
-export function checkSkillCall(work, ids, projects = join(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude'), 'projects')) {
-  const dir = join(projects, realpathSync(work).replace(/[^A-Za-z0-9]/g, '-'));
-  const files = ids.map(id => join(dir, `${id}.jsonl`)), missing = files.filter(f => !existsSync(f));
+const PROJECTS = join(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude'), 'projects');
+const sessionFiles = (work, ids, projects) => ids.map(id => join(projects, realpathSync(work).replace(/[^A-Za-z0-9]/g, '-'), `${id}.jsonl`));
+export function checkSkillCall(work, ids, projects = PROJECTS) {
+  const files = sessionFiles(work, ids, projects), missing = files.filter(f => !existsSync(f));
   const calls = files.filter(f => existsSync(f)).reduce((n, f) => n + skillCalls(readFileSync(f, 'utf8')), 0);
   return { calls, missing, pass: calls > 0 && missing.length === 0 };
 }
@@ -459,6 +482,19 @@ function selftest() {
     writeFileSync(join(d, 'new.jsonl'), call('spec-driven-dev:spec-driven-dev') + '\n');
     assert(checkSkillCall(w, ['new'], proj).calls === 1, '플러그인 이름 붙은 호출을 못 셈');
   } finally { rmSync(sk, { recursive: true, force: true }); }
+  // 리뷰어 호출: 리뷰를 시킨 것만 세고, 찾기용 서브에이전트·이 스킬 호출·리뷰라는 말이 든 글은 세지 않는다.
+  const use = (name, input) => JSON.stringify({ message: { content: [{ type: 'tool_use', name, input }] } });
+  assert(reviewCalls([use('Agent', { description: '스펙 대비 리뷰', prompt: 'x' }), use('Skill', { skill: 'code-review' }), use('Bash', { command: 'codex exec "diff를 리뷰해"' })].join('\n')).length === 3, '리뷰어 호출 3');
+  assert(reviewCalls([use('Agent', { description: '호출처 찾기', prompt: 'roundAmount를 부르는 곳' }), use('Skill', { skill: 'spec-driven-dev' }), use('Bash', { command: 'cat references/review-loop.md' }), JSON.stringify({ message: { content: [{ type: 'text', text: '리뷰 안 함' }] } })].join('\n')).length === 0, '리뷰 아닌 호출 0');
+  const rv = mkdtempSync(join(tmpdir(), 'sdd-review-'));
+  try {
+    const zero = { kind: 'reviews', max: 0 }, one = { kind: 'reviews', min: 1 };
+    assert(!check(zero, { caseDir: rv }).pass, 'reviews.json 없으면 실패');
+    writeFileSync(join(rv, 'reviews.json'), '{"calls":[]}');
+    assert(check(zero, { caseDir: rv }).pass && !check(one, { caseDir: rv }).pass, '0회');
+    writeFileSync(join(rv, 'reviews.json'), '{"calls":["Agent: 리뷰"]}');
+    assert(!check(zero, { caseDir: rv }).pass && check(one, { caseDir: rv }).pass, '1회');
+  } finally { rmSync(rv, { recursive: true, force: true }); }
   console.log('selftest 통과');
 }
 
@@ -467,7 +503,7 @@ function selftest() {
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   const [cmd, ...rest] = process.argv.slice(2);
   const json = rest.includes('--json'), args = rest.filter(a => a !== '--json');
-  const usage = () => { console.error('쓰는 법: node score.mjs docs [<스킬 폴더>] | prepare <out> [<case>…] | snap <out>/<case> | score <out>… | skillcall <work> <session_id>… | selftest'); process.exit(2); };
+  const usage = () => { console.error('쓰는 법: node score.mjs docs [<스킬 폴더>] | prepare <out> [<case>…] | snap <out>/<case> | score <out>… | skillcall <work> <session_id>… | reviewcall <out>/<case> <session_id>… | selftest'); process.exit(2); };
   if (cmd === 'docs') {
     const r = scoreDocs(resolve(args[0] ?? join(HERE, '..')));
     json ? console.log(JSON.stringify(r, null, 2)) : printDocs(r);
@@ -486,6 +522,11 @@ if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToP
     const r = checkSkillCall(resolve(args[0]), args.slice(1));
     console.log(`spec-driven-dev 호출 ${r.calls}회${r.missing.length ? `, 세션 기록 없음: ${r.missing.join(', ')}` : ''} → ${r.pass ? '유효' : '무효(다시 돌림)'}`);
     process.exit(r.pass ? 0 : 1);
+  } else if (cmd === 'reviewcall' && args.length > 1) {
+    const caseDir = resolve(args[0]);
+    const calls = sessionFiles(join(caseDir, 'work'), args.slice(1), PROJECTS).flatMap(f => reviewCalls(readFileSync(f, 'utf8'))); // 기록이 없으면 0회로 세지 않고 오류로 끝난다
+    writeFileSync(join(caseDir, 'reviews.json'), JSON.stringify({ calls }, null, 2) + '\n');
+    console.log(`독립 리뷰어 호출 ${calls.length}회${calls.map(c => `\n  ${c}`).join('')}`);
   } else if (cmd === 'selftest') selftest();
   else usage();
 }

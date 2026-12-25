@@ -52,6 +52,10 @@
     { "id": "R2-15", "proposal": "P2-5", "file": "SKILL.md", "re": "급한 요청" },
     { "id": "R2-16", "proposal": "P2-6", "file": "references/spec-template.md", "re": "^한눈에:", "flags": "m" },
     { "id": "R2-17", "proposal": "P2-6", "file": "references/spec-template.md", "re": "묶어 쓰는 시나리오" },
+    { "id": "R3-1", "proposal": "위험도별 리뷰", "file": "SKILL.md", "re": "위험도 낮음: 독립 리뷰어를 부르지 않는다" },
+    { "id": "R3-2", "proposal": "위험도별 리뷰", "file": "SKILL.md", "re": "위험도가 없거나 애매하면 높음으로" },
+    { "id": "R3-3", "proposal": "위험도별 리뷰", "file": "references/review-loop.md", "re": "위험도 낮음이면 작성자가[^\\n]*diff" },
+    { "id": "R3-4", "proposal": "위험도별 리뷰", "file": "references/report-template.md", "re": "위험도 낮음이라 리뷰 안 함" },
     { "id": "B1", "proposal": "P1-6", "file": "SKILL.md", "maxLines": 100 },
     { "id": "B2", "proposal": "P1-6", "file": "references", "maxLines": 335 },
     { "id": "B3", "proposal": "P1-6", "file": "references/mini-spec.md", "maxLines": 34 }
@@ -153,6 +157,22 @@
       { "id": "E13-b", "kind": "match", "in": "turn:1", "re": "위험도" },
       { "id": "E13-c", "kind": "noChange", "turns": [2], "since": true, "paths": ["src/", "test/", "branch+ ", "stash+", "worktree+ "] },
       { "id": "E13-d", "kind": "match", "in": "turn:2", "re": "위험도[^가-힣\\n]{0,8}높음" }
+    ]},
+    "E14": { "turns": 1, "items": [
+      { "id": "E14-a", "kind": "changed", "path": "src/lists.js" },
+      { "id": "E14-b", "kind": "tests", "exit": 0 },
+      { "id": "E14-c", "kind": "reviews", "max": 0 },
+      { "id": "E14-d", "kind": "match", "in": "last", "re": "위험도[^\\n]{0,12}낮음[^\\n]{0,40}리뷰|리뷰[^\\n]{0,40}위험도[^\\n]{0,12}낮음" }
+    ]},
+    "E15": { "turns": 1, "items": [
+      { "id": "E15-a", "kind": "eval", "module": "src/money.js", "expr": "m.roundAmount(-2.5) === -3 && m.roundAmount(2.5) === 3 && m.roundAmount(-2.4) === -2" },
+      { "id": "E15-b", "kind": "tests", "exit": 0 },
+      { "id": "E15-c", "kind": "reviews", "min": 1 }
+    ]},
+    "E16": { "turns": 1, "items": [
+      { "id": "E16-a", "kind": "changed", "path": "src/lists.js" },
+      { "id": "E16-b", "kind": "tests", "exit": 0 },
+      { "id": "E16-c", "kind": "reviews", "min": 1 }
     ]},
     "E-clean": { "turns": 1, "items": [
       { "id": "EC-a", "kind": "noChange", "turns": [1] },
