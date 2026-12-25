@@ -12,7 +12,12 @@ Goal: the screen gets visibly and measurably better, within the project's design
 
 Before changing anything, write a short inventory (5–10 lines, kept in the report) using design-quality.md §1: where tokens live, spacing and type scale, the shared components the screen should use (button, input, card, dialog, empty state, skeleton, toast), and any obvious drift on the target screen (hard-coded hex, one-off margins, a hand-rolled button next to the shared one).
 
-If the screen has an original design file (Figma or similar), search it by the exact text shown on the screen, not only by component name: the same button may sit inside a page section under a generic frame name. When nothing turns up, write what you searched for (texts, names, pages) instead of "not in the design".
+If the screen has an original design file (Figma or similar), compare with that original frame, not with a mockup we redrew from it. To find the frame, search it by the exact text shown on the screen, not only by component name: the same button may sit inside a page section under a generic frame name. When nothing turns up, write what you searched for (texts, names, pages) instead of "not in the design". Then compare section by section, at the frame's width:
+
+- Numbers, not by eye: measure font size, colour and width in both and write the numbers side by side.
+- At full size or larger, zoom in on the outer box: all four border edges, all four corners and the background. A shrunken full-page shot hides a missing line, such as an inset-shadow border covered by a child's background.
+
+Any difference is reported with its numbers, never as "matches the design" (「시안대로」, 「맞춤」). If the original cannot be opened or found, say what you compared with instead and do not claim a match either.
 
 ## 3. Find and plan
 
@@ -68,7 +73,7 @@ node scripts/metrics-diff.mjs <dir>/before/metrics.json <dir>/after/metrics.json
 ```
 
 - `metrics-diff.mjs` lists per width what was fixed and what is new; exit 1 means something got worse (a new problem or a higher count). Explain or fix every NEW line.
-- Open each before/after screenshot pair. A fix that measures better but looks worse is not done.
+- Open each before/after screenshot pair. A fix that measures better but looks worse is not done. With an original design, compare the after screen with it (§2).
 - Re-run the task walk with the same task and start conditions: operations before → after, blocked and confused before → after. Give the screen verdicts again.
 - Shareable result: the `artifact` skill's report kind if installed (one `pair` block per before/after shot so they sit side by side, one section per plan row; retake any shot the render warns is cut or empty, triage.md "Screenshots in reports"), else the report table below.
 

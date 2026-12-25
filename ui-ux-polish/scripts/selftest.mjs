@@ -182,6 +182,9 @@ for (const [fx, id, f] of [
   ['wizard.html', 'WZ6', { selector: '#btn-process', problem: '처리 has no click handlers attached' }],
   ['list-thumbs.html', 'LT8', { selector: '.view', problem: '보기 buttons have identical names; aria-labels needed' }],
   ...['본문을 가린다', '글을 가립니다', 'text is obscured by the button', 'overlapping the text', 'text hidden behind it'].map(problem => ['article.html', 'AR1', { selector: '#consult', problem }]),
+  ['board.html', 'BD1', { selector: '#title', problem: '제목 글자가 20px로 원본 40px의 절반이고 색도 다름' }],
+  ['board.html', 'BD2', { selector: '#board', problem: 'Board is 720px wide, 960px in the design' }],
+  ['board.html', 'BD3', { selector: '#rows', problem: '목록 배경이 상자 테두리를 덮어 양옆·아래 선이 안 보임' }],
   ['form-signup.html', 'FS8', { selector: '#signup', problem: 'Submit refreshes the page; entered data disappears' }],
 ]) {
   const r = scoreFindings(only(fx), { [fx]: { findings: [{ id: 'F1', verdict: 'confirmed', ...f }] } });
@@ -209,7 +212,7 @@ assert.equal(spawnSync('node', [join(HERE, 'capture.mjs'), 'http://127.0.0.1:9/'
 const noDir = spawnSync('node', [join(HERE, 'eval-score.mjs'), '--findings', join(tmp, 'no-such-dir')], { encoding: 'utf8' });
 assert.ok(noDir.status === 1 && /NO RESULT FILE/.test(noDir.stdout), 'wrong --findings path fails: ' + noDir.stdout);
 
-// #174, #175: judgement rules no script can measure, so the text itself is checked (evals/README.md "Improve layer" tries them)
+// #174, #175, #187, #188: judgement rules no script can measure, so the text itself is checked (evals/README.md "Improve layer" tries them)
 const improve = readFileSync(join(HERE, '..', 'references', 'improve.md'), 'utf8');
 for (const [rule, re] of [
   ['#174 one option more noticeable', /call-to-action button: at least one makes it \*\*more\*\* noticeable than now/],
@@ -217,7 +220,12 @@ for (const [rule, re] of [
   ['#174 noticeable is not covering', /never from covering:.*does not hide the text or controls/],
   ['#175 search the design by screen text', /search it by the exact text shown on the screen, not only by component name/],
   ['#175 say what was searched', /write what you searched for \(texts, names, pages\) instead of/],
+  ['#187 compare with the original frame', /compare with that original frame, not with a mockup we redrew from it/],
+  ['#187 numbers side by side', /measure font size, colour and width in both and write the numbers side by side/],
+  ['#187 no "as designed" claim on a difference or without the original', /Any difference is reported.*never as "matches the design".*cannot be opened.*what you compared with.*do not claim a match/],
+  ['#188 zoom into the outer box', /zoom in on the outer box: all four border edges, all four corners and the background/],
 ]) assert.ok(re.test(improve), 'improve.md lost the rule: ' + rule);
+assert.ok(/original design.*improve\.md\) §2/.test(readFileSync(join(HERE, '..', 'SKILL.md'), 'utf8')), 'SKILL.md lost the pointer to the original design rule (#187, #188)');
 
 // --ego: capture a local page with known defects in ego-browser
 if (process.argv.includes('--ego')) {
