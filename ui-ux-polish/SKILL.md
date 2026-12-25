@@ -29,6 +29,7 @@ If the request is ambiguous, default to improve and say so in one line; the plan
 - Pin the target: files or a diff, and a URL if the app runs (local or staging only). Ask only if neither can be found.
 - Read the project's extension file if it exists, first match wins: `ui-ux-polish.local.md`, `.claude/ui-ux-polish.local.md`, `docs/ui-ux-polish.local.md`, then the older names `ui-polish.local.md` and `ui-review.local.md` in the same places (from the project root). It can add rules, name the design system and tokens, list accepted decisions (treat as false positives), set the page language, URLs, login `--setup` script, widths and paths to skip. Project rules override this skill's advice, never WCAG AA.
 - Find the stylesheets and shared components the target screen actually uses; review those too.
+- If the screen has an original design or the user asks whether it matches one, compare it with the original as in [references/improve.md](references/improve.md) §2 (every mode).
 - Improve and build: inventory the design system first (design-quality.md §1). Every change reuses what exists.
 
 ## 0b. Task walk (when a URL is available, before step 1)
