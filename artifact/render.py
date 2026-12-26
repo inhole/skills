@@ -17,7 +17,7 @@ sys.path.insert(0, HERE)
 from core.check import check, contract, search_text  # noqa: E402
 from core.validate import validate  # noqa: E402
 from core.check import LINK_OK  # noqa: E402
-from core.canvas import c, check_canvas, dc_page, placeholder, prepare, warn_blank, write_canvas  # noqa: E402
+from core.canvas import blank_edges, c, check_canvas, dc_page, placeholder, prepare, warn_blank, write_canvas  # noqa: E402
 from core.content import canvas_warnings, content_warnings  # noqa: E402
 
 KINDS = ("report", "compare", "canvas")
@@ -239,7 +239,8 @@ def render_report(data, base):
 # ---------- canvas ----------
 
 TONE_FILL = {"high": "red", "mid": "orange", "low": "blue", "info": "gray", "done": "green"}
-TONE_SWATCH = {"high": ("#f4c7c3", "높음"), "mid": ("#fbd9b0", "중간"), "low": ("#c8dcf8", "낮음"), "info": ("#e3e3e3", "안내")}
+TONE_SWATCH = {"high": "#f4c7c3", "mid": "#fbd9b0", "low": "#c8dcf8", "info": "#e3e3e3", "done": "#c9e7cf"}
+LEGEND = {"high": "높음", "mid": "중간", "low": "낮음", "info": "안내"}  # summary.legend가 없을 때
 NOTE_W, NOTE_GAP, COL_GAP, ROW_GAP, FRAME_GAP = 380, 40, 200, 120, 80
 MAIN_W, MAIN_H = 880, 560
 
@@ -276,6 +277,33 @@ def thin_after(data):
     after = [b for b in data["boards"] if b.get("before") or "바뀐 뒤" in b["title"]]
     return [b["id"] for b in after if not b.get("images") and "@keyframes" not in b.get("html", "")  # 움직임 목업은 행 수로 못 잰다(#148)
             and len(re.findall(r"<(?:tr|li)[\s>]", b.get("html", ""))) < 10]
+
+
+def cut_after(data, imgs):
+    """「지금」 그림은 끝까지 보이는데 짝인 「바뀐 뒤」 그림은 crop_h에 내용이 잘리면 경고 글 목록(#196).
+    짝: before 판의 그림 ↔ 이 판의 그림, before가 없으면 한 판 안에서 label에 「바뀐 뒤」가 없는 것 ↔ 있는 것. 보일 폭이 같은 것끼리 순서대로.
+    shortcut: crop_h로 자른 것만 안다. 넣기 전에 이미 잘린 그림은 원래 높이를 알 수 없어 올리기 전에 눈으로 본다."""
+    width = lambda im: im.get("width", imgs.get(im["src"])[2])
+
+    def cut(im):
+        _, _, iw, ih = imgs.get(im["src"])
+        full = ih * width(im) / iw
+        if im.get("crop_h", full) >= full:
+            return False
+        blank = blank_edges(os.path.join(imgs.base, im["src"]))  # 잘라 낸 곳이 빈 여백뿐이면 잘린 것이 아니다
+        return full * (1 - (blank[0] if blank else 0)) > im["crop_h"] + 8  # 8px: 줄여서 재는 오차
+
+    out, by_id = [], {b["id"]: b for b in data["boards"]}
+    for i, b in enumerate(data["boards"]):
+        ims = list(enumerate(b.get("images", [])))
+        is_after = lambda im: "바뀐 뒤" in im.get("label", "")
+        now = by_id[b["before"]].get("images", []) if b.get("before") else [im for _, im in ims if not is_after(im)]
+        after = ims if b.get("before") else [(k, im) for k, im in ims if is_after(im)]
+        for w in {width(im) for im in now}:
+            for old, (k, new) in zip([im for im in now if width(im) == w], [x for x in after if width(x[1]) == w]):
+                if cut(new) and not cut(old):
+                    out.append(f"내용(잘린 바뀐 뒤) boards[{i}].images[{k}]: 「지금」 그림은 끝까지 보이는데 「바뀐 뒤」는 아래가 잘림 → 두 그림의 crop_h를 더 긴 쪽 높이로")
+    return out
 
 
 MOCK_PAD_W, MOCK_PAD_H = 96, 95  # mockup 판 틀 여백: 좌우 padding 48×2, 위 padding 32 + 제목 28px×1.55 + 간격 20
@@ -335,8 +363,8 @@ def canvas_board(b, imgs, base="."):
 def canvas_main(data, h):
     s = data.get("summary", {})
     lines = "".join(f'<p style="margin: 0">{c(x)}</p>' for x in s.get("lines", []))
-    legend = "".join(f'<span style="display: flex; gap: 6px; align-items: center"><span style="width: 14px; height: 14px; background: {col}; display: inline-block"></span>{k}</span>'
-                     for col, k in TONE_SWATCH.values())
+    legend = "".join(f'<span style="display: flex; gap: 6px; align-items: center"><span style="width: 14px; height: 14px; background: {TONE_SWATCH[tone]}; display: inline-block"></span>{c(text)}</span>'
+                     for tone, text in (s.get("legend") or LEGEND).items())
     link = f'<a href="{e(data["doc_url"])}">{c(data.get("doc_label") or "자세한 문서")}</a>' if data.get("doc_url") else ""
     body = ('<div style="padding: 48px; display: flex; flex-direction: column; gap: 20px; background: #ffffff; height: 100%; box-sizing: border-box">'
             f'<h1 style="margin: 0; font-size: 40px; line-height: 1.2">{c(data["title"])}</h1>'
@@ -417,6 +445,8 @@ def render_canvas(data, base, folder):
                 row_h = max(row_h, h, ny - 20 - y)
                 x += w + note_col(b) + FRAME_GAP
         y += row_h + ROW_GAP
+    for msg in cut_after(data, imgs):
+        print("경고:", msg)
     canvas = write_canvas(folder, data["title"], boards, files, imgs, notes)
     return canvas, files, sizes, rects
 
@@ -697,7 +727,6 @@ def selftest():
         assert r.returncode == 2 and "items[0].value: 필수" in r.stdout, r.stdout
         assert not contract(doc) and not check(doc, len(doc))[0]
         # 빈·잘린 캡처 경고(렌더는 통과): 전부 한 색, 아래 40% 흰색, 오른쪽 60% 흰색 → 경고 / 끝까지 무늬 → 경고 없음
-        from core.canvas import blank_edges
         if blank_edges(os.path.join(tmp, "p.png")) is not None:  # sips 없는 환경은 검사를 건너뛴다
             tile = lambda x, y: (40, 90, 200) if (x // 30 + y // 30) % 2 else (230, 230, 230)
             png(os.path.join(tmp, "ok.png"), 300, 400, tile)
@@ -721,6 +750,22 @@ def selftest():
             assert crop({"src": "top", "crop_h": 200}) == [("빈", "top")] and crop({"src": "flat", "crop_h": 100}) == [("빈", "flat")]
             assert crop({"src": "cut_b", "crop_h": 390}) == [("잘린", "cut_b")] and crop({"src": "cut_r", "crop_h": 240}) == [("잘린", "cut_r")]
             assert crop({"src": "cut_b", "crop_h": 240}, {"src": "cut_b"}, {"src": "cut_b"}) == [("잘린", "cut_b")]
+            # 전후 그림(#196): 「지금」은 끝까지 보이는데 「바뀐 뒤」만 잘리면 경고. 더 긴 쪽 높이로 자르거나, 둘 다 위쪽만 보이거나, 잘라 낸 곳이 빈 여백이면 없음
+            png(os.path.join(tmp, "long.png"), 300, 600, tile)
+            png(os.path.join(tmp, "other.png"), 200, 300, tile)
+            def pair(now, after, split=True):
+                ims = lambda xs, label: [dict(x, src=x["src"] + ".png", label=label) for x in xs]
+                boards = [{"id": "a", "title": "a", "images": ims(now, "지금")}, {"id": "b", "title": "b", "before": "a", "images": ims(after, "PC")}]
+                if not split:
+                    boards = [{"id": "a", "title": "a", "images": ims(now, "지금") + ims(after, "바뀐 뒤")}]
+                r = run("canvas", j("pair.json", {"title": "t", "boards": boards}), "--canvas-out", os.path.join(tmp, "pair"))
+                assert r.returncode == 0, r.stdout + r.stderr
+                return re.findall(r"경고: 내용\(잘린 바뀐 뒤\) (\S+):", r.stdout)
+            ok, long, other = {"src": "ok"}, {"src": "long"}, {"src": "other"}
+            assert pair([ok], [dict(long, crop_h=400)]) == ["boards[1].images[0]"] and pair([ok], [dict(long, crop_h=400)], False) == ["boards[0].images[1]"]
+            assert pair([ok, other], [other, dict(long, crop_h=400)]) == ["boards[1].images[1]"]  # 폭이 같은 것끼리 짝
+            for now, after in ((dict(ok, crop_h=600), dict(long, crop_h=600)), (dict(long, crop_h=300), dict(long, crop_h=300)), (ok, long), ({"src": "cut_b"}, {"src": "cut_b", "crop_h": 250})):
+                assert pair([now], [after]) == pair([now], [after], False) == [], (now, after)
         # 데이터 오류 3가지: 렌더하지 않고 종료 2, 칸 경로를 출력
         bad = [("report", {"title": "t", "sections": [{"blocks": [{"type": "text", "text": "x"}]}]}, "sections[0].title: 필수"),
                ("compare", {"title": "t", "items": [{"id": "a", "title": "x"}, {"id": "a", "title": "y"}]}, "items[1].id: 중복"),
@@ -786,6 +831,14 @@ def selftest():
         r = run("canvas", j("cdone.json", {"title": "t", "boards": [{"id": "a", "title": "x", "kind": "mockup", "w": 400, "h": 300, "html": "<b class=\"mk\">n</b>", "notes": [{"tone": "done", "text": "F1 고침"}]}]}), "--canvas-out", os.path.join(tmp, "cdone"))
         assert r.returncode == 0, r.stdout + r.stderr
         assert json.load(open(os.path.join(tmp, "cdone", "project", "canvas.json"), encoding="utf-8"))["notes"]["b1n1"]["fill"] == "green"
+        # 요약 판 범례(#196): summary.legend를 주면 그 글만, 안 주면 높음·중간·낮음·안내
+        def legend(**summary):
+            o = os.path.join(tmp, "leg")
+            r = run("canvas", j("leg.json", {"title": "t", "summary": summary, "boards": [mk("a")]}), "--canvas-out", o)
+            assert r.returncode == 0, r.stdout + r.stderr
+            return re.findall(r'background: (#\w+); display: inline-block"></span>([^<]*)</span>', open(os.path.join(o, "project", "Main.dc.html"), encoding="utf-8").read())
+        assert legend() == [("#f4c7c3", "높음"), ("#fbd9b0", "중간"), ("#c8dcf8", "낮음"), ("#e3e3e3", "안내")]
+        assert legend(legend={"info": "설명", "mid": "고를 것", "done": "정한 것"}) == [("#e3e3e3", "설명"), ("#fbd9b0", "고를 것"), ("#c9e7cf", "정한 것")]
         # canvas 데이터 오류 4가지: 종료 2, 칸 경로, 폴더를 만들지 않음
         img = {"src": "p.png"}
         bad = [({"title": "t", "boards": [{"id": "a", "title": "x", "images": [img]}, {"id": "a", "title": "y", "images": [img]}]}, "boards[1].id: 중복"),

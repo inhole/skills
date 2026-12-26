@@ -10,6 +10,7 @@
     "decisions": {"type": "array", "items": {"type": "string", "minLength": 1}},
     "summary": {"type": "object", "additionalProperties": false,
       "properties": {"lead": {"type": "string"}, "lines": {"type": "array", "items": {"type": "string"}},
+        "legend": {"type": "object", "additionalProperties": false, "properties": {"high": {"$ref": "text"}, "mid": {"$ref": "text"}, "low": {"$ref": "text"}, "info": {"$ref": "text"}, "done": {"$ref": "text"}}},
         "notes": {"type": "array", "items": {"$ref": "note"}}}},
     "boards": {"type": "array", "minItems": 1, "x-unique": "id", "items": {"type": "object", "required": ["id", "title"], "additionalProperties": false,
       "properties": {
@@ -24,6 +25,7 @@
         "notes": {"type": "array", "items": {"$ref": "note"}}}}}
   },
   "definitions": {
+    "text": {"type": "string", "minLength": 1},
     "note": {"type": "object", "required": ["tone", "text"], "additionalProperties": false,
       "properties": {"tone": {"enum": ["high", "mid", "low", "info", "done"]}, "text": {"type": "string", "minLength": 1}}}
   }

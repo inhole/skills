@@ -1,0 +1,36 @@
+{
+  "title": "주문 화면",
+  "summary": {
+    "legend": {
+      "info": "설명",
+      "mid": "고를 것",
+      "done": "정한 것"
+    }
+  },
+  "boards": [
+    {
+      "id": "a",
+      "title": "주문",
+      "images": [
+        {
+          "src": "assets/now.png",
+          "label": "PC"
+        }
+      ],
+      "notes": [
+        {
+          "tone": "info",
+          "text": "설명 · 새 줄"
+        },
+        {
+          "tone": "mid",
+          "text": "고를 것 · 순서"
+        },
+        {
+          "tone": "done",
+          "text": "정한 것 · 이름"
+        }
+      ]
+    }
+  ]
+}

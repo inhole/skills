@@ -1,0 +1,74 @@
+{
+  "title": "주문 화면",
+  "boards": [
+    {
+      "id": "now",
+      "title": "지금",
+      "images": [
+        {
+          "src": "assets/now.png",
+          "label": "PC"
+        }
+      ]
+    },
+    {
+      "id": "after",
+      "title": "바뀐 뒤",
+      "before": "now",
+      "images": [
+        {
+          "src": "assets/after.png",
+          "label": "PC",
+          "crop_h": 300
+        }
+      ]
+    },
+    {
+      "id": "pair",
+      "title": "주문 상세",
+      "images": [
+        {
+          "src": "assets/now.png",
+          "label": "지금"
+        },
+        {
+          "src": "assets/after.png",
+          "label": "바뀐 뒤",
+          "crop_h": 300
+        }
+      ]
+    },
+    {
+      "id": "pair-ok",
+      "title": "주문 상세 · 끝까지",
+      "images": [
+        {
+          "src": "assets/now.png",
+          "label": "지금",
+          "crop_h": 500
+        },
+        {
+          "src": "assets/after.png",
+          "label": "바뀐 뒤",
+          "crop_h": 500
+        }
+      ]
+    },
+    {
+      "id": "top",
+      "title": "주문 목록 · 위쪽만",
+      "images": [
+        {
+          "src": "assets/after.png",
+          "label": "지금 (위쪽 일부)",
+          "crop_h": 200
+        },
+        {
+          "src": "assets/after.png",
+          "label": "바뀐 뒤 (위쪽 일부)",
+          "crop_h": 200
+        }
+      ]
+    }
+  ]
+}
