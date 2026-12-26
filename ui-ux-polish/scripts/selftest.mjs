@@ -227,6 +227,18 @@ for (const [rule, re] of [
 ]) assert.ok(re.test(improve), 'improve.md lost the rule: ' + rule);
 assert.ok(/original design.*improve\.md\) §2/.test(readFileSync(join(HERE, '..', 'SKILL.md'), 'utf8')), 'SKILL.md lost the pointer to the original design rule (#187, #188)');
 
+// #195 a timed-out shot in capture.mjs: the first picture after it is thrown away, on every shot the script takes.
+{
+  const src = readFileSync(join(HERE, 'capture.mjs'), 'utf8'), code = src.match(/const dot = [\s\S]*?\nconst shoot = [\s\S]*?\n\};\n/)?.[0] ?? '', log = [];
+  const calls = src.split('\n').filter(l => /page\.(screenshot\(|cdp\('Page\.captureScreenshot')/.test(l));
+  assert.ok(calls.length === 3 && calls.every(l => /shoot\(\(\) => page\./.test(l) && !/\.catch\(\(\) => page/.test(l)), 'every shot goes through shoot: ' + calls.join('\n'));
+  const page = { evaluate: async (_, on) => { log.push(on ? 'dot' : 'no dot'); }, cdp: async () => {} };
+  const run = answers => new Function('page', 'cap', `${code}; return shoot(cap);`)(page, async () => { const a = answers.shift(); if (a === 'timeout') throw new Error(a); return a; }).catch(e => e.message);
+  assert.deepEqual([await run(['good']), log.join()], ['good', ''], 'no timeout: one shot, no dot');
+  assert.deepEqual([await run(['timeout', 'enlarged', 'good']), log.join()], ['good', 'dot,no dot'], 'the enlarged first picture is not kept');
+  assert.deepEqual([await run(['timeout', 'timeout']), log.join()], ['timeout', 'dot,no dot,dot,no dot'], 'a second timeout is an error, the dot removed');
+}
+
 // --ego: capture a local page with known defects in ego-browser
 if (process.argv.includes('--ego')) {
   const page = `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width">

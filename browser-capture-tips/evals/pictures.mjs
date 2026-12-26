@@ -18,7 +18,9 @@ const page = (w, h, { header = true, same = false } = {}) => {
   }
   return out;
 };
-const tile = (w, h, cw, ch) => mk => ['-size', `${w}x${h}`, `tile:${mk('cell', page(cw, ch))}`];
+// A phone screen: the same page with a tab bar of four marks fixed at the bottom.
+const phone = (w, h, o) => [...page(w, h, o), '-fill', 'white', '-draw', `rectangle 0,${h - 60} ${w - 1},${h - 1}`, '-fill', '#667788', '-draw', [0, 1, 2, 3].map(i => `rectangle ${Math.round(w * (i + 0.5) / 4) - 10},${h - 40} ${Math.round(w * (i + 0.5) / 4) + 9},${h - 21}`).join(' ')];
+const tile = (w, h, cw, ch, draw = page) => mk => ['-size', `${w}x${h}`, `tile:${mk('cell', draw(cw, ch))}`];
 const TINT = ['-color-matrix', '0.97 0 0 0 1 0 0 0 0.94']; // the whole picture shifted a little, as by another display colour profile
 
 // and: the second shot for --same, made from the first (a list) or on its own (a function).
@@ -35,6 +37,9 @@ export const CASES = [
   { id: 'TILE-80-wide', why: '배율 80% 타일, 자르기 전 넓은 그림', make: tile(1800, 1125, 1152, 720), o: {}, ng: ['tile'] },
   { id: 'TILE-90', why: '배율 90% 타일', make: tile(1440, 900, 1296, 810), o: { width: 1440 }, ng: ['tile'] },
   { id: 'TILE-80-tall', why: '배율 80% 타일, 긴 캡처', make: tile(1440, 2200, 1152, 1760), o: { width: 1440 }, ng: ['tile'] },
+  { id: 'TILE-390-80', why: '#198 휴대폰 390 폭, 배율 80%: 조각이 312×675', make: tile(390, 844, 312, 675, phone), o: { width: 390 }, ng: ['tile'] },
+  { id: 'TILE-390-90', why: '#198 휴대폰 390 폭, 배율 90%: 오른쪽 조각이 39px뿐', make: tile(390, 844, 351, 760, phone), o: { width: 390 }, ng: ['tile'] },
+  { id: 'TILE-390-80-tall', why: '#198 휴대폰 390 폭 긴 캡처, 배율 80%', make: tile(390, 2000, 312, 1600, phone), o: { width: 390 }, ng: ['tile'] },
   { id: 'TINT', why: '#176 같은 화면, 색만 전체로 조금 밀림', make: () => page(1440, 900), and: TINT, o: { width: 1440 }, ng: ['still'], say: /색이 전체로 밀렸거나/ },
   { id: 'MOVED', why: '#176 실제로 움직인 두 장은 색 밀림이라 하지 않음', make: () => page(1440, 900), and: ['-roll', '+0+6'], o: { width: 1440 }, ng: ['still'], say: /아직 움직임/ },
   // #190: the first shot after a timed-out one is drawn enlarged (twice, on a Retina screen), top left only, at the right picture size. One picture cannot tell; the next shot can.
@@ -54,6 +59,9 @@ export const CASES = [
   { id: 'OK-seats', why: '가운데 자리만 고른 좌석 배치도', make: () => ['-size', '1440x900', 'xc:white', ...Array.from({ length: 96 }, (_, i) => [i % 12, Math.floor(i / 12)]).flatMap(([x, y]) => ['-fill', y > 2 && y < 5 && x > 4 && x < 8 ? '#36d' : '#ddd', '-draw', `rectangle ${30 + x * 120},${30 + y * 120} ${119 + x * 120},${Math.min(899, 119 + y * 120)}`])], o: { width: 1440 }, ng: [] },
   { id: 'OK-padded', why: '배율 80%에서 page.screenshot: 내용 1440×900에 오른쪽·아래가 빈 1800×1125', make: () => [...page(1440, 900), '-background', 'white', '-extent', '1800x1125'], o: {}, ng: [] },
   { id: 'OK-phone-list', why: '휴대폰 비슷한 카드 목록', make: () => page(390, 3000), o: { width: 390, bands: 844 }, ng: [] },
+  { id: 'OK-phone-tabs', why: '#198 고정 머리와 아래 탭 막대가 있는 휴대폰 화면', make: () => phone(390, 844), o: { width: 390 }, ng: [] },
+  { id: 'OK-phone-tabs-long', why: '#198 같은 화면을 길게, 똑같은 카드', make: () => phone(390, 3000, { same: true }), o: { width: 390, bands: 844 }, ng: [] },
+  { id: 'OK-phone-grid', why: '#198 휴대폰 똑같은 상품 칸 세 열', make: () => ['-size', '390x2000', 'xc:white', '-fill', '#204080', '-draw', 'rectangle 0,0 389,55', '-fill', '#ddd', '-draw', Array.from({ length: 48 }, (_, i) => `rectangle ${15 + (i % 3) * 125},${72 + Math.floor(i / 3) * 125} ${124 + (i % 3) * 125},${181 + Math.floor(i / 3) * 125}`).join(' ')], o: { width: 390, bands: 844 }, ng: [] },
   { id: 'OK-margins', why: '위아래가 빈 여백인 짧은 글', make: () => ['-size', '1440x1000', 'xc:white', '-fill', '#222', '-draw', Array.from({ length: 24 }, (_, i) => `rectangle 100,${120 + i * 32} ${600 + (i * 97) % 500},${134 + i * 32}`).join(' ')], o: { width: 1440, bands: 900 }, ng: [] },
   { id: 'OK-gradient', why: '옅은 대각 그라데이션 바탕, 위아래 여백', make: () => ['-size', '1440x3000', '-define', 'gradient:angle=135', 'gradient:#eff6ff-#eef2ff', '-fill', '#222', '-draw', Array.from({ length: 70 }, (_, i) => `rectangle 100,${320 + i * 32} ${600 + (i * 97) % 500},${334 + i * 32}`).join(' ')], o: { width: 1440, bands: 900 }, ng: [] },
 ];

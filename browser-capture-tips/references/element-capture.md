@@ -22,4 +22,12 @@ const clip = await page.evaluate(([sels, pad]) => {
 await page.screenshot({ path: "/abs/target.png", clip });
 ```
 
+**`clip`을 준 캡처가 멈추면 `clip` 없이 창 전체를 찍고 라운드 밖에서 자른다.** 정적인 화면에서 새 프레임이 안 나와 멈추는 것이고(`long-capture.md` 「캡처가 멈추거나 시간 초과일 때」와 같은 원인), 그 문서의 `tick` 점은 왼쪽 위 구석이라 `clip` 밖이면 켜도 풀리지 않는다. 2026-12-26 실측(정적인 화면, 1440, 1.5초 제한): 점이 `clip` 밖이면 이어 찍기 두 번이 둘째·다섯째 장부터 멈췄고, 점을 켜고 창 전체를 찍으면 8장 모두 찍혔다. 숫자가 계속 바뀌는 화면은 `clip`으로 이어 찍은 16장이 모두 찍혔다. 창보다 큰 요소면 창 높이부터 키운다.
+
+```js
+fs.writeFileSync("/abs/window.png", Buffer.from(await shoot({ format: "png" }, refit), "base64"));   // shoot·refit: long-capture.md
+const [sx, sy] = await page.evaluate(() => [scrollX, scrollY]);                                      // 그림은 창 기준, clip은 페이지 기준
+console.log(`magick /abs/window.png -crop ${Math.round(clip.width)}x${Math.round(clip.height)}+${Math.round(clip.x - sx)}+${Math.round(clip.y - sy)} +repage /abs/target.png`);   // 셸에서 돌린다
+```
+
 배율이 걸린 프로필에서는 `clip`이 어긋나므로 `zoom-profile.md` 「clip 좌표 단위」대로 그림에서 잰 픽셀로 자른다.

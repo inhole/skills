@@ -114,7 +114,21 @@ const page = task.page('p1');
 const result = { url: C.url, date: new Date().toISOString(), browser: 'ego-browser', viewports: [] };
 const settle = () => page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
 const hook = async u => u ? (await import(u)).default : null;
-const snap = path => page.screenshot({ path }).catch(() => page.screenshot({ path })).then(() => path, () => null); // a timed-out shot draws on the next try; null = no picture
+// A timed-out shot is taken again as in browser-capture-tips long-capture.md (shoot): tab forward, a near-invisible dot repainted every 30 ms (a still
+// page gives no new frame), the first picture thrown away (it can be the top left enlarged, at the right size), one more kept.
+const dot = on => page.evaluate(on => {
+  document.getElementById('capture-tick')?.remove();
+  if (!on) return;
+  const d = document.createElement('div'); d.id = 'capture-tick'; d.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;pointer-events:none'; document.body.append(d);
+  let n = 0; const t = setInterval(() => { if (d.isConnected) d.style.background = 'rgba(0,0,0,' + (n++ % 2 ? 0 : 0.004) + ')'; else clearInterval(t); }, 30);
+}, on).catch(() => {});
+const shoot = async cap => {
+  try { return await cap(); } catch {}
+  await page.cdp('Page.bringToFront').catch(() => {});
+  await dot(true);
+  try { await cap(); return await cap(); } finally { await dot(false); }
+};
+const snap = path => shoot(() => page.screenshot({ path })).then(() => path, () => null); // null = no picture
 try {
   const setup = await hook(C.setup), beforeGoto = await hook(C.beforeGoto);
   // Console messages are hidden from CDP by default; local review pages need them.
@@ -247,8 +261,7 @@ try {
     const innerScroll = C.viewportOnly ? null : await growInner();
     const doc = await page.evaluate(() => ({ w: document.documentElement.scrollWidth, h: document.documentElement.scrollHeight }));
     const req = C.viewportOnly ? { format: 'png' } : { format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width: Math.round(doc.w * zoom), height: Math.round(doc.h * zoom), scale: 1 } };
-    // About every other capture under emulation times out once (no frame in 15 s); the next try draws.
-    const { data } = await page.cdp('Page.captureScreenshot', req).catch(() => page.cdp('Page.bringToFront').then(() => page.cdp('Page.captureScreenshot', req)));
+    const { data } = await shoot(() => page.cdp('Page.captureScreenshot', req));
     fs.writeFileSync(C.out + '/' + shot, Buffer.from(data, 'base64'));
     if (innerScroll) await page.cdp('Emulation.setDeviceMetricsOverride', metrics(vp.height));
     if (C.hideFixed) await page.evaluate(() => { for (const el of document.querySelectorAll('[data-uiux-hidden]')) { el.style.removeProperty('visibility'); delete el.dataset.uiuxHidden; } });
@@ -324,7 +337,7 @@ try {
           const r2 = { format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width: Math.round(d2.w * zoom), height: Math.round(d2.h * zoom), scale: 1 } };
           // A page that did not change after load gives no new frame and the shot waits ~10 s; bringing the tab forward draws one.
           await page.cdp('Page.bringToFront').catch(() => {});
-          const { data: png } = await page.cdp('Page.captureScreenshot', r2).catch(() => page.cdp('Page.bringToFront').then(() => page.cdp('Page.captureScreenshot', r2)));
+          const { data: png } = await shoot(() => page.cdp('Page.captureScreenshot', r2));
           fs.writeFileSync(C.out + '/' + rec.shot, Buffer.from(png, 'base64'));
           if (grown) await page.cdp('Emulation.setDeviceMetricsOverride', metrics(vp.height));
           rec.issues = look.issues;

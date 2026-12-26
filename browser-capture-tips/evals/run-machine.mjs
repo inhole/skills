@@ -61,6 +61,20 @@ if (C.profile) {
 }
 const task = await taskSpace(C.space, profileId ? { profileId } : undefined);
 const page = task.page('p1');
+// A timed-out shot is taken again as in references/long-capture.md (shoot): tab forward, a near-invisible dot repainted every 30 ms (a still
+// page gives no new frame), the first picture thrown away (it can be the top left enlarged, at the right size), one more kept.
+const dot = on => page.evaluate(on => {
+  document.getElementById('capture-tick')?.remove();
+  if (!on) return;
+  const d = document.createElement('div'); d.id = 'capture-tick'; d.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;pointer-events:none'; document.body.append(d);
+  let n = 0; const t = setInterval(() => { if (d.isConnected) d.style.background = 'rgba(0,0,0,' + (n++ % 2 ? 0 : 0.004) + ')'; else clearInterval(t); }, 30);
+}, on).catch(() => {});
+const shoot = async cap => {
+  try { return await cap(); } catch {}
+  await page.cdp('Page.bringToFront').catch(() => {});
+  await dot(true);
+  try { await cap(); return await cap(); } finally { await dot(false); }
+};
 const shellHeight = () => page.evaluate(() => {
   let max = document.documentElement.scrollHeight;
   for (const el of document.querySelectorAll('*')) {
@@ -104,7 +118,7 @@ try {
       if (j.reload) await page.reload();
     }
     const path = C.out + (j.ref ? '/ref/' : '/') + j.name + '.png';
-    await page.screenshot({ path }).catch(() => page.screenshot({ path }));
+    await shoot(() => page.screenshot({ path }));
     if (r.mask) { r.maskAfter = await page.evaluate('(' + V.mask + ')()').catch(e => ({ error: String(e?.message ?? e).split('\\n')[0] })); fs.writeFileSync(C.out + '/' + j.name + '.mask.json', JSON.stringify({ ...r.mask, after: r.maskAfter })); }
     log.push(r);
   }
