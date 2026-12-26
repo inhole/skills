@@ -313,6 +313,20 @@ for (const f of ['SKILL.md', 'README.md', ...refFiles.map(r => join('references'
   if (f.startsWith('references')) named.push(...[...t.matchAll(/(?<![\w/.-])([a-z][\w-]*\.md)\b/g)].map(m => m[1]).filter(n => !/^(local|report|inbox)\.md$/.test(n)));
   for (const n of named) assert.ok(refFiles.includes(n), `${f} points to references/${n}, which does not exist`);
 }
+// #197: 안내한 구조 줄 수·핫스팟 명령을 그대로 돌리면 글꼴·pdf·xlsx 같은 바이너리와 svg·lock은 세지 않는다.
+const evidence = readFileSync(join(SKILL_DIR, 'references', 'evidence.md'), 'utf8');
+const countCmd = evidence.match(/^\| 구조 \| `([^`]+)`/m)[1], hotspotCmd = evidence.match(/^# 핫스팟:.*\n([\s\S]*?)\n\n/m)[1];
+const lineRepo = join(tmp, 'lines');
+const sh = (cmd, args = []) => execFileSync(cmd, args, { cwd: lineRepo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+execFileSync('git', ['init', '-q', lineRepo]);
+const files = { 'a.ts': 'a\nb\nc\n', '[id].ts': 'a\nb', 'i.svg': '<svg>\n</svg>\n', 'yarn.lock': 'x\n', 'package-lock.json': '{\n}\n' };
+for (const f of ['f.ttf', 'f.woff', 'd.pdf', 's.xlsx']) files[f] = Buffer.from('\0\n'.repeat(5000));
+for (const [f, body] of Object.entries(files)) writeFileSync(join(lineRepo, f), body);
+sh('git', ['add', '-A']);
+sh('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', 'commit', '-qm', 'x']);
+assert.deepEqual(sh('sh', ['-c', countCmd]).trim().split('\n').sort(), ['[id].ts:2', 'a.ts:3']);
+const hot = sh('sh', ['-c', hotspotCmd]);
+assert.ok(hot.startsWith('3 1 3 a.ts\n') && hot.includes('2 1 2 [id].ts\n') && !/ttf|woff|pdf|xlsx/.test(hot), hot);
 writeFileSync(join(tmp, 'r.md'), bad);
 assert.equal(spawnSync('node', [join(HERE, 'check-report.mjs'), join(tmp, 'r.md')]).status, 1);
 

@@ -85,6 +85,10 @@ R="$HERE/kinds/canvas/reference.md"
 for t in "원본 디자인이 있으면 맨 앞 판에" "「맞춤」" "「정한 것」" "「데이터 없음」" "내 말이 오른쪽, 상대 말이 왼쪽"; do
   grep -F "$t" "$R" > /dev/null || { echo "reference.md에 원본 디자인 점검 항목 없음: $t"; exit 1; }
 done
+# 전후 그림 높이·눈으로 보기·범례(#196). 넣기 전에 이미 잘린 그림은 원래 높이를 알 수 없어 안내 줄로 본다(crop_h로 자른 것은 render.py --selftest)
+for t in "전후 그림은 둘 다 더 긴 쪽 높이로" "올리기 전에 한 장씩 열어" 'summary.legend'; do
+  grep -qF "$t" "$R" || { echo "reference.md에 전후 그림·범례 점검 항목 없음: $t"; exit 1; }
+done
 for t in "### Claude Code: claude-artifacts MCP로 게시" create_from_type upload_asset publish_files base_version; do  # 게시 안내가 claude.ai 문법만 남지 않게(#63)
   grep -qF "$t" "$HERE/kinds/canvas/reference.md" || { echo "reference.md에 MCP 게시 안내 없음: $t"; exit 1; }
 done

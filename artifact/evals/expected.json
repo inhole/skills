@@ -60,6 +60,11 @@
     "canvas-blocked.json": {"kind": "canvas", "exit": 0, "defects": [
       {"id": "B1", "rule": "막힌 화면", "path": "boards[1]", "note": "권한이 없는데 안내 없이 쓰기 버튼만 있음(#162)"},
       {"id": "B2", "rule": "막힌 화면", "path": "boards[2]", "note": "막혔다고만 하고 갈 곳이 없음(#162)"}
-    ], "note": "「지금」 판(boards[0], 다른 판의 before), 막힌 것과 갈 곳이 다 있는 판(boards[3]), 칸을 덜 채워 꺼진 버튼(boards[4])은 정상"}
+    ], "note": "「지금」 판(boards[0], 다른 판의 before), 막힌 것과 갈 곳이 다 있는 판(boards[3]), 칸을 덜 채워 꺼진 버튼(boards[4])은 정상"},
+    "canvas-cut.json": {"kind": "canvas", "exit": 0, "defects": [
+      {"id": "T1", "rule": "잘린 바뀐 뒤", "path": "boards[1].images[0]", "note": "바뀐 뒤 그림이 더 긴데 지금 그림 높이로 자름, 판이 다름(#196)"},
+      {"id": "T2", "rule": "잘린 바뀐 뒤", "path": "boards[2].images[1]", "note": "같은 판에 나란히 둔 두 그림(#196)"}
+    ], "note": "더 긴 쪽 높이로 자른 판(boards[3]), 둘 다 위쪽만 보이는 판(boards[4])은 정상"},
+    "canvas-legend.json": {"kind": "canvas", "exit": 0, "defects": [], "note": "심각도가 아닌 메모 색 뜻을 summary.legend로 줌(#196). 렌더돼야 한다(글이 나오는지는 render.py --selftest)"}
   }
 }
