@@ -159,7 +159,7 @@ assert.ok(!checkAccount(none, null).ok && checkAccount(none, '시험 사용자 A
 const accCli = spawnSync('node', [join(HERE, 'account.mjs'), acc, '시험 사용자 B'], { encoding: 'utf8' });
 assert.ok(accCli.status === 1 && /계정 바뀜/.test(accCli.stdout), accCli.stdout + accCli.stderr);
 
-// Doc rules from feedback issues #139–#142, #145, #158–#160, #170, #176, #189, #190 and #124 stay written where the reader looks.
+// Doc rules from feedback issues #139–#142, #145, #158–#160, #170, #176, #189, #190, #193, #194 and #124 stay written where the reader looks.
 const doc = f => readFileSync(join(HERE, '..', f), 'utf8');
 for (const [f, re, what] of [
   ['SKILL.md', /ego-browser nodejs < round\.js/, '#139 long round script on stdin'],
@@ -183,6 +183,9 @@ for (const [f, re, what] of [
   ['references/long-capture.md', /시간 초과 뒤 처음 찍힌 그림은 버리고 한 장 더 찍는다/, '#190 throw away the first picture after a timeout'],
   ['references/zoom-profile.md', /시간 초과 뒤 처음 찍힌 그림은 버리고 한 장 더 찍는다/, '#190 same rule in a zoomed profile'],
   ['references/long-capture.md', /caffeinate -u -t 60/, '#159 wake a display that is asleep'],
+  ['references/dynamic-content.md', /페이지를 0\.2초마다 건드린다/, '#193 keep the page awake while measuring motion'],
+  ['references/element-capture.md', /`clip`을 준 캡처가 멈추면 `clip` 없이 창 전체를 찍고 라운드 밖에서 자른다/, '#194 a stalled clip shot: whole window, cropped outside'],
+  ['references/long-capture.md', /점이 `clip` 밖이면 안 풀리니 창 전체를 찍고 자른다/, '#194 the dot does not help a clip that leaves it out'],
   ['references/interaction-pitfalls.md', /c\.x \/ ZOOM[\s\S]*window\.__hit/, '#145 touch tap checks the received event target'],
   ['SKILL.md', /긴 캡처는 폭과 관계없이\(PC 1440도\) `--bands <키우기 전 창 높이>`/, '#170 repeat check at desktop width too'],
   ['references/long-capture.md', /check-shot\.mjs --bands <키우기 전 창 높이>/, '#170 repeat check in the long-capture guide'],
@@ -248,6 +251,18 @@ const lost = await shootOn(2, { after: 1920 }), never = await shootOn(9);
 assert.ok(/폭/.test(lost.got) && !lost.dot, `#189 a width that did not come back stops: ${lost.got}`);
 assert.ok(/시간 초과 3회/.test(never.got) && !never.dot, `three timeouts stop, the dot removed: ${never.got}`);
 
+// #195 a timed-out shot in evals/run-machine.mjs: the first picture after it is thrown away, on every shot the script takes.
+{
+  const src = readFileSync(join(EVALS, 'run-machine.mjs'), 'utf8'), code = src.match(/const dot = [\s\S]*?\nconst shoot = [\s\S]*?\n\};\n/)?.[0] ?? '', log = [];
+  const calls = src.split('\n').filter(l => /page\.(screenshot\(|cdp\('Page\.captureScreenshot')/.test(l));
+  assert.ok(calls.length === 1 && calls.every(l => /shoot\(\(\) => page\./.test(l) && !/\.catch\(\(\) => page/.test(l)), 'every shot goes through shoot: ' + calls.join('\n'));
+  const page = { evaluate: async (_, on) => { log.push(on ? 'dot' : 'no dot'); }, cdp: async () => {} };
+  const run = answers => new Function('page', 'cap', `${code}; return shoot(cap);`)(page, async () => { const a = answers.shift(); if (a === 'timeout') throw new Error(a); return a; }).catch(e => e.message);
+  assert.deepEqual([await run(['good']), log.join()], ['good', ''], 'no timeout: one shot, no dot');
+  assert.deepEqual([await run(['timeout', 'enlarged', 'good']), log.join()], ['good', 'dot,no dot'], 'the enlarged first picture is not kept');
+  assert.deepEqual([await run(['timeout', 'timeout']), log.join()], ['timeout', 'dot,no dot,dot,no dot'], 'a second timeout is an error, the dot removed');
+}
+
 if (process.argv.includes('--ego')) {
   // #143 on a real screen: two rounds (two ego-browser nodejs runs, script on stdin) on evals/fixtures/account.html;
   // before the second, another person "logs in" in the same profile (the stored user changes). The second round must say 계정 바뀜.
@@ -304,6 +319,31 @@ console.log('RESULT ' + JSON.stringify({ zoom: ZOOM, ...hits }));`);
     assert.equal(c.size, '1440x900', `fix 2 through CDP at zoom ${c.zoom}`);
     assert.deepEqual(c.min, [true, true], `min-width 768 and 1024 apply at zoom ${c.zoom}`);
     console.log(`selftest: ego click target: button hit at zoom ${c.zoom.toFixed(2)}${zoomed ? ', undivided missed it' : ' (no zoom: the divide rule was not exercised)'}`);
+  }
+  // #193 and #194, run from the documents' own code: frames keep coming while motion is measured, and the window picture cropped is what clip gives.
+  const awake = doc('references/dynamic-content.md').match(/^  (for \(const end = .*)$/m)[1];
+  const crop = doc('references/element-capture.md').match(/(const \[sx, sy\][\s\S]*?)console\.log\((`magick .*?`)\)/);
+  const motion = await ego(`const task = await taskSpace(${JSON.stringify(space + ' motion')}), page = task.page('p1');
+await page.cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+const last = async wait => { await page.goto(${JSON.stringify(url.replace('account', 'clean').replace('127.0.0.1', 'eval.localhost'))});
+  await page.evaluate(() => { window.ts = []; const f = t => { ts.push(t); document.title = ts.length; requestAnimationFrame(f); }; requestAnimationFrame(f); });
+  await wait(); return page.evaluate(() => ts.filter(t => t > ts.at(-1) - 1000).length); };
+const idle = await last(() => new Promise(r => setTimeout(r, 5000))), awake = await last(async () => { ${awake}
+});
+await page.evaluate(() => { document.body.style.minHeight = '3000px'; scrollTo(0, 30); });
+const clip = { x: 20, y: 40, width: 400, height: 200 }, shot = async o => (await page.cdp('Page.captureScreenshot', { format: 'png', ...o })).data;
+const whole = await shot({}), part = await shot({ clip: { ...clip, scale: 1 } });
+${crop[1]}
+const fs = await import('node:fs'); fs.writeFileSync(${JSON.stringify(join(tmp, 'window.png'))}, Buffer.from(whole, 'base64')); fs.writeFileSync(${JSON.stringify(join(tmp, 'clip.png'))}, Buffer.from(part, 'base64'));
+await task.finish({ keep: [] });
+console.log('RESULT ' + JSON.stringify({ idle, awake, crop: ${crop[2]} }));`);
+  if (r1) {
+    assert.ok(motion, 'motion round gave no result');
+    const m = JSON.parse(motion);
+    assert.ok(m.awake >= 30, `#193 frames in the last second: ${motion}`);
+    execFileSync('magick', m.crop.split(' ').slice(1).map(x => x.replace('/abs/', tmp + '/')));
+    assert.deepEqual(bad(check(join(tmp, 'target.png'), { same: join(tmp, 'clip.png') })), [], '#194 cropped window = clip shot');
+    console.log(`selftest: ego motion: ${m.idle} frames in the 5th second when left alone, ${m.awake} with the documented loop; cropped window = clip shot`);
   }
   srv.close();
   const pass = ['--profile', '--space'].flatMap(n => { const i = process.argv.indexOf(n); return i < 0 ? [] : [n, process.argv[i + 1]]; });

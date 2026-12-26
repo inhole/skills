@@ -49,7 +49,7 @@ export function tiled(png, { width, zoom, height }) {
 }
 // A long capture can repeat its top further down: fullPage repeats the first window height, a zoomed profile repeats at another height
 // (window or document height × or ÷ the zoom), so every distance from half the window height is tried. Returns that distance, 0 = no repeat.
-// shortcut: not judged are a last piece under 80px or a tenth of the distance, a zoom of 50% or less, and a repeat that leaves out the top; widen when one is reported.
+// shortcut: not judged are a last piece under 80px (looking down) or a tenth of the distance, a zoom of 50% or less, and a repeat that leaves out the top; widen when one is reported.
 // `turned` looks across instead of down (the picture is turned on its diagonal first); `minEdges` is how many edges the piece must hold.
 export function repeats(png, band, { turned = false, minEdges = 8 } = {}) {
   const d = dims(png), [width, height] = turned ? [d.height, d.width] : [d.width, d.height], W = width * 3;
@@ -63,7 +63,7 @@ export function repeats(png, band, { turned = false, minEdges = 8 } = {}) {
   const edges = []; for (let i = 1; i < height; i++) if (!exact(i - 1, i)) edges.push(i);
   for (let p = Math.ceil(band / 2); p < height; p++) {
     const n = Math.min(p, height - p);
-    if (n < Math.max(80, p / 10)) break;
+    if (n < Math.max(turned ? 0 : 80, p / 10)) break; // across a phone width the second piece is only 78px (zoom 80%) or 39px (90%)
     // The piece must hold an edge (blank against blank proves nothing); that row goes first, almost every distance fails there. A few edges only
     // (a bar, a box) can match by chance unless it is the window height itself. Exact pixels: a pale gradient is within any tolerance of itself.
     if (!(edges[0] < n && exact(edges[0], edges[0] + p) && (p === band || edges.filter(i => i < n).length >= minEdges) && rows(n, i => exact(i, i + p)))) continue;
